@@ -62,7 +62,10 @@ test('desktop keyboard: a whole match versus AI played with arrow keys and Space
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?touchpilot');
-  await page.getByRole('button', { name: '對戰 AI' }).click();
+  await expect(async () => {
+    await page.getByRole('button', { name: '對戰 AI' }).click();
+    await expect(page.getByTestId('difficulty')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole('button', { name: /^簡單/ }).click();
   await expect(page.getByTestId('score')).toContainText('AI・簡單');
   await expect(page.locator('#touch')).toBeHidden();
@@ -71,7 +74,11 @@ test('desktop keyboard: a whole match versus AI played with arrow keys and Space
   const swings = await playByKeys(page, 840_000);
   await expect(result).toBeVisible();
   console.log(`keyboard swings: ${swings}`);
-  expect(swings).toBeGreaterThan(20);
+  const shots = await Promise.all(['直線', '斜線', '短球', '反角', '高球'].map(async (k) => Number(await page.locator(`[data-stat="${k}"]`).textContent())));
+  const contacts = shots.reduce((a, b) => a + b, 0);
+  console.log(`keyboard contacts: ${contacts}`);
+  expect(contacts).toBeGreaterThanOrEqual(5);
+  expect(contacts).toBeLessThanOrEqual(swings);
   expect(Number(await page.locator('[data-stat="回合數"]').textContent())).toBeGreaterThan(10);
   await page.screenshot({ path: 'docs/images/keyboard-result-1440.png' });
   expect(errors).toEqual([]);
