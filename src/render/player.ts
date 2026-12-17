@@ -1,62 +1,64 @@
 import * as THREE from 'three';
+import type { PlayerAnimation } from '../sim/anim';
 import { SWING_SWEET, SWING_TICKS } from '../sim/constants';
 
-/** Geometric player: tapered torso, round head, box legs and a racket on a shoulder pivot. */
+const LABEL_W = 256;
+const LABEL_H = 64;
+
+/** Greybox player: a capsule body with a facing nose, a racket on a shoulder pivot and its animation state as a label. */
 export class PlayerModel {
   readonly root = new THREE.Group();
+  private readonly body = new THREE.Group();
   private readonly shirt: THREE.MeshLambertMaterial;
   private readonly pivot = new THREE.Group();
-  private readonly legs: THREE.Mesh[] = [];
-  private stride = 0;
+  private readonly labelCtx: CanvasRenderingContext2D | null;
+  private readonly labelTex: THREE.CanvasTexture;
+  private labelText = '';
 
   constructor(shirtColor: number) {
-    this.shirt = new THREE.MeshLambertMaterial({ color: shirtColor, flatShading: true });
-    const skin = new THREE.MeshLambertMaterial({ color: 0xe0b48f, flatShading: true });
-    const dark = new THREE.MeshLambertMaterial({ color: 0x1f2430, flatShading: true });
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.62, 7), this.shirt);
-    torso.position.y = 1.08;
-    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.24, 0.24, 7), dark);
-    shorts.position.y = 0.68;
-    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), skin);
-    head.position.y = 1.56;
-    for (const x of [-0.1, 0.1]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.58, 0.12), skin);
-      leg.geometry.translate(0, -0.29, 0);
-      leg.position.set(x, 0.6, 0);
-      this.legs.push(leg);
-      this.root.add(leg);
-    }
+    this.shirt = new THREE.MeshLambertMaterial({ color: shirtColor });
+    const dark = new THREE.MeshLambertMaterial({ color: 0x1f2430 });
+    const capsule = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 1.1, 6, 14), this.shirt);
+    capsule.position.y = 0.81;
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.18), dark);
+    nose.position.set(0, 1.45, -0.27);
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 6), dark);
     handle.rotation.x = Math.PI / 2;
     handle.position.z = -0.3;
     const frame = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.016, 5, 14), new THREE.MeshLambertMaterial({ color: 0xf5f5f5 }));
     frame.position.z = -0.6;
     frame.rotation.y = Math.PI / 2;
-    const strings = new THREE.Mesh(
-      new THREE.CircleGeometry(0.12, 14),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: THREE.DoubleSide }),
-    );
-    strings.position.copy(frame.position);
-    strings.rotation.y = Math.PI / 2;
-    this.pivot.add(handle, frame, strings);
-    this.pivot.position.set(0.24, 1.1, 0);
-    this.root.add(torso, shorts, head, this.pivot);
+    this.pivot.add(handle, frame);
+    this.pivot.position.set(0.3, 1.1, 0);
+    this.body.add(capsule, nose, this.pivot);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = LABEL_W;
+    canvas.height = LABEL_H;
+    this.labelCtx = canvas.getContext('2d');
+    this.labelTex = new THREE.CanvasTexture(canvas);
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.labelTex, depthTest: false, transparent: true }));
+    label.scale.set(1.2, 0.3, 1);
+    label.position.y = 2.15;
+    label.renderOrder = 10;
+    this.root.add(this.body, label);
   }
 
   setShirt(color: number): void {
     this.shirt.color.setHex(color);
   }
 
-  /**
-   * Pose for one frame. The racket sweeps from behind the right shoulder to the left side; at the sweet tick it
-   * points at the front wall.
-   */
-  pose(x: number, z: number, speed: number, swingT: number, dt: number): void {
+  /** Pose for one frame from the sim's animation state. Three.js yaw is the negative of the sim's facing. */
+  pose(x: number, z: number, anim: PlayerAnimation, swingT: number): void {
     this.root.position.set(x, 0, z);
-    this.stride += speed * dt * 7;
-    const amp = Math.min(1, speed / 2.5) * 0.5;
-    this.legs[0]!.rotation.x = Math.sin(this.stride) * amp;
-    this.legs[1]!.rotation.x = -Math.sin(this.stride) * amp;
+    this.body.rotation.set(0, -anim.facing, 0);
+    if (anim.state === 'dive') this.body.rotation.x = -1.25;
+    else if (anim.state === 'lunge') this.body.rotation.x = -0.45;
+    else if (anim.state === 'run') this.body.rotation.x = -0.15;
+    const hop = anim.state === 'celebrate' ? Math.abs(Math.sin(anim.t * 0.25)) * 0.3 : 0;
+    this.body.position.y = hop;
+    this.body.scale.y = anim.state === 'dejected' ? 0.88 : 1;
+    this.setLabel(anim.state);
     if (swingT < 0) {
       this.pivot.rotation.set(0.5, -0.9, 0);
       return;
@@ -65,5 +67,22 @@ export class PlayerModel {
     const sweet = SWING_SWEET / SWING_TICKS;
     const yaw = t < sweet ? -1.7 + (t / sweet) * 1.7 : ((t - sweet) / (1 - sweet)) * 1.9;
     this.pivot.rotation.set(0.25, yaw, 0);
+  }
+
+  private setLabel(text: string): void {
+    if (text === this.labelText || !this.labelCtx) return;
+    this.labelText = text;
+    const c = this.labelCtx;
+    c.clearRect(0, 0, LABEL_W, LABEL_H);
+    c.fillStyle = 'rgba(15, 18, 26, 0.72)';
+    c.beginPath();
+    c.roundRect(8, 6, LABEL_W - 16, LABEL_H - 12, 24);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.font = '600 30px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, LABEL_W / 2, LABEL_H / 2 + 1);
+    this.labelTex.needsUpdate = true;
   }
 }

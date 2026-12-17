@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BALL_RADIUS, CENTER_X, COURT_L, REACH } from '../sim/constants';
+import { animationOf } from '../sim/anim';
 import { canHit, inReach } from '../sim/match';
 import type { MatchState, Side, SimEvent } from '../sim/types';
 import { buildCourt, disposeTree } from './court';
@@ -140,7 +141,7 @@ export class CourtScene {
       model.root.visible = b.active;
       const x = lerp(a.x, b.x, t);
       const z = lerp(a.z, b.z, t);
-      model.pose(x, z, Math.hypot(b.vx, b.vz), b.swingT, dt);
+      model.pose(x, z, animationOf(curr, side), b.swingT);
       this.shown.x[side] = x;
       this.shown.z[side] = z;
     }
