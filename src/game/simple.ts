@@ -75,6 +75,8 @@ export interface SimpleInfo {
   readonly preview: Spot | null;
   /** Ticks the last release waited for the ball. */
   readonly waited: number;
+  /** True while any finger or button is down on the court. */
+  readonly touching: boolean;
 }
 
 /**
@@ -128,7 +130,7 @@ export class SimpleControls implements InputSource {
   get info(): SimpleInfo {
     return {
       target: this.target, pulling: this.pullId !== null, lastShot: this.lastShot, shots: this.shots,
-      preview: this.preview, waited: this.pending?.record.waited ?? 0,
+      preview: this.preview, waited: this.pending?.record.waited ?? 0, touching: this.fingers.size > 0,
     };
   }
 
