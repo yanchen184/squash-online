@@ -6,9 +6,12 @@ import { addEvents, emptyStats, rallyShots } from '../src/game/stats';
 import { advance, lessonDone, NO_PROGRESS, stagedLet, TARGET, TutorialRun } from '../src/game/tutorial';
 import { IN_SWING } from '../src/sim/input';
 import { createMatch, step } from '../src/sim/match';
-import type { SimEvent } from '../src/sim/types';
+import type { ShotType, SimEvent } from '../src/sim/types';
 
-const hit = (side: 0 | 1, shot: 'serve' | 'drive' | 'cross' | 'drop' | 'lob' | 'boast'): SimEvent => ({ type: 'hit', side, shot, offset: 0, reach: 'normal' });
+const hit = (side: 0 | 1, shot: ShotType): SimEvent => ({
+  type: 'hit', side, shot, offset: 0, reach: 'normal', quality: 'good', window: 0.3, variant: null, denied: false,
+  volley: false, overhead: false,
+});
 const end = (winner: 0 | 1): SimEvent => ({ type: 'rallyEnd', winner, reason: 'tin' });
 
 describe('match statistics', () => {
@@ -19,8 +22,8 @@ describe('match statistics', () => {
     ]);
     expect(s.rallies).toBe(2);
     expect(s.longest).toBe(5);
-    expect(s.shots[0]).toEqual({ serve: 1, drive: 0, cross: 1, drop: 0, lob: 1, boast: 1 });
-    expect(s.shots[1]).toEqual({ serve: 1, drive: 2, cross: 0, drop: 1, lob: 0, boast: 0 });
+    expect(s.shots[0]).toEqual({ serve: 1, drive: 0, cross: 1, drop: 0, lob: 1, kill: 0, boast: 1, rboast: 0, retrieve: 0 });
+    expect(s.shots[1]).toEqual({ serve: 1, drive: 2, cross: 0, drop: 1, lob: 0, kill: 0, boast: 0, rboast: 0, retrieve: 0 });
     expect(rallyShots(s, 0)).toBe(3);
   });
 

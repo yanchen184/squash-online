@@ -1,9 +1,9 @@
-import { IN_SWING, sanitizeBits } from '../sim/input';
+import { EDGE_BITS, sanitizeBits } from '../sim/input';
 import { INPUT_QUEUE_CAP } from './protocol';
 
 /**
  * Server-side input buffer for one player. The server takes exactly one input per tick.
- * Empty queue: the last input repeats. Over capacity: the oldest input is dropped and its swing bit carried forward.
+ * Empty queue: the last input repeats. Over capacity: the oldest input is dropped and its press bits (shot keys, lunge, dive) carried forward.
  */
 export class InputQueue {
   private queue: { seq: number; bits: number }[] = [];
@@ -22,7 +22,7 @@ export class InputQueue {
     while (this.queue.length > INPUT_QUEUE_CAP) {
       const dropped = this.queue.shift()!;
       const head = this.queue[0];
-      if (dropped.bits & IN_SWING) head.bits |= IN_SWING;
+      head.bits |= dropped.bits & EDGE_BITS;
       this.ackSeq = dropped.seq;
     }
   }

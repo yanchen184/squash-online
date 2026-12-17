@@ -3,7 +3,8 @@ import { aiInput, createAi, viewFor } from '../src/sim/ai';
 import { createMatch, step } from '../src/sim/match';
 import { InputQueue } from '../src/net/inputQueue';
 import { Predictor } from '../src/net/prediction';
-import { SNAPSHOT_EVERY } from '../src/net/protocol';
+import { parseClientMessage, SNAPSHOT_EVERY } from '../src/net/protocol';
+import { IN_DIVE, IN_DROP, IN_LUNGE, IN_VARIANT, INPUT_MASK } from '../src/sim/input';
 import type { MatchState } from '../src/sim/types';
 
 interface Packet { at: number; seq: number; bits: number[] }
@@ -116,5 +117,18 @@ describe('determinism', () => {
     expect(q.ack).toBe(10);
     q.push(5, [4]);
     expect(q.size).toBe(0);
+  });
+
+  it('input queue keeps dropped shot, lunge and dive presses but not a held variant', () => {
+    const q = new InputQueue();
+    q.push(0, [IN_DROP | IN_VARIANT, IN_DIVE, IN_LUNGE, 0, 0, 0, 0, 0, 0]);
+    const first = q.take();
+    expect(first & (IN_DROP | IN_DIVE | IN_LUNGE)).toBe(IN_DROP | IN_DIVE | IN_LUNGE);
+    expect(first & IN_VARIANT).toBe(0);
+  });
+
+  it('accepts every input bit up to INPUT_MASK and rejects larger values', () => {
+    expect(parseClientMessage(JSON.stringify({ t: 'input', seq: 0, bits: [INPUT_MASK] }))).not.toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'input', seq: 0, bits: [INPUT_MASK + 1] }))).toBeNull();
   });
 });

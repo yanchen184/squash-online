@@ -86,6 +86,9 @@ export function stageLineTest(base: MatchState, target: LineTarget): LineTest {
     shot: 'drive',
     spin: { top: 0, side: 0 },
     heat: 0,
+    variant: null,
+    loose: false,
+    serveKind: null,
   };
   const state: MatchState = {
     ...base,
