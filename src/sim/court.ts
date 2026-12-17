@@ -1,10 +1,41 @@
-import { BACK_OUT, BOX, CENTER_X, COURT_L, COURT_W, FRONT_OUT, SHORT_LINE } from './constants';
+import { BACK_OUT, BALL_RADIUS, BOX, CENTER_X, COURT_L, COURT_W, FRONT_OUT, SERVICE_LINE, SHORT_LINE, TIN } from './constants';
 import type { BoxSide, Side } from './types';
 
 /** Height of the side-wall out line at distance z from the front wall. */
 export function sideOutHeight(z: number): number {
   const t = Math.min(1, Math.max(0, z / COURT_L));
   return FRONT_OUT + (BACK_OUT - FRONT_OUT) * t;
+}
+
+export type Wall = 'front' | 'left' | 'right' | 'back';
+export type LineCall = 'tin' | 'out' | null;
+
+/** Lowest point of the out line on `wall`; `z` is only used on the side walls. */
+export function outHeight(wall: Wall, z = 0): number {
+  if (wall === 'front') return FRONT_OUT;
+  if (wall === 'back') return BACK_OUT;
+  return sideOutHeight(z);
+}
+
+/** Rounding allowance so a ball placed exactly on a line edge counts as touching it. */
+const TOUCH_EPS = 1e-9;
+
+/** Vertical distance from the ball centre to the side out line when the ball just touches it. */
+const SIDE_REACH = BALL_RADIUS * Math.hypot(1, (FRONT_OUT - BACK_OUT) / COURT_L);
+
+/**
+ * Line call for a ball whose centre touches `wall` at height `y` (and distance `z` from the front wall).
+ * Touching a line counts: out when the top of the ball reaches the out line, tin when its bottom reaches the top of the tin.
+ */
+export function wallCall(wall: Wall, y: number, z = 0): LineCall {
+  if (wall === 'front' && y - BALL_RADIUS <= TIN + TOUCH_EPS) return 'tin';
+  const reach = wall === 'left' || wall === 'right' ? SIDE_REACH : BALL_RADIUS;
+  return y + reach >= outHeight(wall, z) - TOUCH_EPS ? 'out' : null;
+}
+
+/** A serve must hit the front wall clear above the service line; touching the line is a fault. */
+export function aboveServiceLine(y: number): boolean {
+  return y - BALL_RADIUS > SERVICE_LINE + TOUCH_EPS;
 }
 
 /** Centre of a service box. */

@@ -94,7 +94,9 @@ export type SimEvent =
   | { type: 'hit'; side: Side; shot: ShotType; offset: number; reach: Reach }
   | { type: 'wall'; wall: 'front' | 'left' | 'right' | 'back'; speed: number }
   | { type: 'floor'; x: number; z: number; speed: number }
-  | { type: 'tin' }
+  | { type: 'tin'; x: number; y: number }
+  /** `side` hit the ball that touched the out line on `wall` at (x, y, z). */
+  | { type: 'out'; wall: 'front' | 'left' | 'right' | 'back' | 'ceiling'; side: Side; x: number; y: number; z: number }
   | { type: 'rallyEnd'; winner: Side; reason: RallyEndReason }
   | { type: 'decision'; call: Call; striker: Side; reason: DecisionReason }
   | { type: 'game'; winner: Side }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BALL_RADIUS, CENTER_X, COURT_L, REACH } from '../sim/constants';
+import { BALL_RADIUS, BACK_OUT, CENTER_X, COURT_L, COURT_W, FRONT_OUT, LINE_W, REACH, TIN } from '../sim/constants';
+import { outHeight } from '../sim/court';
 import { animationOf } from '../sim/anim';
 import { canHit, inReach } from '../sim/match';
 import type { MatchState, Side, SimEvent } from '../sim/types';
@@ -18,6 +19,51 @@ function lerp(a: number, b: number, t: number): number {
 interface Flash {
   mesh: THREE.Mesh;
   life: number;
+}
+
+/** How long a line-call marker stays on screen (s). */
+const MARK_LIFE = 1.8;
+const MARK_COLOR = 0xff2d2d;
+const SIDE_SLOPE = Math.atan2(FRONT_OUT - BACK_OUT, COURT_L);
+
+type LineEvent = Extract<SimEvent, { type: 'out' }> | Extract<SimEvent, { type: 'tin' }>;
+
+/**
+ * Marker for a line call: a ring where the ball touched and a highlight on the touched line.
+ * Exported for tests; positions are in court coordinates.
+ */
+export function lineMarker(e: LineEvent): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'line-mark';
+  const mat = (): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: MARK_COLOR, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide });
+  const wall = e.type === 'tin' ? 'front' : e.wall;
+  const z = e.type === 'tin' ? 0 : e.z;
+  const spot = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.15, 24), mat());
+  spot.name = 'mark:spot';
+  spot.renderOrder = 4;
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, LINE_W * 1.6), mat());
+  bar.name = 'mark:line';
+  bar.renderOrder = 4;
+  const inset = 0.02;
+  if (wall === 'front' || wall === 'back') {
+    const wz = wall === 'front' ? inset : COURT_L - inset;
+    spot.position.set(e.x, e.y, wz);
+    const lineY = e.type === 'tin' ? TIN - LINE_W / 2 : outHeight(wall) + LINE_W / 2;
+    bar.position.set(Math.min(COURT_W - 0.55, Math.max(0.55, e.x)), lineY, wz);
+  } else if (wall === 'left' || wall === 'right') {
+    const facing = wall === 'left' ? 1 : -1;
+    const wx = wall === 'left' ? inset : COURT_W - inset;
+    spot.position.set(wx, e.y, z);
+    spot.rotation.y = Math.PI / 2;
+    bar.position.set(wx, outHeight(wall, z) + LINE_W / 2, z);
+    bar.rotation.set(0, facing * Math.PI / 2, facing * SIDE_SLOPE);
+  } else {
+    spot.position.set(e.x, e.y, z);
+    spot.rotation.x = Math.PI / 2;
+    bar.visible = false;
+  }
+  g.add(spot, bar);
+  return g;
 }
 
 /** The 3D view of a match. Reads states only; never changes them. */
@@ -47,6 +93,7 @@ export class CourtScene {
   private readonly hemi: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
   private readonly flashes: Flash[] = [];
+  private readonly marks: { obj: THREE.Group; life: number }[] = [];
   private palette: Palette;
   private camX = CENTER_X;
   private readonly shown = { x: [0, 0], z: [0, 0] };
@@ -214,8 +261,10 @@ export class CourtScene {
     for (const e of events) {
       if (e.type === 'hit') this.flash(bx, by, bz, 0xffffff);
       else if (e.type === 'wall' && e.wall === 'front') this.flash(bx, by, 0.03, this.palette.line);
+      else if (e.type === 'out' || e.type === 'tin') this.mark(e);
     }
     this.tickFlashes(dt);
+    this.tickMarks(dt);
 
     const px = this.shown.x[viewer]!;
     this.camX += (CENTER_X + (px - CENTER_X) * 0.45 - this.camX) * Math.min(1, dt * 4);
@@ -246,6 +295,32 @@ export class CourtScene {
     else mesh.lookAt(this.camera.position);
     this.scene.add(mesh);
     this.flashes.push({ mesh, life: 0.3 });
+  }
+
+  private mark(e: LineEvent): void {
+    const g = lineMarker(e);
+    const ring = g.getObjectByName('mark:spot');
+    if (ring && e.type === 'out' && e.wall === 'ceiling') ring.lookAt(this.camera.position);
+    this.scene.add(g);
+    this.marks.push({ obj: g, life: MARK_LIFE });
+  }
+
+  private tickMarks(dt: number): void {
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const m = this.marks[i]!;
+      m.life -= dt;
+      const age = MARK_LIFE - m.life;
+      const pulse = 0.65 + 0.35 * Math.cos(age * 14);
+      const fade = Math.min(1, m.life / 0.4);
+      m.obj.traverse((o) => {
+        if (o instanceof THREE.Mesh) (o.material as THREE.MeshBasicMaterial).opacity = Math.max(0, pulse * fade);
+      });
+      if (m.life <= 0) {
+        this.scene.remove(m.obj);
+        disposeTree(m.obj);
+        this.marks.splice(i, 1);
+      }
+    }
   }
 
   private tickFlashes(dt: number): void {
