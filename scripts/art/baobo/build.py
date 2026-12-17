@@ -219,6 +219,11 @@ def main() -> None:
     for state, (fps, loop, _) in STATES.items():
         rows = [f for f in FACINGS if (state, f) in native]
         if not rows:
+            # The renderer reads every state's timing, so undrawn states stay listed with no rects.
+            table["states"][state] = {
+                "file": f"players/{PLAYER}/{state}.webp", "frames": 8, "fps": fps, "loop": loop,
+                "width": 0, "height": 0, "bytes": 0, "rects": [],
+            }
             continue
         sheet = np.zeros((ch * len(rows), cw * 8, 4), np.uint8)
         rects = []

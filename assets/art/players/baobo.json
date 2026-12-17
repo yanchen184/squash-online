@@ -418,6 +418,86 @@
      "h": 320
     }
    ]
+  },
+  "shuffle": {
+   "file": "players/baobo/shuffle.webp",
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "width": 0,
+   "height": 0,
+   "bytes": 0,
+   "rects": []
+  },
+  "swing_fore": {
+   "file": "players/baobo/swing_fore.webp",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "width": 0,
+   "height": 0,
+   "bytes": 0,
+   "rects": []
+  },
+  "swing_back": {
+   "file": "players/baobo/swing_back.webp",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "width": 0,
+   "height": 0,
+   "bytes": 0,
+   "rects": []
+  },
+  "lunge": {
+   "file": "players/baobo/lunge.webp",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "width": 0,
+   "height": 0,
+   "bytes": 0,
+   "rects": []
+  },
+  "dive": {
+   "file": "players/baobo/dive.webp",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "width": 0,
+   "height": 0,
+   "bytes": 0,
+   "rects": []
+  },
+  "serve": {
+   "file": "players/baobo/serve.webp",
+   "frames": 8,
+   "fps": 12,
+   "loop": false,
+   "width": 0,
+   "height": 0,
+   "bytes": 0,
+   "rects": []
+  },
+  "celebrate": {
+   "file": "players/baobo/celebrate.webp",
+   "frames": 8,
+   "fps": 10,
+   "loop": true,
+   "width": 0,
+   "height": 0,
+   "bytes": 0,
+   "rects": []
+  },
+  "dejected": {
+   "file": "players/baobo/dejected.webp",
+   "frames": 8,
+   "fps": 6,
+   "loop": true,
+   "width": 0,
+   "height": 0,
+   "bytes": 0,
+   "rects": []
   }
  }
 }
