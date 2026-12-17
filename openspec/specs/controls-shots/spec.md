@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定義六顆球路鍵、擊球瞬間方向微調、變化球與氣勢、時機圈，以及鍵盤與觸控的按鍵對應。不需蓄力。實作在 `src/sim/shots.ts`、`src/sim/match.ts`（`tryHits`、`timingWindow`）、`src/game/keys.ts`、`src/game/touch.ts`、`src/game/feel.ts`。鍵盤與觸控都只產生同一組輸入位元（`src/sim/input.ts`），由 `CombinedInput`（`src/game/input.ts`）合併後每個 tick 讀一次；連線對戰送給伺服器的也是這組位元。
+定義六顆球路鍵、擊球瞬間方向微調、變化球與氣勢、時機圈，以及鍵盤與觸控的按鍵對應。不需蓄力。實作在 `src/sim/shots.ts`、`src/sim/match.ts`（`tryHits`、`timingWindow`）、`src/game/keys.ts`、`src/game/touch.ts`、`src/game/simple.ts`、`src/game/pull.ts`、`src/game/steer.ts`、`src/game/feel.ts`。鍵盤與觸控都只產生同一組輸入位元（`src/sim/input.ts`），由 `CombinedInput`（`src/game/input.ts`）合併後每個 tick 讀一次；連線對戰送給伺服器的也是這組位元。
 
 ## Requirements
 
@@ -28,7 +28,7 @@
 
 手機與平板 SHALL 以觸控遊玩：左側為浮動搖桿（手指按下處即為搖桿中心，推動超過半徑 25% 才算有方向，單軸超過 38% 算該方向），右側為抽球、高球、殺球、短球、反角、逆反角、變化（按住）、弓步（連按兩下飛撲）八顆按鈕，每顆按鈕對應一個輸入位元。搖桿方向在擊球瞬間同樣決定直線或斜線、高低深淺。觸控與鍵盤 SHALL 產生同一組輸入位元，不另開輸入路徑。
 
-觸控控制只在比賽、練習、教學進行中且操作模式為觸控時顯示：粗指標裝置（`pointer: coarse`）預設觸控，任何觸控點擊切到觸控，按鍵盤切回鍵盤。直式時畫面底部留給控制列，鏡頭以 `setViewOffset` 把球場畫在控制列上方；橫式時控制列疊在球場兩側下角。
+觸控控制只在比賽、練習、教學進行中、操作模式為觸控、且設定「觸控操作」為進階時顯示：粗指標裝置（`pointer: coarse`）預設觸控，任何觸控點擊切到觸控，按鍵盤切回鍵盤。直式時畫面底部留給控制列，鏡頭以 `setViewOffset` 把球場畫在控制列上方；橫式時控制列疊在球場兩側下角。
 
 #### Scenario: 八顆按鈕都在畫面內
 
@@ -39,6 +39,112 @@
 
 - **WHEN** 觸控模式下按任一個方向鍵
 - **THEN** 觸控控制隱藏，提示文字改為鍵盤操作
+
+### Requirement: 觸控操作設定
+
+設定「觸控操作」SHALL 有「簡單」與「進階」兩種；粗指標裝置（`pointer: coarse`）預設簡單，其他預設進階；網址參數 `?controls=simple|advanced` 覆寫並存入設定。簡單模式隱藏搖桿與八顆按鈕，主選單顯示一行觸控說明（`data-testid="simple-line"`），直式與橫式都可玩。簡單模式的手勢只產生「輸入位元」列出的位元，連線對戰送出的也是這組位元。
+
+#### Scenario: 手機預設簡單
+
+- **WHEN** 粗指標裝置第一次開啟遊戲
+- **THEN** 「觸控操作」為簡單，主選單顯示觸控說明，比賽中不顯示八顆按鈕（`tests/simple-controls.test.ts`、`e2e/simple.spec.ts`）
+
+### Requirement: 點地板移動
+
+手指按下後移動不到死區（`PullTune.deadPx`，預設 14 px）就放開 SHALL 算點擊：點到的地板位置成為移動目標並在地上畫標記，再點一次就換新目標。每個 tick 依玩家到目標的方向送出前後左右位元，距離 0.22 m（`ARRIVE_RADIUS`）內視為到達並清除目標。滑鼠點地板在簡單與進階模式都有效。
+
+#### Scenario: 點地板跑過去
+
+- **WHEN** 簡單模式下點一下球場地板
+- **THEN** 地上出現目標標記，玩家跑到該點後停下（`tests/simple-controls.test.ts`、`e2e/simple.spec.ts`）
+
+### Requirement: 拉弓擊球
+
+手指按下後拉出超過死區再放開 SHALL 算一次擊球，放開時送出球路鍵；拉的起點可在螢幕任何位置（相對拖曳），手指不必蓋住球。拉的方向是球的方向（畫面上方＝前牆），放開前 90 ms 的拉動速度決定球速，拉的長度決定高度；長度以拉弓半徑為 1（視窗短邊 30%，夾在 90～140 px），速度以半徑/秒計。偏離正上方 15°～60° 另加左或右位元打直線或斜線。放開時揮拍未就緒最多等 12 tick，送出後方向位元維持 24 tick。擊球品質仍由時機圈決定。
+
+#### Scenario: 拉法對應球路
+
+- **WHEN** 拉弓分別為：偏離正上方超過 60° 指向近側牆／遠側牆；長度 < 0.4 且慢；長度 < 0.4 且快；長度 < 0.4 且中速；長度 0.4～0.75；長度 ≥ 0.75 且快；長度 ≥ 0.75 其餘（快慢門檻見「拉弓手感曲線」）
+- **THEN** 依序打出反角／逆反角、短球、殺球、抽球加「前」位元、抽球、抽球加「後」位元、高球（`tests/simple-controls.test.ts`）
+
+#### Scenario: 手機打完一局
+
+- **WHEN** 在模擬的 iPhone 13 直式與橫式上，只用點地板與拉弓對簡單 AI 打球
+- **THEN** 拉弓能把球打回前牆，打完至少一局且沒有錯誤（`e2e/simple.spec.ts`）
+
+### Requirement: 拉弓手感曲線
+
+拉弓的長度與力道 SHALL 由 `src/game/pulltune.ts` 的 `DEFAULT_TUNE` 算出（手感數值都集中在這裡），曲線都不是線性：
+
+- 長度＝((距離 − 死區) / (半徑 − 死區))^`lengthGamma`（預設 0.8），夾在 0～1；死區內為 0。
+- 力道＝1 − exp(−(速度 − `speedDead`) / `speedK`)（預設 0.6 半徑/秒、6），低於 `speedDead` 的手抖不加力，越快越接近 1 但不超過。
+- 力道 ≥ 0.42 為中速、≥ 0.72 為快（約 3.9 與 8.2 半徑/秒）；長度 ≥ 0.4 為中、≥ 0.75 為高。
+
+#### Scenario: 死區與手抖
+
+- **WHEN** 拉的距離在死區內，或速度低於 `speedDead`
+- **THEN** 長度或力道為 0；拉超過半徑長度為 1，再快力道也不超過 1（`tests/feel/feel.test.ts`）
+
+### Requirement: 瞄準吸附
+
+拉的角度 SHALL 吸附：落在直線（0°）、前牆角斜線（±35°）、反角（±80°）任一條 ±10°（`snapDeg`）內時，依強度往該線拉近；強度對簡單 AI 與練習為 1、一般 AI 與線上為 0.6、困難 AI 為 0.25。箭頭照吸附後的角度畫，讓玩家看到瞄準已對齊哪條線；球路只分直線、左右斜線、反角三檔，吸附窗不跨 15° 與 60° 門檻，所以吸附不改變打出的球路。
+
+#### Scenario: 吸附到最近的線
+
+- **WHEN** 拉 7° 或 30°，強度 1
+- **THEN** 分別變成 0° 與 35°；強度 0.5 時 30° 變 32.5°；55° 不在任何線 ±10° 內，維持 55°（`tests/feel/feel.test.ts`）
+
+### Requirement: 預拉緩衝
+
+放手時若揮拍會在甜蜜點之前碰到球，SHALL 最多延後 150 ms（`bufferMs`，9 tick）再揮，讓球在甜蜜點被擊中；超過緩衝仍太早才算失準。球已到甜蜜點時放手後下一個 tick 就揮拍，不等網路。
+
+#### Scenario: 太早放手
+
+- **WHEN** 球還沒到甜蜜點就放手，差距在 150 ms 內
+- **THEN** 揮拍延後到球在甜蜜點時擊中；球已到甜蜜點時放手後下一個 tick 揮拍（`tests/feel/feel.test.ts`）
+
+### Requirement: 拉弓預覽
+
+拉動途中 SHALL 即時顯示預覽：從按下點畫出箭頭，方向＝球的方向、長度＝高度、顏色＝球速（慢藍、中黃、快紅），旁邊寫出球路、高度、球速（例如「短球．低．慢」），並畫一條弧線示意高度。`#pull` 的 `data-active`、`data-shot`、`data-height`、`data-pace` 同步這些值；放開或取消後隱藏。
+
+拉動途中 SHALL 同時在地上畫落點圈：`predictLanding`（`src/game/aim.ts`）從目前的模擬狀態，用跟真的放手同一套每 tick 按鍵邏輯（`pressTick`，`src/game/press.ts`：預拉緩衝、走向移動目標、弓步／飛撲鍵）一路呼叫 `step` 往前推，最多 90 tick，取自己擊中那一刻的球，算出前牆後第一次落地點；途中回合結束或沒擊中就不畫。同一個模擬狀態、球路、緩衝、移動目標只算一次。拉到更高一級球路與拉滿時，手機震動並播放刻度音（拉滿較強）。
+
+#### Scenario: 拉弓時看到箭頭
+
+- **WHEN** 手指按住並拉出超過死區（`PullTune.deadPx`，預設 14 px）
+- **THEN** `#pull` 的 `data-active` 為 `true` 並顯示箭頭與文字（`e2e/simple.spec.ts`）
+
+### Requirement: 手感調整面板與擊球紀錄
+
+網址帶 `?tune=1` 時 SHALL 在畫面掛上 `#tune-panel`（標題「手感調整」；觸控裝置 `pointer: coarse` 預設收合，點標題展開，其他裝置預設展開），每個 `PullTune` 欄位一條滑桿，拖動即存進 localStorage `wallrally.pulltune.v1`，重新整理後沿用；「重設」回到 `DEFAULT_TUNE`。每次簡單模式擊球 SHALL 記一筆到 localStorage `wallrally.pulllog.v1`（最多 500 筆，含拉的距離、速度、角度、預覽落點與實際結果），面板顯示筆數，「匯出紀錄 JSON」下載 `wallrally-pulls-<時間>.json`，「清除紀錄」清空。沒帶 `?tune=1` 時不掛面板。
+
+#### Scenario: 調整後重新整理仍保留
+
+- **WHEN** 開 `/?tune=1`，把「死區 px」滑桿改成 20 後重新整理
+- **THEN** `#tune-panel` 仍在且死區顯示 20；按「匯出紀錄 JSON」會下載 `wallrally-pulls-*.json`（`e2e/simple.spec.ts`）
+
+### Requirement: 簡單模式手感驗收
+
+`npm run test:feel`（`tests/feel/simhuman.test.ts`）SHALL 讓模擬真人（`scripts/feel/simhuman.ts`）經由 `SimpleControls` 的點地與拉弓打簡單模式，每個情境 500 分，印出指標表並寫到 `tmp/feel/report.md` 與 `tmp/feel/landing.png`；任一門檻沒過時結束碼為 1。新手（反應 200–350 ms、角度 ±15°、速度與長度 ±20%）對簡單 AI SHALL 達到：回球率 ≥ 70%、每分平均拍數 ≥ 4、預覽落點與實際第一次落地點的誤差平均與 p90 都 < 0.3 m、玩家就緒時放開到第一次揮拍扣掉預拉緩衝 ≤ 1 tick，回合還在進行時就緒放開一定揮拍。老手（反應 150 ms、誤差減半）的回球率 SHALL 比新手高至少 5 個百分點。`npm test` 不跑 `tests/feel/`。
+
+#### Scenario: 新手對簡單 AI
+
+- **WHEN** 執行 `npm run test:feel`
+- **THEN** 新手對簡單 AI 的回球率 ≥ 70%、每分 ≥ 4 拍、預覽誤差 < 0.3 m、放開到揮拍 ≤ 1 tick，老手回球率高出新手 ≥ 5 個百分點，指令結束碼為 0（`tests/feel/simhuman.test.ts`）
+
+### Requirement: 簡單模式自動動作
+
+簡單模式 SHALL 自動送出下列既有位元：擊球回合中，揮拍剩下的有效 tick 內球會進入正常擊球範圍時不送弓步與飛撲位元；只有弓步碰得到時送弓步位元；都碰不到時送弓步與飛撲位元，由模擬照距離決定弓步或飛撲；氣勢滿格時擊球帶變化位元；對手回合中，沒有移動目標且離對手 1.6 m 內時，每次對手擊球最多送一次弓步位元，由模擬做讓位。
+
+#### Scenario: 正常範圍碰得到就不弓步
+
+- **WHEN** 擊球回合中，揮拍有效期間球會進入正常擊球範圍
+- **THEN** 不送弓步與飛撲位元；把玩家移到正常範圍碰不到的地方時，改送弓步位元（`tests/feel/feel.test.ts`）
+
+#### Scenario: 擋在對手前面
+
+- **WHEN** 對手回合中玩家沒有移動目標且站在離對手 1.6 m 內
+- **THEN** 送出一次弓步位元，模擬讓玩家讓位
 
 ### Requirement: 六種球路
 

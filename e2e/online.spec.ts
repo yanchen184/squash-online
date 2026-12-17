@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /** Online 1v1 against `wrangler dev` (SPEED 8) with the fake lobby from e2e/fake-lobby.mjs. */
 const SHOTS = 'docs/images';
+const LOBBY_PORT = Number(process.env.E2E_LOBBY_PORT ?? 4319);
 
 interface OnlineInfo {
   code: string | null;
@@ -39,7 +40,7 @@ test('online play needs a lobby login; single-player does not', async ({ page })
   await page.goto('/');
   await page.getByTestId('online').click();
   await expect(page.getByTestId('online-status')).toContainText('需要大廳帳號');
-  await expect(page.getByTestId('login')).toHaveAttribute('href', /^http:\/\/localhost:4319\/login\?returnTo=.*online%3D1/);
+  await expect(page.getByTestId('login')).toHaveAttribute('href', new RegExp(`^http://localhost:${LOBBY_PORT}/login\\?returnTo=.*online%3D1`));
   await expect(page.getByTestId('create-room')).toBeHidden();
   await page.screenshot({ path: `${SHOTS}/online-login.png` });
 });

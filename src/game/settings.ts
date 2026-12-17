@@ -5,6 +5,9 @@ export const COURT_CHOICES = ['club', 'glass'] as const;
 export type CourtChoice = (typeof COURT_CHOICES)[number];
 export const CHARACTER_CHOICES = CHARACTER_IDS;
 export type CharacterChoice = CharacterId;
+/** simple：點地板跑位、按住拉出去擊球；advanced：搖桿加 8 顆鍵 */
+export const CONTROLS_CHOICES = ['simple', 'advanced'] as const;
+export type ControlsChoice = (typeof CONTROLS_CHOICES)[number];
 
 export interface Settings {
   /** Master volume, 0..1. */
@@ -21,12 +24,24 @@ export interface Settings {
   readonly character: CharacterChoice;
   /** 天氣；random 每場重抽 */
   readonly weather: WeatherChoice;
+  /** 觸控操作方式 */
+  readonly controls: ControlsChoice;
 }
 
 export const SETTINGS_KEY = 'wallrally.settings.v1';
 
-export function defaultSettings(prefersReducedMotion: boolean): Settings {
-  return { volume: 0.7, sfx: true, music: true, reduceMotion: prefersReducedMotion, court: 'club', character: DEFAULT_CHARACTER, weather: 'random' };
+/** coarsePointer：主要指標是手指（手機、平板），預設用簡單操作 */
+export function defaultSettings(prefersReducedMotion: boolean, coarsePointer = false): Settings {
+  return {
+    volume: 0.7,
+    sfx: true,
+    music: true,
+    reduceMotion: prefersReducedMotion,
+    court: 'club',
+    character: DEFAULT_CHARACTER,
+    weather: 'random',
+    controls: coarsePointer ? 'simple' : 'advanced',
+  };
 }
 
 const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
@@ -55,6 +70,7 @@ export function parseSettings(raw: string | null, fallback: Settings): Settings 
     court: oneOf(COURT_CHOICES, o.court) ?? fallback.court,
     character: oneOf(CHARACTER_CHOICES, o.character) ?? fallback.character,
     weather: o.weather === 'random' || isWeather(o.weather) ? o.weather : fallback.weather,
+    controls: oneOf(CONTROLS_CHOICES, o.controls) ?? fallback.controls,
   };
 }
 

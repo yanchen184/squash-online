@@ -4,7 +4,7 @@ import { Music } from './music';
  * Sound effects and music synthesised with the Web Audio API at runtime. No audio files are shipped.
  * Mix: effects bus and music bus → master gain → limiter → speakers.
  */
-export type Sound = 'hit' | 'wall' | 'floor' | 'tin' | 'point' | 'call' | 'crowd';
+export type Sound = 'hit' | 'wall' | 'floor' | 'tin' | 'point' | 'call' | 'crowd' | 'tick';
 
 /** Minimum gap between two plays of the same sound, in seconds. */
 const MIN_GAP = 0.03;
@@ -109,6 +109,9 @@ export class Sfx {
         break;
       case 'crowd':
         this.swell(1.4 + k, 0.3 * k, t);
+        break;
+      case 'tick':
+        this.tone('square', 1500 + 700 * k, 1400 + 700 * k, 0.025, 0.05 + 0.07 * k, t);
         break;
     }
   }

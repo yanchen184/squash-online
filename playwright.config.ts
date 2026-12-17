@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const PORT = Number(process.env.E2E_PORT ?? 4417);
-const LOBBY_PORT = 4319;
+const LOBBY_PORT = Number(process.env.E2E_LOBBY_PORT ?? 4319);
 /** `BASE_URL=https://wallrally.yanchen.app npx playwright test e2e/touch.spec.ts` runs specs against a deployed site; no local servers start. */
 const remote = process.env.BASE_URL;
 
@@ -17,6 +17,7 @@ export default defineConfig({
     : [
         {
           command: 'node e2e/fake-lobby.mjs',
+          env: { FAKE_LOBBY_PORT: String(LOBBY_PORT) },
           url: `http://localhost:${LOBBY_PORT}`,
           reuseExistingServer: !process.env.CI,
           timeout: 60_000,

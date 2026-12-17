@@ -1,12 +1,15 @@
 // Two new lobby accounts play one online best-of-three on production, with a disconnect and reconnect in the middle.
 // Usage: node e2e/prod-match.mjs   (BASE_URL, LOBBY_URL and OUT_DIR override https://squash.yanchen.app, https://game.yanchen.app and docs/images/prod)
+// PHONE=1 node e2e/prod-match.mjs   plays on two iPhone 13 (portrait, touch) in the simple controls mode; screenshots go to docs/images/prod-phone.
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
-import { chromium } from '@playwright/test';
+import { chromium, devices } from '@playwright/test';
 
 const BASE = process.env.BASE_URL ?? 'https://squash.yanchen.app';
 const LOBBY = process.env.LOBBY_URL ?? 'https://game.yanchen.app';
-const OUT = process.env.OUT_DIR ?? 'docs/images/prod';
+const PHONE = Boolean(process.env.PHONE);
+const OUT = process.env.OUT_DIR ?? (PHONE ? 'docs/images/prod-phone' : 'docs/images/prod');
+const GAME_QUERY = PHONE ? '?autopilot&online=1&controls=simple' : '?autopilot&online=1';
 const CARD_URL = 'https://squash.yanchen.app/';
 const password = `Test-${randomUUID()}`;
 const stamp = Date.now();
@@ -27,7 +30,8 @@ async function until(fn, ok, timeoutMs, label) {
 }
 
 async function player(browser, tag, name) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW' });
+  const { defaultBrowserType: _browser, ...phone } = devices['iPhone 13'];
+  const context = await browser.newContext(PHONE ? { ...phone, locale: 'zh-TW' } : { viewport: { width: 1280, height: 720 }, locale: 'zh-TW' });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -63,13 +67,13 @@ try {
   log(`both lobby cards opened ${CARD_URL}`);
   for (const tab of [hostTab, guestTab]) tab.on('pageerror', (e) => host.errors.push(String(e)));
 
-  await hostTab.goto(`${BASE}/?autopilot&online=1`);
+  await hostTab.goto(`${BASE}/${GAME_QUERY}`);
   await until(() => hostTab.getByTestId('create-room').isVisible(), Boolean, 15_000, 'host signed in on game');
   await hostTab.getByTestId('create-room').click();
   const code = (await until(() => info(hostTab), (v) => /^[A-Z0-9]{4}$/.test(v?.code ?? ''), 15_000, 'room code')).code;
   log(`room ${code} created`);
 
-  await guestTab.goto(`${BASE}/?autopilot&online=1`);
+  await guestTab.goto(`${BASE}/${GAME_QUERY}`);
   await until(() => guestTab.getByTestId('join-code').isVisible(), Boolean, 15_000, 'guest signed in on game');
   await guestTab.getByTestId('join-code').fill(code);
   await guestTab.getByTestId('join-room').click();
@@ -80,6 +84,14 @@ try {
   await guestTab.getByTestId('ready').click();
   for (const p of [hostTab, guestTab]) {
     await until(() => p.getByTestId('ping').textContent(), (t) => /延遲 \d+ ms/.test(t ?? ''), 20_000, 'ping shown');
+  }
+  if (PHONE) {
+    for (const p of [hostTab, guestTab]) {
+      const mode = await p.evaluate(() => ({ controls: document.documentElement.dataset.controls, touch: navigator.maxTouchPoints, width: innerWidth }));
+      if (mode.controls !== 'simple' || mode.touch < 1) throw new Error(`not in the simple touch mode: ${JSON.stringify(mode)}`);
+      if (await p.getByTestId('touch').isVisible()) throw new Error('advanced touch buttons are visible in the simple mode');
+    }
+    log('both phones are in the simple touch mode');
   }
   log(`match started; host ${await hostTab.getByTestId('ping').textContent()}, guest ${await guestTab.getByTestId('ping').textContent()}`);
   await hostTab.waitForTimeout(3000);

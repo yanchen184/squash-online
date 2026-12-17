@@ -9,6 +9,7 @@
 </head>
 <body>
   <canvas id="court" aria-label="壁球場"></canvas>
+  <svg id="pull" class="pull" data-testid="pull" aria-hidden="true"></svg>
 
   <div id="hud" class="hud" hidden>
     <div class="score" data-testid="score"></div>
@@ -65,7 +66,8 @@
     <button type="button" data-go="help" data-testid="help-btn">操作說明</button>
     <button type="button" data-go="settings">設定</button>
     <p class="keys" data-scheme="keys">方向鍵／WASD 移動，J 抽球 K 短球 L 高球 I 殺球 U 反角 O 逆反角<br />空白鍵弓步（連按兩下飛撲），按住 Shift 再擊球＝變化球，Esc 暫停</p>
-    <p class="keys" data-scheme="touch">左手拖曳搖桿移動，右手按球路鍵<br />按住「變化」再擊球＝變化球；弓步連按兩下＝飛撲</p>
+    <p class="keys" data-scheme="touch" data-controls="simple" data-testid="simple-line">點地板跑位，按住往外拉、放開就擊球<br />往哪拉球就往哪飛；拉越快球越快，拉越遠球越高</p>
+    <p class="keys" data-scheme="touch" data-controls="advanced">左手拖曳搖桿移動，右手按球路鍵<br />按住「變化」再擊球＝變化球；弓步連按兩下＝飛撲</p>
   </section>
 
   <section id="pick" class="sheet wide" data-testid="pick" hidden>
@@ -89,10 +91,21 @@
 
   <section id="help" class="sheet help" data-testid="help" hidden>
     <h2>操作說明</h2>
+    <h3>簡單操作（手機預設）</h3>
+    <ul class="tips simple-tips" data-testid="simple-help">
+      <li><b>點地板</b>：跑到點的位置，藍圈標出目的地；再點一次就換地方</li>
+      <li><b>按住往外拉、放開</b>：擊球，像彈弓。拉的時候會出現箭頭預覽</li>
+      <li><b>往哪拉</b>：球往哪飛。往上＝直打前牆，斜拉＝打直線或斜線，往左右橫拉＝打側牆反角</li>
+      <li><b>拉越快</b>：球越快（箭頭藍→黃→紅）。輕輕慢拉短球、快速短拉殺球</li>
+      <li><b>拉越遠</b>：球越高（過第二圈虛線＝高球）</li>
+      <li>放開的時機決定擊球品質，看時機圈；球太遠時會自動弓步、飛撲</li>
+      <li>設定裡可切換「進階」：搖桿加 8 顆鍵</li>
+    </ul>
+    <h3>鍵盤與進階觸控</h3>
     <table class="controls">
-      <thead><tr><th>動作</th><th>鍵盤</th><th>觸控</th></tr></thead>
+      <thead><tr><th>動作</th><th>鍵盤</th><th>進階觸控</th></tr></thead>
       <tbody>
-        <tr><td>移動</td><td>方向鍵／WASD</td><td>左手搖桿</td></tr>
+        <tr><td>移動</td><td>方向鍵／WASD（滑鼠點地板也能跑位）</td><td>左手搖桿</td></tr>
         <tr><td>抽球</td><td>J</td><td>抽球</td></tr>
         <tr><td>短球</td><td>K</td><td>短球</td></tr>
         <tr><td>高球</td><td>L</td><td>高球</td></tr>
@@ -116,6 +129,7 @@
 
   <section id="settings" class="sheet" data-testid="settings" hidden>
     <h2>設定</h2>
+    <label class="row"><span>觸控操作<small>簡單：點地板跑位、拉出去擊球</small></span><select id="set-controls" data-testid="set-controls"><option value="simple">簡單</option><option value="advanced">進階（搖桿＋按鍵）</option></select></label>
     <label class="row"><span>音量</span><input id="set-volume" type="range" min="0" max="100" step="5" /></label>
     <label class="row"><span>音效</span><input id="set-sfx" type="checkbox" role="switch" /></label>
     <label class="row"><span>音樂</span><input id="set-music" type="checkbox" role="switch" /></label>
