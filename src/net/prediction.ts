@@ -13,15 +13,18 @@ export class Predictor {
 
   constructor(private readonly seat: Side) {}
 
-  /** Applies a local input immediately and returns its sequence number for sending. */
-  local(bits: number): number {
+  /** Applies a local input immediately and returns its sequence number for sending; null before the first snapshot. */
+  local(bits: number): number | null {
+    if (!this.state) return null;
     const seq = this.nextSeq++;
     this.pending.push({ seq, bits });
-    if (this.state) this.state = step(this.state, this.inputs(bits));
+    this.state = step(this.state, this.inputs(bits));
     return seq;
   }
 
+  /** The first snapshot after reset() also sets where input numbering continues. */
   snapshot(state: MatchState, ack: number, oppLast: number): void {
+    if (!this.state) this.resumeFrom(ack);
     this.oppBits = oppLast;
     this.pending = this.pending.filter((p) => p.seq > ack);
     let s = state;

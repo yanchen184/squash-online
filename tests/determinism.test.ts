@@ -30,7 +30,7 @@ function run(ticks: number, latency: [number, number]) {
     for (const seat of [0, 1] as const) {
       const pred = predictors[seat];
       const bits = t < ticks ? aiInput(viewFor(pred.state!, seat), seat, ais[seat]) : 0;
-      const seq = pred.local(bits);
+      const seq = pred.local(bits)!;
       inFlight[seat].push({ at: t + latency[seat], seq, bits: [bits] });
     }
     for (const seat of [0, 1] as const) {
@@ -80,7 +80,7 @@ describe('determinism', () => {
     const opp = createAi(8, 'normal');
     for (let i = 0; i < 1200; i++) {
       const bits = aiInput(viewFor(pred.state!, 0), 0, ai);
-      const seq = pred.local(bits);
+      const seq = pred.local(bits)!;
       queue.push(seq, [bits]);
       const oppBits = aiInput(viewFor(server, 1), 1, opp);
       server = step(server, [queue.take(), oppBits]);
