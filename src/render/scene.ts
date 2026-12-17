@@ -4,13 +4,30 @@ import { outHeight } from '../sim/court';
 import { animationOf } from '../sim/anim';
 import { canHit, inReach } from '../sim/match';
 import type { MatchState, Side, SimEvent } from '../sim/types';
+import type { PlayerId } from '../art/assets';
+import type { CourtThemeId } from '../art/court/themes';
+import { ArtCourtLayer } from './artCourt';
 import { buildCourt, disposeTree } from './court';
-import { type Palette } from './palettes';
-import { PlayerModel, type PlayerFactory, type PlayerRenderer } from './player';
+import { type Palette, paletteById } from './palettes';
+import { type PlayerFactory, type PlayerRenderer } from './player';
+import { SpritePlayer } from './spritePlayer';
 import { predictLanding } from '../game/feel';
+import { AdaptiveResolution } from './resolution';
 
 const BALL_VISUAL_R = 0.095;
 const TRAIL = 6;
+/** 美術球場自帶燈光；掛上後把灰盒用的燈調暗，避免過曝 */
+const ART_LIGHT_SCALE = 0.25;
+const GREYBOX_PALETTE: Record<CourtThemeId, Palette['id']> = { club: 'maple', glass: 'glass' };
+
+export interface ArtLook {
+  court: CourtThemeId;
+  character: PlayerId;
+}
+
+function reportArtError(error: unknown): void {
+  console.error('美術素材載入失敗，改用灰盒畫面', error);
+}
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -79,6 +96,7 @@ export class CourtScene {
   private shakeT = 0;
   /** When true, camera shake is off. */
   reduceMotion = false;
+  private readonly resolution: AdaptiveResolution;
   private size = { w: 1, h: 1 };
   private bottomInset = 0;
   private readonly ball: THREE.Mesh;
@@ -97,10 +115,14 @@ export class CourtScene {
   private palette: Palette;
   private camX = CENTER_X;
   private readonly shown = { x: [0, 0], z: [0, 0] };
+  private readonly art = new ArtCourtLayer();
+  private readonly ballWorld = new THREE.Vector3();
+  private lastPhase: MatchState['phase'] | null = null;
 
-  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new PlayerModel(c)) {
+  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new SpritePlayer('kai', c, reportArtError)) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.resolution = new AdaptiveResolution(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.resolution.current);
     this.palette = palette;
     this.hemi = new THREE.HemisphereLight(palette.light, palette.ambient, 1.6);
     this.sun = new THREE.DirectionalLight(palette.light, 1.4);
@@ -154,7 +176,45 @@ export class CourtScene {
     this.feeder.position.set(CENTER_X, 0.35, 0.5);
     this.scene.add(this.feeder);
 
+    this.art.onError = reportArtError;
+    this.art.onReady = () => this.applyArtCourt();
+    this.scene.add(this.art.root);
+
     this.setPalette(palette);
+  }
+
+  /** 換球場主題與玩家角色；對手用另一位角色。美術載好前畫灰盒。 */
+  setArt(look: ArtLook, viewer: Side): void {
+    this.setPalette(paletteById(GREYBOX_PALETTE[look.court]));
+    this.art.setTheme(look.court);
+    const other: PlayerId = look.character === 'kai' ? 'mira' : 'kai';
+    this.players.forEach((p, side) => {
+      if (p instanceof SpritePlayer) p.setCharacter(side === viewer ? look.character : other);
+    });
+    this.applyArtCourt();
+  }
+
+  /** 美術球場目前是否已顯示 */
+  get artReady(): boolean {
+    return this.art.ready;
+  }
+
+  /** 每位球員實際播放的美術狀態（灰盒時為 null），供測試與除錯 */
+  get shownStates(): (string | null)[] {
+    return this.players.map((p) => (p instanceof SpritePlayer ? p.shownState : null));
+  }
+
+  private applyArtCourt(): void {
+    const ready = this.art.ready;
+    if (this.court) this.court.visible = !ready;
+    this.art.root.visible = ready;
+    if (ready) this.art.applyFog(this.scene);
+    else {
+      this.scene.background = new THREE.Color(this.palette.sky);
+      this.scene.fog = new THREE.Fog(this.palette.sky, 22, 45);
+    }
+    this.hemi.intensity = ready ? 1.6 * ART_LIGHT_SCALE : 1.6;
+    this.sun.intensity = ready ? 1.4 * ART_LIGHT_SCALE : 1.4;
   }
 
   setPalette(p: Palette): void {
@@ -165,8 +225,7 @@ export class CourtScene {
     }
     this.court = buildCourt(p);
     this.scene.add(this.court);
-    this.scene.background = new THREE.Color(p.sky);
-    this.scene.fog = new THREE.Fog(p.sky, 22, 45);
+    this.applyArtCourt();
     this.hemi.color.setHex(p.light);
     this.hemi.groundColor.setHex(p.ambient);
     this.sun.color.setHex(p.light);
@@ -208,6 +267,8 @@ export class CourtScene {
 
   /** Draws `curr`, blended from `prev` by alpha in [0,1]; `events` are the simulation events since the last frame. */
   render(prev: MatchState, curr: MatchState, alpha: number, viewer: Side, dt: number, events: readonly SimEvent[]): void {
+    const ratio = this.resolution.sample(dt * 1000);
+    if (ratio !== null) this.renderer.setPixelRatio(ratio);
     const t = Math.max(0, Math.min(1, alpha));
     for (const side of [0, 1] as const) {
       const a = prev.players[side];
@@ -226,7 +287,8 @@ export class CourtScene {
     const by = teleport ? curr.ball.p.y : lerp(prev.ball.p.y, curr.ball.p.y, t);
     const bz = teleport ? curr.ball.p.z : lerp(prev.ball.p.z, curr.ball.p.z, t);
     const ballVisible = curr.phase !== 'feed' && curr.phase !== 'matchover';
-    this.ball.visible = ballVisible;
+    const artReady = this.art.ready;
+    this.ball.visible = ballVisible && !artReady;
     this.ball.position.set(bx, Math.max(BALL_VISUAL_R, by + (BALL_VISUAL_R - BALL_RADIUS)), bz);
     this.shadow.visible = ballVisible;
     this.shadow.position.set(bx, 0.01, bz);
@@ -237,7 +299,7 @@ export class CourtScene {
     for (let i = TRAIL - 1; i > 0; i--) this.trailPos[i]!.copy(this.trailPos[i - 1]!);
     this.trailPos[0]!.copy(this.ball.position);
     this.trail.forEach((m, i) => {
-      m.visible = ballVisible && curr.phase === 'rally';
+      m.visible = ballVisible && curr.phase === 'rally' && !artReady;
       m.position.copy(this.trailPos[Math.min(TRAIL - 1, i + 1)]!);
     });
 
@@ -265,6 +327,21 @@ export class CourtScene {
     }
     this.tickFlashes(dt);
     this.tickMarks(dt);
+
+    const ballSpeed = Math.hypot(curr.ball.v.x, curr.ball.v.y, curr.ball.v.z);
+    this.art.update(
+      dt,
+      {
+        ball: this.ballWorld.copy(this.ball.position),
+        ballVisible,
+        ballSpeed,
+        trail: curr.phase === 'rally',
+        resetTrail: teleport || curr.phase !== this.lastPhase,
+        players: [0, 1].map((i) => ({ x: this.shown.x[i]!, z: this.shown.z[i]! })),
+      },
+      events,
+    );
+    this.lastPhase = curr.phase;
 
     const px = this.shown.x[viewer]!;
     this.camX += (CENTER_X + (px - CENTER_X) * 0.45 - this.camX) * Math.min(1, dt * 4);

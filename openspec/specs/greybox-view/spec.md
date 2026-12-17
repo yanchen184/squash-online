@@ -8,7 +8,7 @@
 
 ### Requirement: 灰盒球場與膠囊人
 
-畫面 SHALL 用 three.js 畫出地板、四面牆、所有界線、tin，球員為膠囊體並顯示球拍、球的地面影子與觸及範圍圈；球員上方 SHALL 顯示目前動畫狀態名稱，方便驗證狀態判定。
+畫面 SHALL 用 three.js 畫出地板、四面牆、所有界線、tin，球員為膠囊體並顯示球拍、球的地面影子與觸及範圍圈；膠囊人上方 SHALL 顯示目前動畫狀態名稱，方便驗證狀態判定。美術貼圖載入完成後改顯示美術球場與 sprite 球員（見 art-render）。
 
 #### Scenario: 開啟遊戲
 
@@ -17,7 +17,7 @@
 
 ### Requirement: 球員繪製介面
 
-畫面 SHALL 透過 `PlayerRenderer` 介面（`root`、`setShirt`、`pose(x, z, anim, swingT)`）畫球員；`CourtScene` 建構時可傳入 `PlayerFactory` 換成其他模型，預設為膠囊人 `PlayerModel`。
+畫面 SHALL 透過 `PlayerRenderer` 介面（`root`、`setShirt`、`pose(x, z, anim, swingT)`）畫球員；`CourtScene` 建構時可傳入 `PlayerFactory` 換成其他模型。預設為 `SpritePlayer`（`src/render/spritePlayer.ts`），貼圖未載入時顯示膠囊人 `PlayerModel` 與狀態名稱；美術接入規則見 art-render。
 
 #### Scenario: 換球員模型
 

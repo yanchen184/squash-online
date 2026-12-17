@@ -1,0 +1,76 @@
+{
+ "textures": {
+  "club-floor": {
+   "file": "court/club-floor.webp",
+   "width": 512,
+   "height": 512,
+   "bytes": 14634
+  },
+  "club-wall": {
+   "file": "court/club-wall.webp",
+   "width": 512,
+   "height": 512,
+   "bytes": 3264
+  },
+  "glass-floor": {
+   "file": "court/glass-floor.webp",
+   "width": 512,
+   "height": 512,
+   "bytes": 1820
+  },
+  "club-backdrop": {
+   "file": "court/club-backdrop.webp",
+   "width": 1280,
+   "height": 853,
+   "bytes": 136098
+  },
+  "glass-backdrop": {
+   "file": "court/glass-backdrop.webp",
+   "width": 1280,
+   "height": 853,
+   "bytes": 118338
+  }
+ },
+ "crowd": [
+  {
+   "file": "court/crowd-a.webp",
+   "cellWidth": 192,
+   "cellHeight": 128,
+   "cols": 4,
+   "rows": 4,
+   "width": 768,
+   "height": 512,
+   "bytes": 103658
+  },
+  {
+   "file": "court/crowd-b.webp",
+   "cellWidth": 192,
+   "cellHeight": 128,
+   "cols": 4,
+   "rows": 4,
+   "width": 768,
+   "height": 512,
+   "bytes": 119602
+  }
+ ],
+ "fx": {
+  "file": "court/fx.webp",
+  "cellWidth": 128,
+  "cellHeight": 128,
+  "cols": 4,
+  "rows": 2,
+  "width": 512,
+  "height": 256,
+  "bytes": 24732,
+  "names": [
+   "wall_mark",
+   "dust_small",
+   "dust_big",
+   "sweat",
+   "spark",
+   "spark_big",
+   "ball",
+   "streak"
+  ]
+ }
+}

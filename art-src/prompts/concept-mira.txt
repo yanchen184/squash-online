@@ -1,0 +1,5 @@
+Image: character design reference sheet for an ORIGINAL squash player named "Mira" for the browser game "Rebound Duel" (迴牆對決). Landscape 1536x1024.
+Use the SAME art style as the attached reference image (stylized cel-shaded game art, bold dark-navy outlines #1B2238, two-tone shading, same body scale and proportions, about 5.5 heads tall), but a completely different character.
+Mira: athletic young woman, dark brown high ponytail, light skin with freckles, violet jersey (#7B4DFF) with a white collar trim and thin white side panels, black athletic skort, white wristbands, white socks, violet-and-white court shoes. Holds a squash racket in her RIGHT hand: long thin frame, small rounded head, bright yellow frame (#FFD400) with light string grid clearly visible, black grip.
+Layout: four full-body views in one row, evenly spaced, same scale, feet on one baseline: (1) back view, (2) front view, (3) left side view facing left, (4) right side view facing right. Neutral ready stance, racket up.
+Background: solid flat pure green #00FF00 everywhere, no floor, no shadow, no gradient, no text, no labels, no grid lines.

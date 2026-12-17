@@ -34,6 +34,8 @@ button.link { min-height: 32px; padding: 0 10px; font-size: 0.85rem; background:
 .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; text-align: left; }
 .row input[type="range"] { width: 55%; accent-color: #ffd23f; }
 .row input[type="checkbox"] { width: 22px; height: 22px; accent-color: #ffd23f; }
+.row select { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; }
+.row select option { color: #111; }
 .stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 0 0 6px; text-align: left;
   font-variant-numeric: tabular-nums; }
 .stats dt { color: #aab2c2; }
