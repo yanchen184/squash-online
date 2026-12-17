@@ -32,6 +32,7 @@ NATIVE_W, NATIVE_H = 88, 80
 ANCHOR_X, FOOT_ROW = 44, 77  # native; scaled anchor (176, 310)
 STAND_H = 72
 MAX_COLORS = 24
+MIN_PART_RATIO = 0.03
 OUTLINE = (0x1B, 0x16, 0x26)
 GRID_COLS, GRID_ROWS = 4, 2
 
@@ -64,14 +65,22 @@ def cut_frames(path: Path) -> list[tuple[np.ndarray, np.ndarray]]:
     fg = ndimage.binary_opening(fg, iterations=1)
     labels, _ = ndimage.label(ndimage.binary_dilation(fg, iterations=5))
     h, w = fg.shape
-    cells: dict[int, np.ndarray] = {}
+    parts: dict[int, list[tuple[int, tuple[slice, slice], np.ndarray]]] = {}
     for i, sl in enumerate(ndimage.find_objects(labels), start=1):
         comp = (labels[sl] == i) & fg[sl]
-        if comp.sum() < 200:
+        area = int(comp.sum())
+        if area < 200:
             continue
         cy, cx = ndimage.center_of_mass(comp)
         cell = int((cy + sl[0].start) // (h / GRID_ROWS)) * GRID_COLS + int((cx + sl[1].start) // (w / GRID_COLS))
-        cells.setdefault(cell, np.zeros_like(fg))[sl] |= comp
+        parts.setdefault(cell, []).append((area, sl, comp))
+    cells: dict[int, np.ndarray] = {}
+    for cell, items in parts.items():
+        # The game draws its own ball, so loose specks such as a drawn ball are dropped.
+        largest = max(a for a, _, _ in items)
+        for area, sl, comp in items:
+            if area >= largest * MIN_PART_RATIO:
+                cells.setdefault(cell, np.zeros_like(fg))[sl] |= comp
     if sorted(cells) != list(range(GRID_COLS * GRID_ROWS)):
         raise ValueError(f"{path.name}: found cells {sorted(cells)}")
     out = []
