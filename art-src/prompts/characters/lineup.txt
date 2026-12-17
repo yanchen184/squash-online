@@ -1,0 +1,9 @@
+Image: character select screen lineup art for the browser game "Rebound Duel" (迴牆對決). Landscape 1536x1024.
+The four attached images are the official character model sheets, in this order: (1) Bao-Bo, (2) Da-Da, (3) Jimmy, (4) Xiao-Bai. Copy each character EXACTLY from his sheet: same face, hair, glasses, build, outfit, colours and racket colour. Same art style: clean stylized cel-shaded 2D game art, bold dark-navy outlines (#1B2238), two-tone shading.
+Layout: the four players stand side by side in one row, left to right in the order above, evenly spaced, full body, same scale and feet on one shared baseline, each in a confident pose that shows his play style:
+(1) Bao-Bo (speed): light on his toes, leaning forward ready to sprint, racket held low and ready, round glasses.
+(2) Da-Da (all-round): balanced relaxed ready stance, racket up in front, friendly slight smile, watch on left wrist.
+(3) Jimmy (control): calm, racket head resting lightly on his left palm, neck gaiter, cool focused look.
+(4) Xiao-Bai (power): broad stocky stance, racket resting on his shoulder, arms showing strength, serious face.
+Xiao-Bai is visibly the broadest; Bao-Bo is the slimmest. Each racket is held in the RIGHT hand with fingers wrapped around the grip. Arms connect at the shoulders, five fingers maximum per hand.
+Background: a soft dark-navy (#141A2E) to deep-indigo gradient stage with a subtle floor glow under each player, no court lines. No text, no letters, no numbers, no names, no logos, no watermark.
