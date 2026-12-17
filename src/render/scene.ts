@@ -128,6 +128,10 @@ export class CourtScene {
   private court: THREE.Group | null = null;
   private readonly players: [PlayerRenderer, PlayerRenderer];
   private readonly landing: THREE.Mesh;
+  private readonly moveMarker: THREE.Mesh;
+  private readonly aimMarker: THREE.Mesh;
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private landingSpot: { x: number; z: number } | null = null;
   private shakeAmp = 0;
   private shakeT = 0;
@@ -208,6 +212,22 @@ export class CourtScene {
     this.landing.rotation.x = -Math.PI / 2;
     this.landing.visible = false;
     this.scene.add(this.landing);
+
+    this.moveMarker = new THREE.Mesh(
+      new THREE.RingGeometry(0.2, 0.3, 32),
+      new THREE.MeshBasicMaterial({ color: 0x5ab4ff, transparent: true, opacity: 0.9, depthWrite: false }),
+    );
+    this.moveMarker.rotation.x = -Math.PI / 2;
+    this.moveMarker.visible = false;
+    this.scene.add(this.moveMarker);
+
+    this.aimMarker = new THREE.Mesh(
+      new THREE.RingGeometry(0.1, 0.26, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }),
+    );
+    this.aimMarker.rotation.x = -Math.PI / 2;
+    this.aimMarker.visible = false;
+    this.scene.add(this.aimMarker);
 
     this.target = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 0.06, 24, 1, true),
@@ -317,6 +337,34 @@ export class CourtScene {
     if (spot) this.target.position.set(spot.x, 0.03, spot.z);
   }
 
+  /** Tap-to-move marker on the floor; null hides it. */
+  /** Predicted first bounce of the shot being pulled. */
+  setAimTarget(spot: { x: number; z: number } | null): void {
+    this.aimMarker.visible = spot !== null;
+    if (spot) this.aimMarker.position.set(spot.x, 0.025, spot.z);
+  }
+
+  setMoveTarget(spot: { x: number; z: number } | null): void {
+    this.moveMarker.visible = spot !== null;
+    if (spot) this.moveMarker.position.set(spot.x, 0.02, spot.z);
+  }
+
+  /** Floor point (court coordinates) under a client pixel, or null when the ray misses the floor. */
+  floorAt(clientX: number, clientY: number): { x: number; z: number } | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = this.raycaster.ray.intersectPlane(this.floorPlane, new THREE.Vector3());
+    return hit ? { x: hit.x, z: hit.z } : null;
+  }
+
+  /** Client pixel of a court point; used by e2e to tap a spot. */
+  screenOf(x: number, z: number, y = 0): { x: number; y: number } {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
   resize(w: number, h: number): void {
     this.size = { w, h };
     this.renderer.setSize(w, h, false);
@@ -411,6 +459,7 @@ export class CourtScene {
 
     this.feeder.visible = curr.mode === 'practice';
     if (this.target.visible) this.target.rotation.y += dt * 1.5;
+    if (this.moveMarker.visible) this.moveMarker.scale.setScalar(this.reduceMotion ? 1 : 1 + Math.sin(this.time * 6) * 0.08);
 
     if (events.some((e) => e.type === 'hit' || e.type === 'wall' || e.type === 'floor') || (ballVisible && !this.landingSpot && curr.phase === 'rally')) {
       this.landingSpot = curr.phase === 'rally' && curr.ball.floorBounces === 0 ? predictLanding(curr.ball) : null;
