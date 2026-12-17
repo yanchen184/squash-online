@@ -4,7 +4,7 @@ import { BACK_OUT, BALL_RADIUS, COURT_L, COURT_W, FRONT_OUT, LINE_W, SERVICE_LIN
 import { aboveServiceLine, outHeight, sideOutHeight, wallCall } from '../src/sim/court';
 import { createMatch, step } from '../src/sim/match';
 import { LINE_TARGETS, stageLineTest } from '../src/game/linetest';
-import { buildCourt } from '../src/render/court';
+import { BACK_LINE_DIM, GLASS_H, backLineOpacity, buildCourt } from '../src/render/court';
 import { lineMarker } from '../src/render/scene';
 import { PALETTES } from '../src/render/palettes';
 import type { MatchState, SimEvent } from '../src/sim/types';
@@ -94,6 +94,28 @@ describe('drawn lines match the line calls', () => {
     const back = worldBox(court, 'line:back-out');
     expect(back.min.y).toBeCloseTo(BACK_OUT, 6);
     expect(back.min.z).toBeGreaterThan(COURT_L - 0.05);
+  });
+
+  it('back glass is framed at both corners up to the glass top, above the back out line', () => {
+    const glass = worldBox(court, 'back-glass');
+    expect(glass.min.y).toBeCloseTo(0, 6);
+    expect(glass.max.y).toBeCloseTo(GLASS_H, 6);
+    expect(GLASS_H).toBeGreaterThan(BACK_OUT + LINE_W);
+    const frame = new THREE.Box3();
+    court.traverse((o) => { if (o.name === 'glass-frame') frame.union(new THREE.Box3().setFromObject(o)); });
+    expect(frame.min.x).toBeLessThan(0.01);
+    expect(frame.max.x).toBeGreaterThan(COURT_W - 0.01);
+    expect(frame.min.y).toBeCloseTo(0, 6);
+    expect(frame.max.y).toBeCloseTo(GLASS_H, 6);
+  });
+
+  it('back out line is dim mid-court and full within 1 m of the back wall', () => {
+    const mat = (court.getObjectByName('line:back-out') as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    expect(mat.opacity).toBeCloseTo(BACK_LINE_DIM, 6);
+    expect(backLineOpacity(SHORT_LINE)).toBeCloseTo(BACK_LINE_DIM, 6);
+    expect(backLineOpacity(COURT_L - 1)).toBeCloseTo(1, 6);
+    expect(backLineOpacity(COURT_L - 2)).toBeGreaterThan(BACK_LINE_DIM);
+    expect(backLineOpacity(COURT_L - 2)).toBeLessThan(1);
   });
 
   it('tin line top edge is the top of the tin, service line top edge is 1.78 m', () => {

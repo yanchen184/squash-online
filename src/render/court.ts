@@ -3,6 +3,17 @@ import { BACK_OUT, BOX, CENTER_X, COURT_L, COURT_W, FRONT_OUT, LINE_W, SERVICE_L
 import type { Palette } from './palettes';
 
 const WALL_H = 5.6;
+/** Height of the back glass wall. */
+export const GLASS_H = 2.8;
+const FRAME_W = 0.035;
+/** Opacity of the back-wall out line while the ball is far from the back wall. */
+export const BACK_LINE_DIM = 0.3;
+
+/** Back-wall out line opacity for a ball at depth `z`: dim mid-court, full within 1 m of the back wall. */
+export function backLineOpacity(z: number): number {
+  const t = Math.min(1, Math.max(0, (z - (COURT_L - 3)) / 2));
+  return BACK_LINE_DIM + (1 - BACK_LINE_DIM) * t;
+}
 
 function mat(color: number, opts: Partial<THREE.MeshLambertMaterialParameters> = {}): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, ...opts });
@@ -93,13 +104,30 @@ export function buildCourt(p: Palette): THREE.Group {
   }
 
   const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(COURT_W, 2.8),
-    new THREE.MeshLambertMaterial({ color: p.backGlass, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }),
+    new THREE.PlaneGeometry(COURT_W, GLASS_H),
+    new THREE.MeshLambertMaterial({ color: p.backGlass, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
   );
-  glass.position.set(CENTER_X, 1.4, COURT_L);
+  glass.name = 'back-glass';
+  glass.position.set(CENTER_X, GLASS_H / 2, COURT_L);
   glass.renderOrder = 2;
   g.add(glass);
+  const frameMat = new THREE.MeshBasicMaterial({ color: p.glassFrame });
+  for (const x of [FRAME_W / 2, COURT_W - FRAME_W / 2]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(FRAME_W, GLASS_H, FRAME_W), frameMat);
+    post.name = 'glass-frame';
+    post.position.set(x, GLASS_H / 2, COURT_L);
+    g.add(post);
+  }
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(COURT_W, FRAME_W, FRAME_W), frameMat);
+  rail.name = 'glass-frame';
+  rail.position.set(CENTER_X, GLASS_H - FRAME_W / 2, COURT_L);
+  g.add(rail);
   wallLine(g, 'line:back-out', p.line, BACK_OUT, COURT_L);
+  const backLine = g.getObjectByName('line:back-out') as THREE.Mesh;
+  const backMat = backLine.material as THREE.MeshBasicMaterial;
+  backMat.transparent = true;
+  backMat.opacity = BACK_LINE_DIM;
+  backMat.depthWrite = false;
 
   return g;
 }

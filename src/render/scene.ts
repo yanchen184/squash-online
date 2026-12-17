@@ -7,7 +7,7 @@ import type { MatchState, Side, SimEvent } from '../sim/types';
 import type { PlayerId } from '../art/assets';
 import type { CourtThemeId } from '../art/court/themes';
 import { ArtCourtLayer } from './artCourt';
-import { buildCourt, disposeTree } from './court';
+import { backLineOpacity, buildCourt, disposeTree } from './court';
 import { type Palette, paletteById } from './palettes';
 import { type PlayerFactory, type PlayerRenderer } from './player';
 import { SpritePlayer } from './spritePlayer';
@@ -79,6 +79,7 @@ export function lineMarker(e: LineEvent): THREE.Group {
     spot.rotation.x = Math.PI / 2;
     bar.visible = false;
   }
+  g.userData.wall = wall;
   g.add(spot, bar);
   return g;
 }
@@ -327,6 +328,7 @@ export class CourtScene {
     }
     this.tickFlashes(dt);
     this.tickMarks(dt);
+    this.setBackLine(ballVisible ? bz : 0);
 
     const ballSpeed = Math.hypot(curr.ball.v.x, curr.ball.v.y, curr.ball.v.z);
     this.art.update(
@@ -372,6 +374,13 @@ export class CourtScene {
     else mesh.lookAt(this.camera.position);
     this.scene.add(mesh);
     this.flashes.push({ mesh, life: 0.3 });
+  }
+
+  private setBackLine(ballZ: number): void {
+    const line = this.court?.getObjectByName('line:back-out');
+    if (!(line instanceof THREE.Mesh)) return;
+    const backMark = this.marks.some((m) => m.obj.userData.wall === 'back');
+    (line.material as THREE.MeshBasicMaterial).opacity = backMark ? 1 : backLineOpacity(ballZ);
   }
 
   private mark(e: LineEvent): void {
