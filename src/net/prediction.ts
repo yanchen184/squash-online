@@ -1,5 +1,9 @@
 import { step } from '../sim/match';
+import { TICK_RATE } from '../sim/constants';
 import type { MatchState, Side } from '../sim/types';
+
+/** Prediction stops running ahead once this many inputs wait for the server; each snapshot replays all of them. */
+export const MAX_UNACKED = 2 * TICK_RATE;
 
 /**
  * Client-side prediction. Keeps the inputs the server has not applied yet and replays them on top of each
@@ -13,9 +17,9 @@ export class Predictor {
 
   constructor(private readonly seat: Side) {}
 
-  /** Applies a local input immediately and returns its sequence number for sending; null before the first snapshot. */
+  /** Applies a local input immediately and returns its sequence number for sending; null before the first snapshot or once MAX_UNACKED inputs are waiting. */
   local(bits: number): number | null {
-    if (!this.state) return null;
+    if (!this.state || this.pending.length >= MAX_UNACKED) return null;
     const seq = this.nextSeq++;
     this.pending.push({ seq, bits });
     this.state = step(this.state, this.inputs(bits));

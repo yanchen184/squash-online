@@ -79,6 +79,16 @@ describe('online room', () => {
     expect(r.match!.tick).toBe(tick + 1);
   });
 
+  it('tells both clients the match is paused when a player drops, and resumed when they return', () => {
+    const r = readyRoom();
+    for (let i = 0; i < 10; i++) r.tick(0);
+    const pausedState = r.leave('b', 1000).find((o) => o.msg.t === 'state');
+    expect(pausedState).toMatchObject({ to: 'all', msg: { paused: true } });
+    const back = r.join('b', 'Bo');
+    const resumed = 'out' in back ? back.out.find((o) => o.msg.t === 'state' && o.to === 0) : undefined;
+    expect(resumed).toMatchObject({ msg: { paused: false } });
+  });
+
   it('a player away longer than the grace period forfeits', () => {
     const r = readyRoom(3);
     r.leave('a', 1000);

@@ -57,7 +57,9 @@ export class RoomCore {
       seat.connected = true;
       seat.leftAt = null;
       this.queues[existing].reset();
-      return { seat: existing, out: [...this.welcome(existing), ...this.peer(existing)] };
+      const out = [...this.welcome(existing), ...this.peer(existing)];
+      if (this.phase === 'playing' && this.match) out.push({ ...this.stateMsg(), to: (1 - existing) as Side });
+      return { seat: existing, out };
     }
     if (this.phase !== 'lobby') return { error: 'started' };
     const free = this.seats[0] === null ? 0 : this.seats[1] === null ? 1 : null;
@@ -82,7 +84,9 @@ export class RoomCore {
     seat.connected = false;
     seat.leftAt = now;
     this.queues[side].reset();
-    return [...this.peer(side), this.lobbyMsg()];
+    const out = [...this.peer(side), this.lobbyMsg()];
+    if (this.phase === 'playing' && this.match) out.push(this.stateMsg());
+    return out;
   }
 
   setReady(id: string, ready: boolean, seed: number): Outgoing[] {
