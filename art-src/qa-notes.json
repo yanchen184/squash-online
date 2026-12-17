@@ -82,5 +82,23 @@
     "racket": "✅",
     "motion": "✅",
     "note": "準備→引拍→擊球（第 5–6 幀球拍掃過身側）→隨揮過肩→回位"
+  },
+  "court/crowd-a": {
+    "identity": "✅",
+    "racket": "—",
+    "motion": "✅",
+    "note": "4 人 × 4 幀（坐看、鼓掌、合掌、歡呼），臉與服裝四幀一致"
+  },
+  "court/crowd-b": {
+    "identity": "✅",
+    "racket": "—",
+    "motion": "✅",
+    "note": "4 人 × 4 幀（緊張、抱頭、指向、揮手），三角旗四幀都在"
+  },
+  "court/fx": {
+    "identity": "—",
+    "racket": "—",
+    "motion": "✅",
+    "note": "球痕、小灰塵、大灰塵、汗滴、撞擊星、閃光、球、拖尾 8 格，無裁切"
   }
 }
