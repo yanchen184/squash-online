@@ -15,14 +15,34 @@ const tables = [kai, mira] as unknown as PlayerSheetTable[];
 const kaiTable = tables[0];
 
 describe('幀表', () => {
-  it.each(tables.map((t) => [t.player, t] as const))('%s 涵蓋 10 個狀態 × 4 朝向 × 8 幀', (_name, table) => {
+  const FULL = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  it('kai 涵蓋 10 個狀態 × 4 朝向 × 8 幀', () => {
+    for (const state of PLAYER_STATES) {
+      for (const facing of FACINGS) {
+        const rects = kaiTable.states[state].rects.filter((r) => r.facing === facing);
+        expect(rects.map((r) => r.index), `${state}/${facing}`).toEqual(FULL);
+      }
+    }
+  });
+
+  it('mira 的 idle 四朝向齊全', () => {
+    const miraTable = tables[1];
+    for (const facing of FACINGS) {
+      const idle = miraTable.states.idle.rects.filter((r) => r.facing === facing);
+      expect(idle.map((r) => r.index), `idle/${facing}`).toEqual(FULL);
+    }
+  });
+
+  it.each(tables.map((t) => [t.player, t] as const))('%s 每個狀態都有 8 幀規格且框在圖內', (_name, table) => {
     for (const state of PLAYER_STATES) {
       const sheet = table.states[state];
       expect(sheet, state).toBeDefined();
       expect(sheet.frames).toBe(8);
       for (const facing of FACINGS) {
         const rects = sheet.rects.filter((r) => r.facing === facing);
-        expect(rects.map((r) => r.index), `${state}/${facing}`).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect([0, 8], `${state}/${facing}`).toContain(rects.length);
+        if (rects.length > 0) expect(rects.map((r) => r.index), `${state}/${facing}`).toEqual(FULL);
         for (const r of rects) {
           expect(r.x + r.w).toBeLessThanOrEqual(sheet.width);
           expect(r.y + r.h).toBeLessThanOrEqual(sheet.height);

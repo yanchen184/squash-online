@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { type AnimInput, type FrameSelection, type PlayerState, selectFrame } from './animation';
+import { type AnimInput, type FrameSelection, type PlayerState, playbackRate, selectFrame } from './animation';
+import { resolveFrame, statesWithFrames } from './fallback';
 import { type LoadedImage, PLAYER_TABLES, type PlayerId, loadImage } from './assets';
 import { SPRITE_PIXELS_PER_METER } from './court/dimensions';
 import { PLAYER_KITS, recolorPixels } from './kits';
@@ -41,61 +42,124 @@ export function loadSheet(player: PlayerId, state: PlayerState, kitId: string): 
   return promise;
 }
 
-/** 球員看板：THREE.Sprite 永遠面向鏡頭，依 selectFrame 的結果切換貼圖區塊 */
+/** 一幀實際畫出的內容：要求的狀態可能因缺幀而退回替代狀態 */
+export interface ShownFrame extends FrameSelection {
+  requested: PlayerState;
+  mirrored: boolean;
+}
+
+/**
+ * 球員看板：THREE.Sprite 永遠面向鏡頭，依幀表切換貼圖區塊。
+ * 缺幀時退回同一位球員已有的最接近狀態（見 fallback.ts），左右缺一邊時水平鏡像。
+ */
 export class PlayerSprite {
   readonly sprite: THREE.Sprite;
   private readonly material: THREE.SpriteMaterial;
-  private readonly textures = new Map<PlayerState, THREE.Texture>();
+  private textures = new Map<PlayerState, THREE.Texture>();
+  private loading = new Set<PlayerState>();
+  private generation = 0;
   private player: PlayerId;
   private kitId: string;
-  last: FrameSelection | null = null;
+  last: ShownFrame | null = null;
+  /** 背景載入失敗時呼叫（預設寫 console.error） */
+  onError: (error: unknown) => void = (error) => console.error(error);
 
   constructor(player: PlayerId, kitId: string) {
     this.player = player;
     this.kitId = kitId;
     this.material = new THREE.SpriteMaterial({ transparent: true, alphaTest: 0.1 });
     this.sprite = new THREE.Sprite(this.material);
-    const table = PLAYER_TABLES[player];
+    this.applyTableGeometry();
+  }
+
+  private applyTableGeometry(): void {
+    const table = PLAYER_TABLES[this.player];
     this.sprite.center.set(table.anchor.x / table.cellWidth, 1 - table.anchor.y / table.cellHeight);
     this.sprite.scale.set(table.cellWidth / SPRITE_PIXELS_PER_METER, table.cellHeight / SPRITE_PIXELS_PER_METER, 1);
   }
 
-  /** 換球員或球衣後，預先載入指定狀態的貼圖 */
+  /** 換球員或球衣，等指定狀態載入完成；幀表中沒有任何幀的狀態略過不載 */
   async setLook(player: PlayerId, kitId: string, states: readonly PlayerState[]): Promise<SheetTexture[]> {
+    this.generation += 1;
     this.player = player;
     this.kitId = kitId;
     this.textures.forEach((t) => t.dispose());
-    this.textures.clear();
-    const sheets = await Promise.all(states.map((s) => loadSheet(player, s, kitId)));
-    states.forEach((state, i) => {
-      // 每個看板各自 clone，才能各自設定 offset
-      this.textures.set(state, sheets[i].texture.clone());
-    });
+    this.textures = new Map();
+    this.loading = new Set();
+    this.last = null;
+    this.applyTableGeometry();
+    const drawable = new Set(statesWithFrames(PLAYER_TABLES[player]));
+    const wanted = states.filter((s) => drawable.has(s));
+    const generation = this.generation;
+    const sheets = await Promise.all(wanted.map((s) => loadSheet(player, s, kitId)));
+    if (generation === this.generation) {
+      wanted.forEach((state, i) => {
+        // 每個看板各自 clone，才能各自設定 offset
+        if (!this.textures.has(state)) this.textures.set(state, sheets[i].texture.clone());
+      });
+    }
     return sheets;
+  }
+
+  /** 背景載入其餘有幀的狀態，載入前先以替代狀態顯示 */
+  preloadRest(): void {
+    for (const state of statesWithFrames(PLAYER_TABLES[this.player])) this.ensure(state);
+  }
+
+  private ensure(state: PlayerState): void {
+    if (this.textures.has(state) || this.loading.has(state)) return;
+    this.loading.add(state);
+    const generation = this.generation;
+    loadSheet(this.player, state, this.kitId)
+      .then((sheet) => {
+        if (generation !== this.generation) return;
+        this.textures.set(state, sheet.texture.clone());
+      })
+      .catch((error: unknown) => {
+        if (generation === this.generation) this.onError(error);
+      })
+      .finally(() => {
+        if (generation === this.generation) this.loading.delete(state);
+      });
   }
 
   get look(): { player: PlayerId; kitId: string } {
     return { player: this.player, kitId: this.kitId };
   }
 
-  /** 依動畫輸入顯示一幀；該狀態貼圖尚未載入時回傳 null 並保持上一幀 */
-  show(input: AnimInput): FrameSelection | null {
+  /**
+   * 依動畫輸入顯示一幀；沒有任何可用貼圖時回傳 null 並保持上一幀。
+   * 給了 progress（已播放的整段長度倍數，0.5 = 播到一半）時忽略 input.t，
+   * 依實際畫出的那張圖換算時間，退回別的狀態時動作節奏仍對得上。
+   */
+  show(input: AnimInput, progress?: number): ShownFrame | null {
     const table = PLAYER_TABLES[this.player];
-    const selection = selectFrame(table, input);
-    const texture = this.textures.get(selection.state);
+    const target = resolveFrame(table, input.state, input.facing);
+    if (target) this.ensure(target.state);
+    const resolved = resolveFrame(table, input.state, input.facing, (s) => this.textures.has(s));
+    if (!resolved) return null;
+    const sheet = table.states[resolved.state];
+    const t = progress === undefined ? input.t : (progress * sheet.frames) / (sheet.fps * playbackRate(resolved.state, input.speed));
+    const selection = selectFrame(table, { ...input, t, state: resolved.state, facing: resolved.facing });
+    const texture = this.textures.get(resolved.state);
     if (!texture) return null;
     const { rect, sheetWidth, sheetHeight } = selection;
-    texture.repeat.set(rect.w / sheetWidth, rect.h / sheetHeight);
-    texture.offset.set(rect.x / sheetWidth, 1 - (rect.y + rect.h) / sheetHeight);
+    const u0 = rect.x / sheetWidth;
+    const du = rect.w / sheetWidth;
+    texture.repeat.set(resolved.mirrored ? -du : du, rect.h / sheetHeight);
+    texture.offset.set(resolved.mirrored ? u0 + du : u0, 1 - (rect.y + rect.h) / sheetHeight);
+    const anchorX = table.anchor.x / table.cellWidth;
+    this.sprite.center.x = resolved.mirrored ? 1 - anchorX : anchorX;
     if (this.material.map !== texture) {
       this.material.map = texture;
       this.material.needsUpdate = true;
     }
-    this.last = selection;
-    return selection;
+    this.last = { ...selection, requested: input.state, mirrored: resolved.mirrored };
+    return this.last;
   }
 
   dispose(): void {
+    this.generation += 1;
     this.textures.forEach((t) => t.dispose());
     this.material.dispose();
   }

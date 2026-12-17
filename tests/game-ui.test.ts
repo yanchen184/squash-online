@@ -57,12 +57,17 @@ describe('settings', () => {
   it('falls back on missing, broken or out-of-range values', () => {
     expect(parseSettings(null, fb)).toEqual(fb);
     expect(parseSettings('{oops', fb)).toEqual(fb);
-    expect(parseSettings('{"volume":7,"sfx":"yes","music":false,"reduceMotion":true}', fb)).toEqual({ volume: 1, sfx: true, music: false, reduceMotion: true });
+    expect(parseSettings('{"volume":7,"sfx":"yes","music":false,"reduceMotion":true}', fb)).toEqual({ ...fb, volume: 1, sfx: true, music: false, reduceMotion: true });
   });
 
   it('turns both sound switches off for settings saved with the old mute flag', () => {
-    expect(parseSettings('{"volume":0.4,"muted":true,"reduceMotion":false}', fb)).toEqual({ volume: 0.4, sfx: false, music: false, reduceMotion: false });
+    expect(parseSettings('{"volume":0.4,"muted":true,"reduceMotion":false}', fb)).toEqual({ ...fb, volume: 0.4, sfx: false, music: false, reduceMotion: false });
     expect(parseSettings('{"volume":0.4,"muted":false}', fb)).toMatchObject({ sfx: true, music: true });
+  });
+
+  it('keeps a valid court and character and rejects unknown ones', () => {
+    expect(parseSettings('{"court":"glass","character":"mira"}', fb)).toMatchObject({ court: 'glass', character: 'mira' });
+    expect(parseSettings('{"court":"moon","character":"bob"}', fb)).toMatchObject({ court: fb.court, character: fb.character });
   });
 });
 

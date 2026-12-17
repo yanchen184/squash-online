@@ -1,10 +1,12 @@
-# 迴牆對決 WallRally（灰盒）
+# 迴牆對決 WallRally
 
-原創 3D 壁球：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let；登入大廳帳號後可用房號線上 1v1。人物仍是灰盒膠囊，美術待接。線上：https://squash.yanchen.app（wallrally.yanchen.app 同一個 Worker）
+原創 3D 壁球：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let；登入大廳帳號後可用房號線上 1v1。兩座美術球場（木地板俱樂部、玻璃展示場）、兩位角色（Kai、Mira）。線上：https://squash.yanchen.app（wallrally.yanchen.app 同一個 Worker）
 
-鍵盤 → `src/game/keys.ts` → `step()`（`src/sim`，60 Hz 純 TS）→ `animationOf()` → three.js 灰盒（`src/render`）
+鍵盤 → `src/game/keys.ts` → `step()`（`src/sim`，60 Hz 純 TS）→ `animationOf()` → three.js 美術球場＋sprite 球員（`src/render`，貼圖載入前顯示灰盒）
 
-![灰盒比賽畫面](docs/images/match-1440.png)
+| 木地板俱樂部 | 玻璃展示場 |
+|---|---|
+| ![俱樂部球場](docs/images/art-club-mira.png) | ![玻璃球場](docs/images/art-glass-kai.png) |
 
 | 選單 | 裁判判 Let | 結算 |
 |---|---|---|
@@ -31,7 +33,7 @@
 5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 squash.yanchen.app 與 wallrally.yanchen.app）
 6. `node e2e/prod-match.mjs`（正式環境：註冊兩個大廳帳號、從大廳卡片進遊戲、線上三局兩勝含一次斷線重連；截圖寫到 `docs/images/prod/`）
 
-網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入，`?touchpilot` 在 `window.__wallrallyHint()` 公開代打 AI 的輸入給觸控／鍵盤 e2e 照著按。
+網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入，`?court=club|glass&player=kai|mira` 指定球場與角色（單機），`?touchpilot` 在 `window.__wallrallyHint()` 公開代打 AI 的輸入給觸控／鍵盤 e2e 照著按。
 
 ## 操作
 
@@ -72,7 +74,10 @@
 | `src/game/tutorial.ts` | 三段教學與完成條件 |
 | `src/game/stats.ts` | 結算統計（回合數、最長回合、球路次數） |
 | `src/game/feel.ts` | 擊球時機 early／perfect／late、hit-stop |
-| `src/render/player.ts` | `PlayerRenderer` 介面（灰盒膠囊；美術之後從這裡接） |
+| `src/render/player.ts` | `PlayerRenderer` 介面與灰盒膠囊 |
+| `src/render/spritePlayer.ts` | sprite 球員：依模擬狀態選幀，揮拍接觸幀對齊 `SWING_SWEET` |
+| `src/render/artCourt.ts` | 美術球場、觀眾歡呼、擊球／撞牆／落地特效 |
+| `src/art/fallback.ts` | 缺幀退回表（只退到同角色已有的狀態） |
 | `src/online/controller.ts` | 線上流程：登入、開房／加入、準備、延遲、斷線提示 |
 | `worker/room-do.ts` | 房間 Durable Object：票證、座位、權威模擬、重連寬限 |
 | `openspec/specs/` | 規格（`OPENSPEC_TELEMETRY=0 npx -y @fission-ai/openspec@2.1.0 validate --specs --strict`） |
@@ -117,3 +122,27 @@
 2. `python art-src/process_players.py && python art-src/process_court.py`
 3. `python art-src/qa_report.py`（更新 `docs/art-qa.md`）
 4. `npm run build && npx vite preview --port 4417`，再 `node art-src/shoot.mjs http://localhost:4417`（截圖寫到 `docs/images/art/`）
+
+補上的 sheet 跑完第 2 步、`<id>.json` 有了幀矩形就會被遊戲使用，不需改程式。
+
+### 遊戲內載入
+
+| 項目 | 大小 |
+|---|---|
+| 首屏（兩位角色的 idle／run／shuffle＋所選球場 6 張） | 約 2.8 MB |
+| 一場比賽全部素材（21 張 WebP，背景載入其餘狀態） | 5.84 MB |
+| JS（gzip 前） | 650 KB |
+
+設定頁可選球場與角色，對手由另一位上場（網址參數見上方）。
+
+幀率低於 50 fps 時自動調降繪製解析度（每次 0.25，最低 0.5 倍），連續 3 秒高於 58 fps 再升回（`src/render/resolution.ts`）。
+
+### Mira 缺圖（目前退回的狀態）
+
+| 狀態 | 缺的朝向 | 退回 |
+|---|---|---|
+| `swing_back` | front、left、right | `swing_fore` 同朝向 |
+| `lunge` | 全部 | `swing_fore` |
+| `dive` | 全部 | `swing_fore` |
+| `serve` | 全部 | `swing_fore` |
+| `celebrate`、`dejected` | 全部 | `idle` |

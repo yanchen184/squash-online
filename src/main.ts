@@ -5,7 +5,7 @@ import { Keyboard } from './game/keys';
 import { LocalSession } from './game/local';
 import { callCard } from './game/referee';
 import type { Frame } from './game/session';
-import { defaultSettings, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
+import { CHARACTER_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
@@ -42,6 +42,10 @@ const timingEl = $('#timing');
 const pingEl = $('#ping');
 const pauseBtn = $('#pause-btn');
 const scene = new CourtScene(canvas, PALETTES[0]!, SHIRTS[0]!.color);
+/** 給 e2e 讀的美術狀態：球場是否已換成美術版、兩位球員實際播放的動畫狀態 */
+Object.defineProperty(window, '__wallrallyArt', {
+  get: () => ({ ready: scene.artReady, states: scene.shownStates, court: settings.court, character: settings.character }),
+});
 const sfx = new Sfx();
 const touchEl = $('#touch');
 const input = new CombinedInput([new Keyboard(), new TouchControls(touchEl, () => sfx.unlock())]);
@@ -85,7 +89,12 @@ function storage(): Storage | null {
 }
 
 const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let settings: Settings = parseSettings(storage()?.getItem(SETTINGS_KEY) ?? null, defaultSettings(prefersReduced));
+const stored = parseSettings(storage()?.getItem(SETTINGS_KEY) ?? null, defaultSettings(prefersReduced));
+let settings: Settings = {
+  ...stored,
+  court: oneOf(COURT_CHOICES, params.get('court')) ?? stored.court,
+  character: oneOf(CHARACTER_CHOICES, params.get('player')) ?? stored.character,
+};
 
 function applySettings(next: Settings): void {
   settings = next;
@@ -95,6 +104,9 @@ function applySettings(next: Settings): void {
   $<HTMLInputElement>('#set-sfx').checked = next.sfx;
   $<HTMLInputElement>('#set-music').checked = next.music;
   $<HTMLInputElement>('#set-motion').checked = next.reduceMotion;
+  $<HTMLSelectElement>('#set-court').value = next.court;
+  $<HTMLSelectElement>('#set-character').value = next.character;
+  scene.setArt({ court: next.court, character: next.character }, 0);
   storage()?.setItem(SETTINGS_KEY, JSON.stringify(next));
 }
 
@@ -345,6 +357,12 @@ $<HTMLInputElement>('#set-music').addEventListener('change', (e) => {
   applySettings({ ...settings, music: (e.target as HTMLInputElement).checked });
 });
 $<HTMLInputElement>('#set-motion').addEventListener('change', (e) => applySettings({ ...settings, reduceMotion: (e.target as HTMLInputElement).checked }));
+$<HTMLSelectElement>('#set-court').addEventListener('change', (e) =>
+  applySettings({ ...settings, court: oneOf(COURT_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.court }),
+);
+$<HTMLSelectElement>('#set-character').addEventListener('change', (e) =>
+  applySettings({ ...settings, character: oneOf(CHARACTER_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.character }),
+);
 const online = new OnlineController(
   {
     show: (sheet) => show(sheet),

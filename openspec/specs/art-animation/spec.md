@@ -13,7 +13,12 @@
 #### Scenario: 每個狀態與朝向都有幀
 
 - **WHEN** 讀取任一球員的幀表
-- **THEN** 10 種狀態都存在，且每種狀態的每個朝向都有 `frames` 個幀矩形
+- **THEN** 10 種狀態都存在，且每種狀態的每個朝向不是 `frames` 個幀矩形就是 0 個（尚未繪製）
+
+#### Scenario: Kai 完整、Mira 至少有 idle
+
+- **WHEN** 讀取 `kai.json` 與 `mira.json`
+- **THEN** Kai 每種狀態的每個朝向都有 8 個幀矩形；Mira 的 `idle` 四個朝向都有 8 個幀矩形
 
 #### Scenario: 未知狀態被拒絕
 
