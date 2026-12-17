@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# 用法：scripts/art/jimmy/check
+exec python "$(dirname "$0")/check.py" "$@"
