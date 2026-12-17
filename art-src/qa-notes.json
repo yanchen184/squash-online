@@ -1,0 +1,86 @@
+{
+  "kai/idle": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "呼吸起伏 8 幀，第 8 幀接回第 1 幀"
+  },
+  "kai/run": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "跨步、騰空、落地完整；left 列為 right 鏡像，球拍換到左手"
+  },
+  "kai/shuffle": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "低重心側步"
+  },
+  "kai/swing_fore": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "準備→引拍→擊球→隨揮→回位；32 格臉、頭帶、斜條一致"
+  },
+  "kai/swing_back": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "引拍過左肩、擊球後高隨揮"
+  },
+  "kai/lunge": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "弓步前伸到最低點後收回站姿，球拍伸到前方地面"
+  },
+  "kai/dive": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "起跳→撲地滑行→撐地→起身，第 8 幀回站姿"
+  },
+  "kai/serve": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "拋球→引拍過頭→擊球→隨揮，球在第 2–5 幀可見"
+  },
+  "kai/celebrate": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "蹲→起跳雙手高舉→落地→舉拍指向前方，第 8 幀回站姿"
+  },
+  "kai/dejected": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "低頭垂拍、抬手擦汗、吐氣，第 7 幀拖步，第 8 幀回站姿"
+  },
+  "mira/idle": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "馬尾、紫衣黑裙、黃綠球拍 32 格一致；呼吸起伏 8 幀"
+  },
+  "mira/run": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "跨步、騰空、落地完整，馬尾隨步幅擺動；right 列朝右"
+  },
+  "mira/shuffle": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "低重心側步，雙腳開合 8 幀"
+  },
+  "mira/swing_fore": {
+    "identity": "✅",
+    "racket": "✅",
+    "motion": "✅",
+    "note": "準備→引拍→擊球（第 5–6 幀球拍掃過身側）→隨揮過肩→回位"
+  }
+}

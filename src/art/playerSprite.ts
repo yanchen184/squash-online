@@ -21,7 +21,7 @@ export function loadSheet(player: PlayerId, state: PlayerState, kitId: string): 
     const spec = PLAYER_KITS[player];
     const kit = spec.kits.find((k) => k.id === kitId);
     if (!kit) throw new Error(`球員 ${player} 沒有球衣 ${kitId}`);
-    const image = await loadImage(`players/${PLAYER_TABLES[player].states[state].file}`);
+    const image = await loadImage(PLAYER_TABLES[player].states[state].file);
     const canvas = bitmapToCanvas(image.bitmap);
     if (kit.hue !== spec.sourceHue) {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
