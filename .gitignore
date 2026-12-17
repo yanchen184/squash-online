@@ -5,3 +5,5 @@ test-results/
 playwright-report/
 .dev.vars
 artifacts/
+art-src/raw/
+art-src/logs/
