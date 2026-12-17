@@ -12,6 +12,7 @@ import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
 import { OnlineController } from './online/controller';
 import { hitstopFrames, STROKES, strokeOf } from './render/motion';
+import type { EffectName } from './effects/catalog';
 import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
 import { CourtScene } from './render/scene';
@@ -241,7 +242,28 @@ function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
   timingTimer = window.setTimeout(() => { timingEl.hidden = true; }, 900);
 }
 
+/** Test hook: the last sim events with the hitter's shot key, read by e2e/motion-capture.mjs. */
+interface FeedItem { t: number; type: SimEvent['type']; side?: Side; key?: string; quality?: string; reach?: string; wall?: string; y: number; anim: [string, string] }
+const feed: FeedItem[] = [];
+
+function record(events: readonly SimEvent[], now: number, state: MatchState): void {
+  for (const e of events) {
+    const side = 'side' in e ? e.side : undefined;
+    feed.push({
+      t: now, type: e.type, side,
+      key: side === undefined ? undefined : state.players[side].key,
+      quality: e.type === 'hit' ? e.quality : undefined,
+      reach: e.type === 'hit' ? e.reach : undefined,
+      wall: 'wall' in e ? e.wall : undefined,
+      y: state.ball.p.y,
+      anim: [state.players[0].anim, state.players[1].anim],
+    });
+  }
+  if (feed.length > 80) feed.splice(0, feed.length - 80);
+}
+
 function react(events: readonly SimEvent[], now: number, state: MatchState): void {
+  record(events, now, state);
   const me = viewer();
   for (const e of events) {
     switch (e.type) {
@@ -425,7 +447,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   run.session.reset(t.state);
   return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
 }
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest };
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z) };
 
 window.addEventListener('pointerdown', (e) => {
   sfx.unlock();

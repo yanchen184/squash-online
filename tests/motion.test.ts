@@ -186,10 +186,10 @@ describe('effects', () => {
 describe('characters', () => {
   it('四位新角色各有風格參數、還沒有美術', () => {
     const byId = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
-    expect(byId.bob.style).toBe('allround');
-    expect(byId.dada.style).toBe('power');
-    expect(byId.jimmy.style).toBe('speed');
-    expect(byId.xiaobai.style).toBe('control');
+    expect(byId.dada.style).toBe('allround');
+    expect(byId.xiaobai.style).toBe('power');
+    expect(byId.bob.style).toBe('speed');
+    expect(byId.jimmy.style).toBe('control');
     for (const id of ['bob', 'dada', 'jimmy', 'xiaobai']) expect(byId[id].sprite).toBeNull();
     expect(STYLE_SCALES.power.power).toBeGreaterThan(STYLE_SCALES.allround.power);
     expect(styleOfSprite('kai')).toBe('allround');

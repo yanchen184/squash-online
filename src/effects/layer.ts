@@ -83,7 +83,7 @@ export class EffectLayer {
     texture.minFilter = THREE.NearestFilter;
     texture.generateMipmaps = false;
     texture.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false }));
     sprite.center.set(ox / w, 1 - oy / h);
     sprite.scale.set(w / spec.ppm, h / spec.ppm, 1);
     sprite.position.copy(p);

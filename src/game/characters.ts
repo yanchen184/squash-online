@@ -33,10 +33,10 @@ export interface CharacterParams {
 export const CHARACTERS: readonly CharacterParams[] = [
   { id: 'kai', name: 'Kai', style: 'allround', sprite: 'kai', blurb: '現役角色' },
   { id: 'mira', name: 'Mira', style: 'speed', sprite: 'mira', blurb: '現役角色' },
-  { id: 'bob', name: '包柏', style: 'allround', sprite: null, blurb: '全能型：各球路手感平均' },
-  { id: 'dada', name: '達達', style: 'power', sprite: null, blurb: '力量型：殺球、高壓引拍大、停格長' },
-  { id: 'jimmy', name: '吉米', style: 'speed', sprite: null, blurb: '速度型：步法、跨步、撲救幅度大' },
-  { id: 'xiaobai', name: '小白', style: 'control', sprite: null, blurb: '控制型：放短、反彈球穩，失準晃動小' },
+  { id: 'dada', name: '達達', style: 'allround', sprite: null, blurb: '全能型：各球路手感平均' },
+  { id: 'xiaobai', name: '小白', style: 'power', sprite: null, blurb: '力量型：殺球、重扣引拍大、停格長' },
+  { id: 'bob', name: '包柏', style: 'speed', sprite: null, blurb: '速度型：步伐、跨步撲救、魚躍幅度大' },
+  { id: 'jimmy', name: '吉米', style: 'control', sprite: null, blurb: '控球型：放短、反彈球準，失準晃動小' },
 ];
 
 /** sprite 幀表 id 對應的風格；沒有登記的用 allround */

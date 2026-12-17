@@ -14,6 +14,7 @@ import { SpritePlayer } from './spritePlayer';
 import { predictLanding } from '../game/feel';
 import { AdaptiveResolution } from './resolution';
 import { EffectLayer } from '../effects/layer';
+import type { EffectName } from '../effects/catalog';
 import { type LastHit, motionOf, STROKES, strokeOf } from './motion';
 import { styleOfSprite } from '../game/characters';
 import { facingFromAngle } from './spritePlayer';
@@ -467,8 +468,13 @@ export class CourtScene {
   }
 
   /** 每位球員目前在播的表現層特效數（測試用） */
-  get effectsLive(): number {
-    return this.fx.liveCount;
+  /** Test hook: plays one effect at a world point. */
+  playTestEffect(name: EffectName, x: number, y: number, z: number): boolean {
+    return this.fx.play(name, new THREE.Vector3(x, y, z));
+  }
+
+  get effects(): { live: number; loaded: number; lite: boolean } {
+    return { live: this.fx.liveCount, loaded: this.fx.loaded, lite: this.fx.lite };
   }
 
   /** Light camera shake, `amount` in metres; ignored while `reduceMotion` is on. */
