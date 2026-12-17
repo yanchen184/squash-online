@@ -9,20 +9,39 @@ const KEYS: [bit: number, key: string][] = [
 ];
 const IN_SWING = 16;
 
-const hint = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { __wallrallyHint: () => number }).__wallrallyHint());
+/**
+ * Resolves on the first animation frame where the pilot's bits differ from `prev`, or with null once the
+ * result screen is up, so key events follow the hint within one frame plus one round trip.
+ */
+const nextHint = (page: Page, prev: number): Promise<number | null> =>
+  page.evaluate(
+    (last) =>
+      new Promise<number | null>((resolve) => {
+        const check = (): void => {
+          if (document.querySelector<HTMLElement>('[data-testid="result"]')?.checkVisibility()) return resolve(null);
+          const bits = (window as unknown as { __wallrallyHint: () => number }).__wallrallyHint();
+          if (bits !== last) return resolve(bits);
+          requestAnimationFrame(check);
+        };
+        check();
+      }),
+    prev,
+  );
 
 /**
  * Plays a whole match with real key presses. The human-proxy AI's choice (`?touchpilot`) says which arrows to
  * hold and when to press Space; the keyboard is the only input the match receives.
  */
-async function playByKeys(page: Page, done: () => Promise<boolean>, timeoutMs: number): Promise<number> {
+async function playByKeys(page: Page, timeoutMs: number): Promise<number> {
   const held = new Set<string>();
   const end = Date.now() + timeoutMs;
   let swings = 0;
   let swingDown = false;
+  let bits = -1;
   while (Date.now() < end) {
-    if (await done()) break;
-    const bits = await hint(page);
+    const next = await nextHint(page, bits);
+    if (next === null) break;
+    bits = next;
     for (const [bit, key] of KEYS) {
       const want = (bits & bit) !== 0;
       if (want && !held.has(key)) { await page.keyboard.down(key); held.add(key); }
@@ -49,7 +68,7 @@ test('desktop keyboard: a whole match versus AI played with arrow keys and Space
   await expect(page.locator('#touch')).toBeHidden();
 
   const result = page.getByTestId('result');
-  const swings = await playByKeys(page, () => result.isVisible(), 840_000);
+  const swings = await playByKeys(page, 840_000);
   await expect(result).toBeVisible();
   console.log(`keyboard swings: ${swings}`);
   expect(swings).toBeGreaterThan(20);

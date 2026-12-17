@@ -27,11 +27,11 @@
 1. `npm install`
 2. `npm run dev`（http://localhost:4417）
 3. `npm test`（單元測試＋AI 自我對打）
-4. `npx playwright install chromium && npx playwright test`（e2e 跑在 `wrangler dev` 上，搭 `e2e/fake-lobby.mjs` 假大廳；截圖寫到 `docs/images/`）
+4. `npx playwright install chromium && npx playwright test`（e2e 跑在 `wrangler dev` 上，搭 `e2e/fake-lobby.mjs` 假大廳；截圖寫到 `docs/images/`）。`E2E_PORT=4612` 換本機埠；`BASE_URL=https://wallrally.yanchen.app npx playwright test e2e/touch.spec.ts e2e/keyboard.spec.ts` 直接打正式站
 5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 squash.yanchen.app 與 wallrally.yanchen.app）
 6. `node e2e/prod-match.mjs`（正式環境：註冊兩個大廳帳號、從大廳卡片進遊戲、線上三局兩勝含一次斷線重連；截圖寫到 `docs/images/prod/`）
 
-網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入。
+網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入，`?touchpilot` 在 `window.__wallrallyHint()` 公開代打 AI 的輸入給觸控／鍵盤 e2e 照著按。
 
 ## 操作
 
