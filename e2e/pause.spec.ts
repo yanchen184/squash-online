@@ -10,6 +10,7 @@ const pauseSheet = (page: Page) => page.getByTestId('pause');
 async function startMatch(page: Page): Promise<CDPSession> {
   await page.goto('/');
   await page.getByRole('button', { name: '對戰 AI' }).tap();
+  await page.getByTestId('pick-next').tap();
   await page.getByRole('button', { name: /^簡單/ }).tap();
   await expect(page.getByTestId('score')).toContainText('你 0 : 0');
   return page.context().newCDPSession(page);
@@ -97,6 +98,7 @@ test('desktop: window blur and the pause button still pause', async ({ page }) =
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   await page.getByRole('button', { name: '對戰 AI' }).click();
+  await page.getByTestId('pick-next').click();
   await page.getByRole('button', { name: /^簡單/ }).click();
   await expect(page.getByTestId('score')).toContainText('你 0 : 0');
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
