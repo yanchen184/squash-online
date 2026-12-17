@@ -7,10 +7,12 @@ import type { Frame } from './game/session';
 import { defaultSettings, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
 import { TutorialRun } from './game/tutorial';
+import { OnlineController } from './online/controller';
+import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
 import { CourtScene } from './render/scene';
 import type { Difficulty } from './sim/ai';
-import type { MatchState, SimEvent } from './sim/types';
+import type { MatchState, Side, SimEvent } from './sim/types';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector<T>(sel);
@@ -18,7 +20,7 @@ const $ = <T extends HTMLElement>(sel: string): T => {
   return el;
 };
 
-const SHEETS = ['menu', 'difficulty', 'settings', 'pause', 'result', 'tutorial-done'] as const;
+const SHEETS = ['menu', 'difficulty', 'settings', 'pause', 'result', 'tutorial-done', 'online', 'room'] as const;
 type Sheet = (typeof SHEETS)[number];
 const DIFFICULTY_TEXT: Record<Difficulty, string> = { easy: '簡單', normal: '普通', hard: '困難' };
 const SHOT_TEXT = [['drive', '直線'], ['cross', '斜線'], ['drop', '短球'], ['boast', '反角'], ['lob', '高球']] as const;
@@ -33,6 +35,8 @@ const score = $('[data-testid="score"]');
 const coach = $('#coach');
 const callEl = $('#callcard');
 const timingEl = $('#timing');
+const pingEl = $('#ping');
+const pauseBtn = $('#pause-btn');
 const scene = new CourtScene(canvas, PALETTES[0]!, SHIRTS[0]!.color);
 const keys = new Keyboard();
 const sfx = new Sfx();
@@ -40,7 +44,8 @@ const sfx = new Sfx();
 type Run =
   | { kind: 'match'; difficulty: Difficulty; session: LocalSession }
   | { kind: 'practice'; session: LocalSession }
-  | { kind: 'tutorial'; tutorial: TutorialRun };
+  | { kind: 'tutorial'; tutorial: TutorialRun }
+  | { kind: 'online'; session: OnlineSession };
 
 let run: Run | null = null;
 let paused = false;
@@ -75,8 +80,16 @@ function show(sheet: Sheet | null): void {
   for (const id of SHEETS) $(`#${id}`).hidden = id !== sheet;
 }
 
+/** The seat the local player occupies: always 0 offline, the assigned seat online. */
+function viewer(): Side {
+  return run?.kind === 'online' ? run.session.viewer : 0;
+}
+
 function setPlaying(on: boolean): void {
   hud.hidden = !on;
+  const isOnline = run?.kind === 'online';
+  pingEl.hidden = !isOnline;
+  pauseBtn.hidden = isOnline;
   if (on) keys.attach();
   else keys.detach();
   if (!on) {
@@ -120,6 +133,7 @@ function restart(): void {
 }
 
 function toMenu(): void {
+  online.leave();
   run = null;
   paused = false;
   setPlaying(false);
@@ -128,7 +142,7 @@ function toMenu(): void {
 }
 
 function setPaused(on: boolean): void {
-  if (!run || hud.hidden) return;
+  if (!run || hud.hidden || run.kind === 'online') return;
   paused = on;
   show(on ? 'pause' : null);
   if (on) keys.detach();
@@ -139,12 +153,14 @@ function scoreText(s: MatchState): string {
   if (!run) return '';
   if (run.kind === 'practice') return `練習　命中 ${s.practice.hits}　連續 ${s.practice.streak}　最佳 ${s.practice.best}`;
   const { points, games } = s.score;
-  const label = run.kind === 'match' ? `AI・${DIFFICULTY_TEXT[run.difficulty]}` : '對手';
-  return `你 ${points[0]} : ${points[1]} ${label}　局 ${games[0]}–${games[1]}`;
+  const me = viewer();
+  const opp = me === 0 ? 1 : 0;
+  const label = run.kind === 'match' ? `AI・${DIFFICULTY_TEXT[run.difficulty]}` : run.kind === 'online' ? online.opponentName() : '對手';
+  return `你 ${points[me]} : ${points[opp]} ${label}　局 ${games[me]}–${games[opp]}`;
 }
 
 function showCall(e: Extract<SimEvent, { type: 'decision' }>): void {
-  const card = callCard(e, 0);
+  const card = callCard(e, viewer());
   $('#call-title').textContent = card.title;
   $('#call-detail').textContent = card.detail;
   callEl.dataset.tone = card.tone;
@@ -166,13 +182,14 @@ function showTiming(offset: number): void {
 }
 
 function react(events: readonly SimEvent[], now: number): void {
+  const me = viewer();
   for (const e of events) {
     switch (e.type) {
       case 'hit':
-        sfx.play('hit', e.side === 0 ? 1 : 0.7);
-        if (e.side === 0 && e.shot !== 'serve') {
+        sfx.play('hit', e.side === me ? 1 : 0.7);
+        if (e.side === me && e.shot !== 'serve') {
           showTiming(e.offset);
-          if (!settings.reduceMotion) stopUntil = now + HIT_STOP_MS;
+          if (!settings.reduceMotion && run?.kind !== 'online') stopUntil = now + HIT_STOP_MS;
           scene.shake(0.035);
         }
         break;
@@ -216,7 +233,10 @@ function finish(s: MatchState): void {
     ...SHOT_TEXT.map(([k, label]): [string, string] => [label, String(mine[k])]),
     ['Let／Stroke', `${stats.lets}／${stats.strokes}`],
   ];
+  $('#rematch').textContent = '再來一場';
+  $<HTMLButtonElement>('#rematch').disabled = false;
   const dl = $('#result-stats');
+  dl.hidden = false;
   dl.replaceChildren(...rows.flatMap(([k, v]) => {
     const dt = document.createElement('dt');
     dt.textContent = k;
@@ -228,8 +248,34 @@ function finish(s: MatchState): void {
   show('result');
 }
 
-function frameOf(r: Run, dt: number): Frame {
-  return r.kind === 'tutorial' ? r.tutorial.frame(dt, () => keys.read()) : r.session.frame(dt, () => keys.read());
+/** Online: the server decides the result; the score is shown from the viewer's side and no stats are inferred. */
+function finishOnline(won: boolean, reason: 'score' | 'forfeit', games: [number, number]): void {
+  setPlaying(false);
+  const title = $('#result-title');
+  title.textContent = won ? '你贏了' : '你輸了';
+  title.dataset.winner = won ? 'you' : 'opponent';
+  const forfeit = reason === 'forfeit' ? (won ? '．對手棄權' : '．斷線逾時判負') : '';
+  $('#result-score').textContent = `局數 ${games[0]} : ${games[1]}${forfeit}`;
+  $('#result-stats').hidden = true;
+  $('#rematch').textContent = '再來一場';
+  $<HTMLButtonElement>('#rematch').disabled = false;
+  show('result');
+}
+
+function rematch(): void {
+  if (run?.kind !== 'online') {
+    restart();
+    return;
+  }
+  online.requestRematch();
+  $('#rematch').textContent = '等待對手…';
+  $<HTMLButtonElement>('#rematch').disabled = true;
+}
+
+function frameOf(r: Run, dt: number): Frame | null {
+  if (r.kind === 'tutorial') return r.tutorial.frame(dt, () => keys.read());
+  if (r.kind === 'online') return r.session.frame(dt, () => online.read(() => keys.read()));
+  return r.session.frame(dt, () => keys.read());
 }
 
 function updateCoach(r: Extract<Run, { kind: 'tutorial' }>): void {
@@ -258,7 +304,7 @@ document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('clic
 $('#pause-btn').addEventListener('click', () => setPaused(true));
 $('#resume').addEventListener('click', () => setPaused(false));
 $('#restart').addEventListener('click', restart);
-$('#rematch').addEventListener('click', restart);
+$('#rematch').addEventListener('click', rematch);
 $('#coach-skip').addEventListener('click', () => {
   if (run?.kind === 'tutorial') run.tutorial.skip();
 });
@@ -269,6 +315,25 @@ $<HTMLInputElement>('#set-volume').addEventListener('input', (e) => {
 });
 $<HTMLInputElement>('#set-muted').addEventListener('change', (e) => applySettings({ ...settings, muted: (e.target as HTMLInputElement).checked }));
 $<HTMLInputElement>('#set-motion').addEventListener('change', (e) => applySettings({ ...settings, reduceMotion: (e.target as HTMLInputElement).checked }));
+const online = new OnlineController(
+  {
+    show: (sheet) => show(sheet),
+    play: (session) => {
+      if (run?.kind === 'online' && run.session === session) {
+        show(null);
+        setPlaying(true);
+        return;
+      }
+      start({ kind: 'online', session });
+    },
+    result: finishOnline,
+    menu: toMenu,
+  },
+  autopilot,
+);
+$('#online-btn').addEventListener('click', () => void online.open());
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop() };
+
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' || !run || !$('#result').hidden || !$('#tutorial-done').hidden) return;
   setPaused(!paused);
@@ -282,11 +347,12 @@ let last = performance.now();
 function loop(now: number): void {
   const wall = Math.min(250, now - last);
   last = now;
-  if (run && !paused && !hud.hidden) {
-    const f = frameOf(run, now < stopUntil ? 0 : wall);
+  const f = run && !paused && !hud.hidden ? frameOf(run, now < stopUntil ? 0 : wall) : null;
+  if (run?.kind === 'online' && !hud.hidden) online.tick();
+  if (run && f) {
     react(f.events, now);
     stats = addEvents(stats, f.events);
-    scene.render(f.prev, f.curr, f.alpha, 0, wall / 1000, f.events);
+    scene.render(f.prev, f.curr, f.alpha, viewer(), wall / 1000, f.events);
     shownState = f.curr;
     if (run.kind === 'tutorial') {
       updateCoach(run);
@@ -298,12 +364,15 @@ function loop(now: number): void {
       }
     } else {
       score.textContent = scoreText(f.curr);
-      if (f.curr.phase === 'matchover' && $('#result').hidden) finish(f.curr);
+      if (run.kind !== 'online' && f.curr.phase === 'matchover' && $('#result').hidden) finish(f.curr);
     }
   } else {
     shownState ??= new LocalSession({ mode: 'practice', bestOf: 1, difficulty: 'easy', seed: 1, speed: 1, autopilot: false }).state;
-    scene.render(shownState, shownState, 1, 0, wall / 1000, []);
+    scene.render(shownState, shownState, 1, viewer(), wall / 1000, []);
   }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+const roomParam = params.get('room');
+if (roomParam || params.has('online')) void online.open(roomParam?.toUpperCase() ?? null);

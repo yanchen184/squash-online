@@ -1,6 +1,6 @@
 # 迴牆對決 WallRally（灰盒）
 
-原創 3D 壁球單機版：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let。人物仍是灰盒膠囊，美術待接。線上：https://wallrally.yanchen.app
+原創 3D 壁球：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let；登入大廳帳號後可用房號線上 1v1。人物仍是灰盒膠囊，美術待接。線上：https://wallrally.yanchen.app
 
 鍵盤 → `src/game/keys.ts` → `step()`（`src/sim`，60 Hz 純 TS）→ `animationOf()` → three.js 灰盒（`src/render`）
 
@@ -10,15 +10,28 @@
 |---|---|---|
 | ![選單](docs/images/menu-1440.png) | ![Let 判決](docs/images/let-call-1440.png) | ![結算](docs/images/result-1440.png) |
 
+## 線上 1v1
+
+瀏覽器 ─WebSocket（只送輸入）→ Worker `/api/rooms/<房號>/ws` → Durable Object `RoomDO`（60 Hz 權威模擬）→ 狀態快照 → 客戶端預測＋插值
+
+| 房間 | 比賽中（右上延遲） | 結算（依觀看者） |
+|---|---|---|
+| ![房間](docs/images/online-room.png) | ![比賽](docs/images/online-play.png) | ![結算](docs/images/online-result-guest.png) |
+
+- 登入：在 game.yanchen.app 登入，遊戲向大廳換一次性票證（ES256，`aud=squash-online`，jti 只能用一次）。單機不用登入。
+- 一人「開房」拿 4 碼房號，另一人輸入房號加入，雙方按準備開打，三局兩勝。
+- 斷線 30 秒內回來接續原座位，逾時判斷線方輸。
+
 ## 安裝與執行
 
 1. `npm install`
 2. `npm run dev`（http://localhost:4417）
 3. `npm test`（單元測試＋AI 自我對打）
-4. `npx playwright install chromium && npx playwright test`（e2e，截圖寫到 `docs/images/`）
+4. `npx playwright install chromium && npx playwright test`（e2e 跑在 `wrangler dev` 上，搭 `e2e/fake-lobby.mjs` 假大廳；截圖寫到 `docs/images/`）
 5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 wallrally.yanchen.app）
+6. `node e2e/prod-match.mjs`（正式環境：註冊兩個大廳帳號、從大廳卡片進遊戲、線上三局兩勝含一次斷線重連；截圖寫到 `docs/images/prod/`）
 
-網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速。
+網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入。
 
 ## 操作
 
@@ -48,6 +61,8 @@
 | `src/game/stats.ts` | 結算統計（回合數、最長回合、球路次數） |
 | `src/game/feel.ts` | 擊球時機 early／perfect／late、hit-stop |
 | `src/render/player.ts` | `PlayerRenderer` 介面（灰盒膠囊；美術之後從這裡接） |
+| `src/online/controller.ts` | 線上流程：登入、開房／加入、準備、延遲、斷線提示 |
+| `worker/room-do.ts` | 房間 Durable Object：票證、座位、權威模擬、重連寬限 |
 | `openspec/specs/` | 規格（`OPENSPEC_TELEMETRY=0 npx -y @fission-ai/openspec@2.1.0 validate --specs --strict`） |
 
 ## 手感參數

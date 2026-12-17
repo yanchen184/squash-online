@@ -1,0 +1,111 @@
+// Two new lobby accounts play one online best-of-three on production, with a disconnect and reconnect in the middle.
+// Usage: node e2e/prod-match.mjs   (BASE_URL, LOBBY_URL and OUT_DIR override https://squash.yanchen.app, https://game.yanchen.app and docs/images/prod)
+import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from '@playwright/test';
+
+const BASE = process.env.BASE_URL ?? 'https://squash.yanchen.app';
+const LOBBY = process.env.LOBBY_URL ?? 'https://game.yanchen.app';
+const OUT = process.env.OUT_DIR ?? 'docs/images/prod';
+const password = `Test-${randomUUID()}`;
+const stamp = Date.now();
+
+const log = (msg) => console.log(`${new Date().toISOString()}  ${msg}`);
+const info = (page) => page.evaluate(() => window.__wallrally?.online());
+const mask = (page) => [page.locator('#online-status'), page.locator('#account'), page.locator('input[name=email]'), page.locator('input[name=password]')];
+const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, mask: mask(page) });
+
+async function until(fn, ok, timeoutMs, label) {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await fn();
+    if (ok(value)) return value;
+    if (Date.now() > end) throw new Error(`timeout: ${label} (last ${JSON.stringify(value)})`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+async function player(browser, tag, name) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-TW' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${LOBBY}/login.html?mode=register`);
+  const form = page.locator('#form-register');
+  await form.locator('[name=name]').fill(name);
+  await form.locator('[name=email]').fill(`squash-${tag}-${stamp}@example.com`);
+  await form.locator('[name=password]').fill(password);
+  await form.locator('button[type=submit]').click();
+  await page.waitForURL(`${LOBBY}/`);
+  log(`${tag}: registered and signed in to the lobby`);
+  return { page, errors, close: () => context.close() };
+}
+
+async function fromLobbyCard(page) {
+  await page.goto(`${LOBBY}/`);
+  const play = page.locator('a.btn-play[data-game="squash-online"]').first();
+  await play.scrollIntoViewIfNeeded();
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), play.click()]);
+  await tab.waitForLoadState('load');
+  if (tab.url() !== `${BASE}/`) throw new Error(`lobby card opened ${tab.url()}`);
+  return tab;
+}
+
+await mkdir(OUT, { recursive: true });
+const browser = await chromium.launch();
+const host = await player(browser, 'host', '正式測試房主');
+const guest = await player(browser, 'guest', '正式測試訪客');
+try {
+  await shot(host.page, 'lobby');
+  const hostTab = await fromLobbyCard(host.page);
+  const guestTab = await fromLobbyCard(guest.page);
+  log(`both lobby cards opened ${BASE}/`);
+  for (const tab of [hostTab, guestTab]) tab.on('pageerror', (e) => host.errors.push(String(e)));
+
+  await hostTab.goto(`${BASE}/?autopilot&online=1`);
+  await until(() => hostTab.getByTestId('create-room').isVisible(), Boolean, 15_000, 'host signed in on game');
+  await hostTab.getByTestId('create-room').click();
+  const code = (await until(() => info(hostTab), (v) => /^[A-Z0-9]{4}$/.test(v?.code ?? ''), 15_000, 'room code')).code;
+  log(`room ${code} created`);
+
+  await guestTab.goto(`${BASE}/?autopilot&online=1`);
+  await until(() => guestTab.getByTestId('join-code').isVisible(), Boolean, 15_000, 'guest signed in on game');
+  await guestTab.getByTestId('join-code').fill(code);
+  await guestTab.getByTestId('join-room').click();
+  await until(() => hostTab.getByTestId('seat-1').textContent(), (t) => t?.includes('正式測試訪客'), 15_000, 'guest on host seat list');
+  await shot(hostTab, 'room');
+
+  await hostTab.getByTestId('ready').click();
+  await guestTab.getByTestId('ready').click();
+  for (const p of [hostTab, guestTab]) {
+    await until(() => p.getByTestId('ping').textContent(), (t) => /延遲 \d+ ms/.test(t ?? ''), 20_000, 'ping shown');
+  }
+  log(`match started; host ${await hostTab.getByTestId('ping').textContent()}, guest ${await guestTab.getByTestId('ping').textContent()}`);
+  await hostTab.waitForTimeout(3000);
+  await shot(hostTab, 'play-host');
+  await shot(guestTab, 'play-guest');
+
+  await guestTab.evaluate(() => window.__wallrally?.drop());
+  await until(() => hostTab.getByTestId('net-banner').textContent(), (t) => t?.includes('對手斷線'), 5_000, 'host sees opponent away');
+  await shot(hostTab, 'reconnect-host');
+  await until(() => info(guestTab), (v) => v?.status === 'open', 30_000, 'guest reconnected');
+  await until(() => hostTab.getByTestId('net-banner').isHidden(), Boolean, 10_000, 'banner cleared');
+  const back = await info(guestTab);
+  if (back.seat !== 1 || back.phase !== 'playing') throw new Error(`after reconnect: ${JSON.stringify(back)}`);
+  log('guest dropped and reconnected to seat 1; match resumed');
+
+  for (const p of [hostTab, guestTab]) await p.getByTestId('result').waitFor({ state: 'visible', timeout: 1_500_000 });
+  const [a, b] = [await info(hostTab), await info(guestTab)];
+  if (JSON.stringify(a.result) !== JSON.stringify(b.result)) throw new Error(`results differ: ${JSON.stringify([a.result, b.result])}`);
+  const view = async (p) => `${await p.locator('#result-title').textContent()} ${await p.locator('#result-score').textContent()}`;
+  log(`host: ${await view(hostTab)} | guest: ${await view(guestTab)} | ${JSON.stringify(a.result)}`);
+  await shot(hostTab, 'result-host');
+  await shot(guestTab, 'result-guest');
+
+  if (host.errors.length) throw new Error(`page errors: ${host.errors.join(' | ')}`);
+  log('PASS');
+} finally {
+  await host.close();
+  await guest.close();
+  await browser.close();
+}
