@@ -1,4 +1,5 @@
 import type { WeatherId } from '../game/weather';
+import { type CharacterId, DEFAULT_CHARACTER } from '../game/characters';
 import { createMatch, forfeitMatch, isOver, step } from '../sim/match';
 import type { MatchState, Side } from '../sim/types';
 import { InputQueue } from './inputQueue';
@@ -7,6 +8,7 @@ import { RECONNECT_GRACE_MS, SNAPSHOT_EVERY, type RoomPhase, type SeatInfo, type
 export interface Seat {
   readonly id: string;
   readonly name: string;
+  character: CharacterId;
   ready: boolean;
   connected: boolean;
   /** Time the player disconnected during a match, null while connected. */
@@ -60,7 +62,7 @@ export class RoomCore {
     if (this.phase !== 'lobby') return { error: 'started' };
     const free = this.seats[0] === null ? 0 : this.seats[1] === null ? 1 : null;
     if (free === null) return { error: 'full' };
-    this.seats[free] = { id, name, ready: false, connected: true, leftAt: null };
+    this.seats[free] = { id, name, character: DEFAULT_CHARACTER, ready: false, connected: true, leftAt: null };
     const other = (1 - free) as Side;
     if (this.seats[other] === null) this.host = free;
     return { seat: free, out: this.welcome(free) };
@@ -90,6 +92,16 @@ export class RoomCore {
     const out: Outgoing[] = [];
     if (this.seats.every((s) => s?.ready && s.connected)) out.push(...this.start(seed));
     return [this.lobbyMsg(), ...out];
+  }
+
+  /** 選角只在大廳、且還沒按準備時有效；比賽中角色固定 */
+  pick(id: string, character: CharacterId): Outgoing[] {
+    const side = this.seatOf(id);
+    if (side === null || this.phase !== 'lobby') return [];
+    const seat = this.seats[side]!;
+    if (seat.ready || seat.character === character) return [];
+    seat.character = character;
+    return [this.lobbyMsg()];
   }
 
   configure(id: string, bestOf: 1 | 3): Outgoing[] {
@@ -152,7 +164,7 @@ export class RoomCore {
   }
 
   lobbyMsg(): Outgoing {
-    const info = (s: Seat | null): SeatInfo | null => (s ? { name: s.name, ready: s.ready, connected: s.connected } : null);
+    const info = (s: Seat | null): SeatInfo | null => (s ? { name: s.name, character: s.character, ready: s.ready, connected: s.connected } : null);
     return { to: 'all', msg: { t: 'lobby', phase: this.phase, seats: [info(this.seats[0]), info(this.seats[1])], bestOf: this.bestOf, host: this.host } };
   }
 
@@ -161,7 +173,12 @@ export class RoomCore {
     this.result = null;
     this.queues = [new InputQueue(), new InputQueue()];
     this.match = createMatch({ mode: 'match', bestOf: this.bestOf, seed, firstServer: (seed & 1) as Side });
-    return [{ to: 'all', msg: { t: 'start', seed, bestOf: this.bestOf, speed: this.speed, weather: this.weather } }];
+    return [{ to: 'all', msg: this.startMsg(seed) }];
+  }
+
+  private startMsg(seed: number): ServerMessage {
+    const character = (side: Side): CharacterId => this.seats[side]?.character ?? DEFAULT_CHARACTER;
+    return { t: 'start', seed, bestOf: this.bestOf, speed: this.speed, weather: this.weather, characters: [character(0), character(1)] };
   }
 
   private finish(winner: Side, reason: 'score' | 'forfeit'): Outgoing[] {
@@ -174,7 +191,7 @@ export class RoomCore {
   private welcome(seat: Side): Outgoing[] {
     const out: Outgoing[] = [{ to: seat, msg: { t: 'welcome', seat, code: this.code } }, this.lobbyMsg()];
     if (this.phase !== 'lobby' && this.match) {
-      out.push({ to: seat, msg: { t: 'start', seed: 0, bestOf: this.bestOf, speed: this.speed, weather: this.weather } });
+      out.push({ to: seat, msg: this.startMsg(0) });
       out.push({ ...this.stateMsg(), to: seat });
     }
     if (this.result) out.push({ to: seat, msg: { t: 'result', ...this.result } });

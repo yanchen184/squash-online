@@ -161,3 +161,32 @@ html[data-scheme="touch"] .timing { top: 26%; }
 }
 @media (prefers-reduced-motion: reduce) { .shot-pad button, .stick-base { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .stick-base, .shot-pad button:not(.swing) { background: #1a1f2b; backdrop-filter: none; } }
+.sheet.wide { width: min(640px, calc(100vw - 32px)); }
+.actions { display: flex; gap: 12px; }
+.actions > button { flex: 1; }
+.picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 560px) { .picker { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pick-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px 12px; min-height: 0;
+  border: 2px solid transparent; background: rgba(255, 255, 255, 0.07); transition: border-color 120ms ease-out, background 120ms ease-out; }
+.pick-card[aria-checked="true"] { border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, rgba(255, 255, 255, 0.06)); }
+.pick-card strong { font-size: 1.05rem; line-height: 1.2; }
+.pick-card em { font-style: normal; font-size: 0.8rem; font-weight: 600; color: var(--accent); letter-spacing: 0.02em; }
+.pick-card small { line-height: 1.35; }
+.picker[data-disabled="true"] .pick-card:not([aria-checked="true"]) { opacity: 0.4; }
+.picker[data-disabled="true"] .pick-card { cursor: default; transform: none; }
+/* 頭像：idle 正面第 0 幀。像素圖原生像素 ×4，縮 0.25 / 0.5 才落在整數像素上 */
+.avatar { --s: 0.25; --box: calc(var(--cell-w) * var(--s) * 1px); display: block; width: var(--box);
+  height: calc(var(--cell-h) * var(--s) * 1px); margin-bottom: 4px; image-rendering: pixelated;
+  background: var(--url) no-repeat;
+  background-size: calc(var(--sheet-w) * var(--s) * 1px) calc(var(--sheet-h) * var(--s) * 1px);
+  background-position: calc((var(--fx) * var(--s) * -1px) - (var(--cell-w) * var(--s) * 1px - var(--box)) / 2) calc(var(--fy) * var(--s) * -1px); }
+.avatar[data-silhouette="true"] { background: var(--accent); opacity: 0.85;
+  -webkit-mask: var(--url) no-repeat; mask: var(--url) no-repeat;
+  -webkit-mask-size: calc(var(--sheet-w) * var(--s) * 1px) calc(var(--sheet-h) * var(--s) * 1px);
+  mask-size: calc(var(--sheet-w) * var(--s) * 1px) calc(var(--sheet-h) * var(--s) * 1px);
+  -webkit-mask-position: calc((var(--fx) * var(--s) * -1px) - (var(--cell-w) * var(--s) * 1px - var(--box)) / 2) calc(var(--fy) * var(--s) * -1px);
+  mask-position: calc((var(--fx) * var(--s) * -1px) - (var(--cell-w) * var(--s) * 1px - var(--box)) / 2) calc(var(--fy) * var(--s) * -1px); }
+@media (min-width: 600px) and (min-height: 620px) { .avatar { --s: 0.5; --box: 120px; } }
+@media (max-height: 480px) { .sheet.wide { padding: 16px 20px; gap: 8px; } .sheet.wide .sub { display: none; } .pick-card small { display: none; } }
+.seats .who { color: var(--accent); font-weight: 600; }

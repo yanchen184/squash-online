@@ -6,6 +6,8 @@ import { LocalSession } from './game/local';
 import { callCard, outCard, tinCard, type CallCard } from './game/referee';
 import { LINE_TARGETS, stageLineTest, type LineTarget } from './game/linetest';
 import type { Frame } from './game/session';
+import { type CharacterId, isCharacterId, randomOpponent } from './game/characters';
+import { CharacterPicker } from './ui/characterPicker';
 import { CHARACTER_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
 import { isWeather, resolveWeather, WEATHER_LABELS, type WeatherId } from './game/weather';
@@ -28,7 +30,7 @@ const $ = <T extends HTMLElement>(sel: string): T => {
   return el;
 };
 
-const SHEETS = ['menu', 'difficulty', 'settings', 'help', 'pause', 'result', 'tutorial-done', 'online', 'room'] as const;
+const SHEETS = ['menu', 'pick', 'difficulty', 'settings', 'help', 'pause', 'result', 'tutorial-done', 'online', 'room'] as const;
 type Sheet = (typeof SHEETS)[number];
 const DIFFICULTY_TEXT: Record<Difficulty, string> = { easy: '簡單', normal: '普通', hard: '困難' };
 const SHOT_STATS = ['drive', 'cross', 'drop', 'lob', 'kill', 'boast', 'rboast', 'retrieve'] as const;
@@ -57,7 +59,7 @@ const pauseBtn = $('#pause-btn');
 const scene = new CourtScene(canvas, PALETTES[0]!, SHIRTS[0]!.color);
 /** 給 e2e 讀的美術狀態：球場是否已換成美術版、兩位球員實際播放的動畫狀態 */
 Object.defineProperty(window, '__wallrallyArt', {
-  get: () => ({ ready: scene.artReady, states: scene.shownStates, court: settings.court, character: settings.character }),
+  get: () => ({ ready: scene.artReady, states: scene.shownStates, court: settings.court, character: settings.character, characters: [...lineup] }),
 });
 const sfx = new Sfx();
 const touchEl = $('#touch');
@@ -112,6 +114,18 @@ let settings: Settings = {
   court: oneOf(COURT_CHOICES, params.get('court')) ?? stored.court,
   character: oneOf(CHARACTER_CHOICES, params.get('player')) ?? stored.character,
 };
+/** 測試用：固定 AI 對手的角色 */
+const opponentParam = params.get('opponent');
+/** 場上兩邊的角色，依 side 排列 */
+let lineup: [CharacterId, CharacterId] = [settings.character, randomOpponent(settings.character)];
+
+/** 單機：自己坐 side 0，對手從另外三位隨機挑 */
+function rollLineup(): void {
+  const mine = settings.character;
+  const fixed = isCharacterId(opponentParam) && opponentParam !== mine ? opponentParam : null;
+  lineup = [mine, fixed ?? randomOpponent(mine)];
+  scene.setArt({ court: settings.court, characters: lineup });
+}
 const weatherParam = params.get('weather');
 if (weatherParam === 'random' || isWeather(weatherParam)) settings = { ...settings, weather: weatherParam };
 
@@ -125,8 +139,7 @@ function applySettings(next: Settings): void {
   $<HTMLInputElement>('#set-motion').checked = next.reduceMotion;
   $<HTMLSelectElement>('#set-court').value = next.court;
   $<HTMLSelectElement>('#set-weather').value = next.weather;
-  $<HTMLSelectElement>('#set-character').value = next.character;
-  scene.setArt({ court: next.court, character: next.character }, 0);
+  scene.setArt({ court: next.court, characters: lineup });
   storage()?.setItem(SETTINGS_KEY, JSON.stringify(next));
 }
 
@@ -409,11 +422,19 @@ document.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) =>
   }),
 );
 document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) =>
-  b.addEventListener('click', () => startMatch(b.dataset.difficulty as Difficulty)),
+  b.addEventListener('click', () => {
+    rollLineup();
+    startMatch(b.dataset.difficulty as Difficulty);
+  }),
 );
 document.querySelectorAll<HTMLButtonElement>('[data-start]').forEach((b) =>
-  b.addEventListener('click', () => (b.dataset.start === 'tutorial' ? startTutorial() : startPractice())),
+  b.addEventListener('click', () => {
+    rollLineup();
+    if (b.dataset.start === 'tutorial') startTutorial();
+    else startPractice();
+  }),
 );
+const pickPicker = new CharacterPicker($('#pick-cards'), settings.character, (character) => applySettings({ ...settings, character }));
 document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', toMenu));
 $('#pause-btn').addEventListener('click', () => setPaused(true));
 $('#resume').addEventListener('click', () => setPaused(false));
@@ -443,13 +464,12 @@ $<HTMLSelectElement>('#set-weather').addEventListener('change', (e) => {
 $<HTMLSelectElement>('#set-court').addEventListener('change', (e) =>
   applySettings({ ...settings, court: oneOf(COURT_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.court }),
 );
-$<HTMLSelectElement>('#set-character').addEventListener('change', (e) =>
-  applySettings({ ...settings, character: oneOf(CHARACTER_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.character }),
-);
 const online = new OnlineController(
   {
     show: (sheet) => show(sheet),
-    play: (session, weather) => {
+    play: (session, weather, characters) => {
+      lineup = characters;
+      scene.setArt({ court: settings.court, characters });
       if (run?.kind === 'online' && run.session === session) {
         show(null);
         setPlaying(true);
@@ -458,6 +478,11 @@ const online = new OnlineController(
       start({ kind: 'online', session }, weather);
     },
     roomWeather: () => resolveWeather(settings.weather),
+    character: () => settings.character,
+    pickCharacter: (character) => {
+      applySettings({ ...settings, character });
+      pickPicker.value = character;
+    },
     result: finishOnline,
     menu: toMenu,
   },

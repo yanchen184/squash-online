@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { type AnimInput, type FrameSelection, type PlayerState, playbackRate, selectFrame } from './animation';
 import { resolveFrame, statesWithFrames } from './fallback';
-import { type LoadedImage, PLAYER_TABLES, type PlayerId, loadImage } from './assets';
+import { type LoadedImage, PLAYER_TABLES, type PlayerId, isPixelArt, loadImage } from './assets';
 import { SPRITE_PIXELS_PER_METER } from './court/dimensions';
-import { PLAYER_KITS, recolorPixels } from './kits';
+import { kitSpecOf, recolorPixels } from './kits';
 import { bitmapToCanvas, canvasTexture } from './court/textures';
 
 export interface SheetTexture {
@@ -19,7 +19,7 @@ export function loadSheet(player: PlayerId, state: PlayerState, kitId: string): 
   const cached = sheetCache.get(key);
   if (cached) return cached;
   const promise = (async () => {
-    const spec = PLAYER_KITS[player];
+    const spec = kitSpecOf(player);
     const kit = spec.kits.find((k) => k.id === kitId);
     if (!kit) throw new Error(`球員 ${player} 沒有球衣 ${kitId}`);
     const image = await loadImage(PLAYER_TABLES[player].states[state].file);
@@ -32,9 +32,11 @@ export function loadSheet(player: PlayerId, state: PlayerState, kitId: string): 
       ctx.putImageData(new ImageData(new Uint8ClampedArray(recolored), canvas.width, canvas.height), 0, 0);
     }
     const texture = canvasTexture(canvas);
-    texture.magFilter = THREE.LinearFilter;
+    const filter = isPixelArt(player) ? THREE.NearestFilter : THREE.LinearFilter;
+    texture.magFilter = filter;
+    texture.minFilter = filter;
     texture.generateMipmaps = false;
-    texture.minFilter = THREE.LinearFilter;
+    if (isPixelArt(player)) texture.anisotropy = 1;
     return { texture, image };
   })();
   sheetCache.set(key, promise);
