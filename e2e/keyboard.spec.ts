@@ -9,23 +9,52 @@ const KEYS: [bit: number, key: string][] = [
 ];
 const IN_SWING = 16;
 
+interface Hint {
+  /** Movement bits the pilot holds on this frame. */
+  move: number;
+  /** True once per swing the pilot started since the last hint, even if it began and ended between reads. */
+  swing: boolean;
+}
+
 /**
- * Resolves on the first animation frame where the pilot's bits differ from `prev`, or with null once the
- * result screen is up, so key events follow the hint within one frame plus one round trip.
+ * Watches the pilot's choice on every animation frame inside the page and latches each swing it starts,
+ * so a swing shorter than the driver's round trip is still pressed.
  */
-const nextHint = (page: Page, prev: number): Promise<number | null> =>
+const watchPilot = (page: Page): Promise<void> =>
+  page.evaluate((swingBit) => {
+    const w = window as unknown as { __wallrallyHint: () => number; __pilotWatch?: { swings: number; last: number } };
+    if (w.__pilotWatch) return;
+    const watch = { swings: 0, last: 0 };
+    w.__pilotWatch = watch;
+    const frame = (): void => {
+      const bits = w.__wallrallyHint();
+      if (bits & swingBit && !(watch.last & swingBit)) watch.swings += 1;
+      watch.last = bits;
+      requestAnimationFrame(frame);
+    };
+    frame();
+  }, IN_SWING);
+
+/**
+ * Resolves on the first animation frame where the pilot's movement differs from `prevMove` or a swing is
+ * pending, or with null once the result screen is up.
+ */
+const nextHint = (page: Page, prevMove: number): Promise<Hint | null> =>
   page.evaluate(
-    (last) =>
-      new Promise<number | null>((resolve) => {
+    ({ last, swingBit }) =>
+      new Promise<Hint | null>((resolve) => {
+        const w = window as unknown as { __wallrallyHint: () => number; __pilotWatch: { swings: number } };
         const check = (): void => {
           if (document.querySelector<HTMLElement>('[data-testid="result"]')?.checkVisibility()) return resolve(null);
-          const bits = (window as unknown as { __wallrallyHint: () => number }).__wallrallyHint();
-          if (bits !== last) return resolve(bits);
+          const move = w.__wallrallyHint() & ~swingBit;
+          const swing = w.__pilotWatch.swings > 0;
+          if (swing) w.__pilotWatch.swings -= 1;
+          if (move !== last || swing) return resolve({ move, swing });
           requestAnimationFrame(check);
         };
         check();
       }),
-    prev,
+    { last: prevMove, swingBit: IN_SWING },
   );
 
 /**
@@ -36,20 +65,18 @@ async function playByKeys(page: Page, timeoutMs: number): Promise<number> {
   const held = new Set<string>();
   const end = Date.now() + timeoutMs;
   let swings = 0;
-  let swingDown = false;
-  let bits = -1;
+  let move = -1;
+  await watchPilot(page);
   while (Date.now() < end) {
-    const next = await nextHint(page, bits);
+    const next = await nextHint(page, move);
     if (next === null) break;
-    bits = next;
+    move = next.move;
     for (const [bit, key] of KEYS) {
-      const want = (bits & bit) !== 0;
+      const want = (move & bit) !== 0;
       if (want && !held.has(key)) { await page.keyboard.down(key); held.add(key); }
       if (!want && held.has(key)) { await page.keyboard.up(key); held.delete(key); }
     }
-    const swing = (bits & IN_SWING) !== 0;
-    if (swing && !swingDown) { await page.keyboard.press('Space'); swings++; }
-    swingDown = swing;
+    if (next.swing) { await page.keyboard.press('Space'); swings++; }
   }
   for (const key of held) await page.keyboard.up(key);
   return swings;
