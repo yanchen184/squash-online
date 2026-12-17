@@ -36,7 +36,8 @@ def main() -> int:
     cells = 0
     for state in STATES:
         sheet = t["states"].get(state)
-        if sheet is None:
+        need(sheet is not None, f"{state}: not listed in baobo.json")
+        if not sheet or not sheet["rects"]:
             print(f"  {state:<11} missing (fallback)")
             continue
         path = ART / sheet["file"]
