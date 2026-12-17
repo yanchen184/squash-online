@@ -13,6 +13,10 @@ import { type PlayerFactory, type PlayerRenderer } from './player';
 import { SpritePlayer } from './spritePlayer';
 import { predictLanding } from '../game/feel';
 import { AdaptiveResolution } from './resolution';
+import { EffectLayer } from '../effects/layer';
+import { type LastHit, motionOf, STROKES, strokeOf } from './motion';
+import { styleOfSprite } from '../game/characters';
+import { facingFromAngle } from './spritePlayer';
 
 const BALL_VISUAL_R = 0.095;
 const TRAIL = 6;
@@ -84,6 +88,35 @@ export function lineMarker(e: LineEvent): THREE.Group {
   return g;
 }
 
+/** 撲救落地那一幀（dive 開始後的 tick），播落地塵土 */
+const DIVE_LAND_TICK = 11;
+/** 側牆撞擊點低於這個高度（m）視為擦到牆角（nick），只影響特效 */
+export const NICK_HEIGHT = 0.14;
+
+export function isNick(ballY: number): boolean {
+  return ballY <= NICK_HEIGHT;
+}
+
+/** 揮拍側在畫面左右：背對鏡頭時正手在右，面向鏡頭時左右對調，側身時朝面向的那邊 */
+export function handOf(facing: number, fore: boolean): 1 | -1 {
+  const f = facingFromAngle(facing);
+  if (f === 'right') return 1;
+  if (f === 'left') return -1;
+  const base = fore ? 1 : -1;
+  return (f === 'back' ? base : -base) as 1 | -1;
+}
+
+/** 球朝球員飛來、快進入擊球範圍的程度 0～1（對手能提早看出要揮拍） */
+export function incomingOf(s: MatchState, side: Side): number {
+  if (s.phase !== 'rally' || !canHit(s, side)) return 0;
+  const pl = s.players[side];
+  if (pl.swingT >= 0) return 0;
+  const d = Math.hypot(s.ball.p.x - pl.x, s.ball.p.z - pl.z);
+  const closing = (s.ball.p.x - pl.x) * s.ball.v.x + (s.ball.p.z - pl.z) * s.ball.v.z < 0;
+  if (!closing) return 0;
+  return Math.max(0, Math.min(1, 1 - (d - REACH) / 1.8));
+}
+
 /** The 3D view of a match. Reads states only; never changes them. */
 export class CourtScene {
   readonly renderer: THREE.WebGLRenderer;
@@ -119,6 +152,11 @@ export class CourtScene {
   private readonly art = new ArtCourtLayer();
   private readonly ballWorld = new THREE.Vector3();
   private lastPhase: MatchState['phase'] | null = null;
+  private readonly fx = new EffectLayer();
+  private readonly lastHit: [LastHit | null, LastHit | null] = [null, null];
+  private readonly fxPoint = new THREE.Vector3();
+  private readonly ballVel = new THREE.Vector3();
+  private time = 0;
 
   constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new SpritePlayer('kai', c, reportArtError)) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -177,6 +215,8 @@ export class CourtScene {
     this.feeder.position.set(CENTER_X, 0.35, 0.5);
     this.scene.add(this.feeder);
 
+    this.fx.onError = reportArtError;
+    this.scene.add(this.fx.root);
     this.art.onError = reportArtError;
     this.art.onReady = () => this.applyArtCourt();
     this.scene.add(this.art.root);
@@ -271,6 +311,14 @@ export class CourtScene {
     const ratio = this.resolution.sample(dt * 1000);
     if (ratio !== null) this.renderer.setPixelRatio(ratio);
     const t = Math.max(0, Math.min(1, alpha));
+    this.time += dt;
+    this.fx.reduceMotion = this.reduceMotion;
+    for (const e of events) {
+      if (e.type === 'hit' && e.shot !== 'serve') {
+        const pl = curr.players[e.side];
+        this.lastHit[e.side] = { stroke: strokeOf(pl.key, e), quality: e.quality, offset: e.offset, reach: e.reach, age: 0 };
+      }
+    }
     for (const side of [0, 1] as const) {
       const a = prev.players[side];
       const b = curr.players[side];
@@ -278,7 +326,27 @@ export class CourtScene {
       model.root.visible = b.active;
       const x = lerp(a.x, b.x, t);
       const z = lerp(a.z, b.z, t);
-      model.pose(x, z, animationOf(curr, side), b.swingT);
+      const last = this.lastHit[side];
+      if (last) last.age += dt * 60;
+      if (curr.phase !== 'rally' && curr.phase !== 'serve') this.lastHit[side] = null;
+      const anim = animationOf(curr, side);
+      const hand = handOf(anim.facing, b.fore);
+      const stroke = strokeOf(b.key, b.swingT >= 0 ? null : last && { volley: last.stroke === 'volley', overhead: last.stroke === 'overhead' });
+      const style = model instanceof SpritePlayer ? styleOfSprite(model.character) : 'allround';
+      const transform = motionOf({
+        player: b,
+        prevPlayer: a,
+        hand,
+        backView: facingFromAngle(anim.facing) === 'back',
+        last: this.lastHit[side],
+        incoming: incomingOf(curr, side),
+        time: this.time,
+        style,
+      });
+      model.pose(x, z, anim, b.swingT, { transform, stroke, hand });
+      if (b.anim === 'dive' && a.animT < DIVE_LAND_TICK && b.animT >= DIVE_LAND_TICK && b.anim === a.anim) {
+        this.fx.play('landing', this.fxPoint.set(x + hand * 0.4, 0.02, z));
+      }
       this.shown.x[side] = x;
       this.shown.z[side] = z;
     }
@@ -325,7 +393,9 @@ export class CourtScene {
       if (e.type === 'hit') this.flash(bx, by, bz, 0xffffff);
       else if (e.type === 'wall' && e.wall === 'front') this.flash(bx, by, 0.03, this.palette.line);
       else if (e.type === 'out' || e.type === 'tin') this.mark(e);
+      this.playEffect(e, curr, bx, by, bz);
     }
+    this.fx.update(dt, this.fxPoint.set(bx, by, bz));
     this.tickFlashes(dt);
     this.tickMarks(dt);
     this.setBackLine(ballVisible ? bz : 0);
@@ -357,6 +427,48 @@ export class CourtScene {
     this.shakeAmp *= Math.exp(-dt * 14);
     this.camera.lookAt(CENTER_X + (this.camX - CENTER_X) * 0.5, 0.9, portrait ? 3.6 : 3.2);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** sim 事件對應的 PixelFX 特效：球拍、前牆、側牆、擦邊（nick）、tin、出界各一種 */
+  private playEffect(e: SimEvent, curr: MatchState, bx: number, by: number, bz: number): void {
+    const ball = curr.ball;
+    this.ballVel.set(ball.v.x, ball.v.y, ball.v.z);
+    switch (e.type) {
+      case 'hit': {
+        if (e.shot === 'serve') return;
+        const stroke = STROKES[strokeOf(curr.players[e.side].key, e)];
+        this.fx.play(e.quality === 'perfect' ? 'racketPerfect' : 'racket', this.fxPoint.set(bx, by, bz + 0.05));
+        if (stroke.heavy && e.quality !== 'loose') {
+          this.fx.play('kill', this.fxPoint.set(bx, by, bz + 0.05));
+          this.fx.speedLines(this.ballVel);
+        }
+        break;
+      }
+      case 'wall':
+        if (e.wall === 'front') this.fx.play('front', this.fxPoint.set(bx, by, 0.06));
+        else if (e.wall === 'left' || e.wall === 'right') {
+          const wx = e.wall === 'left' ? 0.06 : COURT_W - 0.06;
+          if (isNick(by)) {
+            this.fx.play('nick', this.fxPoint.set(wx, 0.02, bz));
+            this.fx.speedLines(this.ballVel);
+            this.shake(0.04);
+          } else this.fx.play('side', this.fxPoint.set(wx, by, bz), e.wall === 'right');
+        }
+        break;
+      case 'tin':
+        this.fx.play('tin', this.fxPoint.set(e.x, e.y, 0.06));
+        break;
+      case 'out':
+        this.fx.play('out', this.fxPoint.set(e.x, Math.max(0.3, e.y), e.z));
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** 每位球員目前在播的表現層特效數（測試用） */
+  get effectsLive(): number {
+    return this.fx.liveCount;
   }
 
   /** Light camera shake, `amount` in metres; ignored while `reduceMotion` is on. */
@@ -426,6 +538,7 @@ export class CourtScene {
   }
 
   dispose(): void {
+    this.fx.dispose();
     if (this.court) disposeTree(this.court);
     this.renderer.dispose();
   }

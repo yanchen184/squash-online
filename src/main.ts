@@ -1,5 +1,5 @@
 import { Sfx } from './audio/sfx';
-import { HIT_STOP_MS, hitDetail, ringPoint, ringZones, SHOT_NAME, TIMING_TEXT, timingOf } from './game/feel';
+import { FRAME_MS, hitDetail, ringPoint, ringZones, SHOT_NAME, TIMING_TEXT, timingOf } from './game/feel';
 import { CombinedInput } from './game/input';
 import { Keyboard } from './game/keys';
 import { LocalSession } from './game/local';
@@ -11,6 +11,7 @@ import { addEvents, emptyStats, type MatchStats } from './game/stats';
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
 import { OnlineController } from './online/controller';
+import { hitstopFrames, STROKES, strokeOf } from './render/motion';
 import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
 import { CourtScene } from './render/scene';
@@ -70,6 +71,10 @@ let paused = false;
 let stats: MatchStats = emptyStats();
 let shownState: MatchState | null = null;
 let stopUntil = 0;
+/** 線上對戰的擊球停格：sim 照伺服器時間走，畫面停在擊球那一幀，停格期間的事件延後交給場景 */
+let holdUntil = 0;
+let held: Frame | null = null;
+let heldEvents: SimEvent[] = [];
 let callTimer = 0;
 let timingTimer = 0;
 let scheme: ControlScheme = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
@@ -149,6 +154,9 @@ function start(next: Run): void {
   paused = false;
   stats = emptyStats();
   stopUntil = 0;
+  holdUntil = 0;
+  held = null;
+  heldEvents = [];
   show(null);
   setPlaying(true);
   coach.hidden = next.kind !== 'tutorial';
@@ -233,17 +241,24 @@ function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
   timingTimer = window.setTimeout(() => { timingEl.hidden = true; }, 900);
 }
 
-function react(events: readonly SimEvent[], now: number): void {
+function react(events: readonly SimEvent[], now: number, state: MatchState): void {
   const me = viewer();
   for (const e of events) {
     switch (e.type) {
       case 'hit':
         sfx.play('hit', e.side === me ? 1 : 0.7);
-        if (e.side === me && e.shot !== 'serve') {
-          showTiming(e);
-          if (!settings.reduceMotion && run?.kind !== 'online') stopUntil = now + HIT_STOP_MS;
-          scene.shake(0.035);
+        if (e.shot !== 'serve') {
+          const key = state.players[e.side].key;
+          if (!settings.reduceMotion) {
+            const until = now + hitstopFrames(e, key) * FRAME_MS;
+            if (run?.kind === 'online') holdUntil = until;
+            else stopUntil = until;
+          }
+          const heavy = STROKES[strokeOf(key, e)].heavy && e.quality !== 'loose';
+          if (heavy) scene.shake(0.06);
+          else if (e.side === me) scene.shake(0.035);
         }
+        if (e.side === me && e.shot !== 'serve') showTiming(e);
         break;
       case 'wall':
         sfx.play('wall', Math.min(1, e.speed / 14));
@@ -452,9 +467,18 @@ function loop(now: number): void {
   const f = run && !paused && !hud.hidden ? frameOf(run, now < stopUntil ? 0 : wall) : null;
   if (run?.kind === 'online' && !hud.hidden) online.tick();
   if (run && f) {
-    react(f.events, now);
+    const wasHolding = now < holdUntil && held !== null;
+    react(f.events, now, f.curr);
     stats = addEvents(stats, f.events);
-    scene.render(f.prev, f.curr, f.alpha, viewer(), wall / 1000, f.events);
+    if (wasHolding && held) {
+      heldEvents.push(...f.events);
+      scene.render(held.prev, held.curr, held.alpha, viewer(), wall / 1000, []);
+    } else {
+      const events = heldEvents.length ? [...heldEvents, ...f.events] : f.events;
+      heldEvents = [];
+      scene.render(f.prev, f.curr, f.alpha, viewer(), wall / 1000, events);
+      held = now < holdUntil ? f : null;
+    }
     shownState = f.curr;
     updateMeters(f.curr);
     if (run.kind === 'tutorial') {

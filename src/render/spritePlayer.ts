@@ -5,13 +5,19 @@ import { PLAYER_KITS } from '../art/kits';
 import { PlayerSprite } from '../art/playerSprite';
 import type { PlayerAnimation } from '../sim/anim';
 import { DIVE_RECOVER_TICKS, LUNGE_RECOVER_TICKS, SWING_SWEET, SWING_TICKS } from '../sim/constants';
-import { PlayerModel, type PlayerRenderer } from './player';
+import { NEUTRAL, swingProgress } from './motion';
+import { PlayerModel, type PlayerMotion, type PlayerRenderer } from './player';
 
 const TICK_SECONDS = 1 / 60;
 /** 揮拍、發球圖的擊球接觸幀（第 6～7 張之間，0 起算 5.5），對齊 sim 的 SWING_SWEET */
 export const CONTACT_FRAME = 5.5;
 /** 朝向切換的遲滯角度，避免在 45° 邊界來回跳 */
 const FACING_HYSTERESIS = 0.17;
+/** 殘影張數與間隔（幀） */
+const GHOSTS = 3;
+const GHOST_GAP = 2;
+/** 準備姿勢門檻：球靠近程度超過此值才擺出引拍第一張 */
+const READY_POSE = 0.55;
 /** 首批載入、開打就會用到的狀態；其餘在背景載入，載好前先用替代狀態 */
 export const FIRST_STATES: readonly PlayerState[] = ['idle', 'run', 'shuffle'];
 
@@ -66,6 +72,8 @@ export class SpritePlayer implements PlayerRenderer {
   private cycles = 0;
   private lastState: PlayerState | null = null;
   private lastTicks = 0;
+  private readonly ghosts: THREE.Sprite[] = [];
+  private readonly trace: { x: number; y: number; tilt: number; sx: number; sy: number }[] = [];
 
   constructor(player: PlayerId, shirt: number, onError: (error: unknown) => void) {
     this.greybox = new PlayerModel(shirt);
@@ -81,6 +89,13 @@ export class SpritePlayer implements PlayerRenderer {
     this.shadow.position.y = 0.008;
     this.shadow.visible = false;
     this.root.add(this.greybox.root, this.sprite.sprite, this.shadow);
+    for (let i = 0; i < GHOSTS; i++) {
+      const ghost = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false, color: 0xbfe3ff }));
+      ghost.visible = false;
+      ghost.renderOrder = -1;
+      this.ghosts.push(ghost);
+      this.root.add(ghost);
+    }
     this.setCharacter(player);
   }
 
@@ -103,27 +118,62 @@ export class SpritePlayer implements PlayerRenderer {
     this.greybox.setShirt(color);
   }
 
-  pose(x: number, z: number, anim: PlayerAnimation, swingT: number): void {
+  pose(x: number, z: number, anim: PlayerAnimation, swingT: number, motion?: PlayerMotion): void {
     this.greybox.pose(0, 0, anim, swingT);
     this.root.position.set(x, 0, z);
-    const state = anim.state as PlayerState;
+    const transform = motion?.transform ?? NEUTRAL;
+    let state = anim.state as PlayerState;
+    let ticks = anim.t;
+    if (motion && transform.ready >= READY_POSE && (state === 'idle' || state === 'shuffle')) {
+      state = motion.hand > 0 ? 'swing_fore' : 'swing_back';
+      ticks = -1;
+    }
     this.facing = facingFromAngle(anim.facing, this.facing);
     const table = PLAYER_TABLES[this.sprite.look.player];
     const sheet = table.states[state];
-    let progress = oneShotProgress(state, anim.t, sheet.frames);
+    let progress: number | null;
+    if (ticks < 0) progress = 0.04 + 0.08 * transform.ready;
+    else if (motion && (state === 'swing_fore' || state === 'swing_back')) progress = swingProgress(motion.stroke, ticks, sheet.frames, CONTACT_FRAME);
+    else progress = oneShotProgress(state, ticks, sheet.frames);
     if (progress === null) {
       const delta = state === this.lastState && anim.t >= this.lastTicks ? anim.t - this.lastTicks : anim.t;
       if (state !== this.lastState) this.cycles = 0;
-      this.cycles += (delta * TICK_SECONDS * sheet.fps * playbackRate(state, anim.speed)) / sheet.frames;
+      this.cycles += (delta * TICK_SECONDS * sheet.fps * playbackRate(state, anim.speed) * transform.rate) / sheet.frames;
       progress = this.cycles;
     }
     this.lastState = state;
     this.lastTicks = anim.t;
     const shown = this.sprite.show({ state, facing: this.facing, speed: anim.speed, t: anim.t * TICK_SECONDS }, progress);
+    this.sprite.setTransform(transform);
     const ready = shown !== null || this.sprite.last !== null;
     this.sprite.sprite.visible = ready;
     this.shadow.visible = ready;
+    this.shadow.scale.set(1 + Math.abs(transform.dx) * 0.6, 0.55, 1);
+    this.shadow.position.x = transform.dx * 0.5;
     this.greybox.root.visible = !ready;
+    this.updateGhosts(ready ? transform.ghost : 0, x, transform);
+  }
+
+  private updateGhosts(strength: number, x: number, t: { dy: number; tilt: number; sx: number; sy: number; dx: number }): void {
+    this.trace.unshift({ x: x + t.dx, y: t.dy, tilt: t.tilt, sx: t.sx, sy: t.sy });
+    this.trace.length = Math.min(this.trace.length, GHOSTS * GHOST_GAP + 1);
+    const main = this.sprite.sprite;
+    this.ghosts.forEach((g, i) => {
+      const past = this.trace[(i + 1) * GHOST_GAP];
+      const on = strength > 0.05 && past !== undefined && this.sprite.map !== null;
+      g.visible = on;
+      if (!on || !past) return;
+      const mat = g.material;
+      if (mat.map !== this.sprite.map) {
+        mat.map = this.sprite.map;
+        mat.needsUpdate = true;
+      }
+      mat.opacity = strength * (0.45 - i * 0.12);
+      mat.rotation = past.tilt;
+      g.center.copy(main.center);
+      g.scale.set((main.scale.x / Math.max(0.01, t.sx)) * past.sx, (main.scale.y / Math.max(0.01, t.sy)) * past.sy, 1);
+      g.position.set(past.x - x, past.y, -0.02 * (i + 1));
+    });
   }
 
   /** 目前畫面上實際播放的狀態（可能是退回後的替代狀態） */
