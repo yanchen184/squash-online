@@ -1,0 +1,13 @@
+Image: character design reference sheet (model sheet) for a playable squash player in the browser game "Rebound Duel" (迴牆對決). Landscape 1536x1024.
+Reference images: the FIRST attached image is a photo of the real person this character is based on: copy his face shape, eyes, eyebrows, nose, hairstyle, hair colour, glasses (if any) and body build so friends instantly recognise him, but redraw him fully as game art, never as a photo filter. The SECOND attached image shows the exact art style to match (the existing player sprites of this game).
+Style: clean stylized cel-shaded 2D game art, bold dark-navy outlines (#1B2238), two-tone shading, slightly chunky athletic proportions (about 5.5 heads tall), bright readable colours, no photorealism, no painterly texture.
+
+Character "Da-Da" (達達), the ALL-ROUND player: young East Asian man, average athletic build, neat SMOOTH short black hair combed in soft sleek strands with a simple side-swept fringe to one side (hair is NOT spiky, NOT messy, no spikes sticking up), slightly long oval face, small calm eyes, relaxed friendly face, slight smile, light skin. Outfit: plain white crew-neck sports T-shirt (#F7F7F2) with one sunny-yellow (#F5C21B) chest band, dark grey shorts (#3A3F47), black sports watch with lime-yellow strap (#D4E83A) on the LEFT wrist, white socks, white-and-yellow court shoes. Racket in RIGHT hand: sunny-yellow frame (#F5C21B), black grip.
+Signature action pose: a textbook FOREHAND drive at the moment of contact, balanced lunge on the front foot, racket swinging through at knee-to-waist height, eyes on the ball, perfect balanced form.
+
+Layout (no text anywhere):
+- TOP ROW (about 60% of the height): four full-body turnaround views of the SAME character, same scale, feet on one baseline, neutral ready stance holding the racket: (1) front view, (2) back view, (3) left side view, (4) right side view.
+- BOTTOM ROW, left half: four head-and-shoulders expression portraits in a row: (a) focused, eyes on the ball, (b) celebrating a point, big open-mouth grin, fist up, (c) dejected after losing a point, eyes down, (d) out of breath, panting, sweat drops.
+- BOTTOM ROW, right part: one larger full-body signature action pose (described below), then a vertical column of 6 flat round colour swatches (no labels) taken from his outfit, skin, hair and racket.
+Every hand that holds the racket grips the handle; arms connect at the shoulders; five fingers maximum per hand; no extra limbs. The racket is a squash racket: long thin frame, small rounded head, visible string grid.
+Background: plain flat very light grey #EEF0F5, thin light separators between panels allowed. No letters, no numbers, no words, no logos with text, no watermark.

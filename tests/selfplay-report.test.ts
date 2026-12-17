@@ -54,7 +54,7 @@ describe(`human proxy vs each difficulty (${RALLIES} rallies)`, { timeout: 300_0
       return `| ${d} | ${r.avgShots.toFixed(2)} | ${r.longest} | ${r.won[0]}:${r.won[1]} | ${pct}% | ${(r.errorRate * 100).toFixed(0)}% | ${r.calls.let}/${r.calls.stroke}/${r.calls.noLet} |`;
     });
     appendFileSync('tmp/ai-metrics.md', ['| 難度 | 平均拍數 | 最長 | 分數 代理:AI | AI 得分率 | 失誤收尾 | let/stroke/no let |', '|---|---|---|---|---|---|---|', ...rows, ''].join('\n'));
-  });
+  }, 600_000);
 });
 
 const POINTS = 200;

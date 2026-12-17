@@ -68,3 +68,7 @@ three.js 3D 球場 ＋ 2D 手繪 sprite 看板（billboard）球員。原創角�
 ## 素材來源
 
 所有圖片由 Codex 生成（`art-src/gen.sh`，提示檔在 `art-src/prompts/`），綠幕 #00FF00 去背後由 `art-src/process_players.py`、`art-src/process_court.py` 切格、縮放、輸出 WebP 與 JSON。逐幀檢查結果見 `docs/art-qa.md`。
+
+## 新角色
+
+包柏、達達、吉米、小白四位角色的設定圖與規範在 `docs/characters/`，尚未接入遊戲。

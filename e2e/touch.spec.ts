@@ -56,7 +56,7 @@ const hint = (page: Page): Promise<number> => page.evaluate(() => (window as unk
  * Plays with touch only. The human-proxy AI's choice (`?touchpilot`) says where to go and when to swing;
  * this loop turns it into stick drags and swing-button taps.
  */
-async function playByTouch(page: Page, until: () => Promise<boolean>, timeoutMs: number): Promise<{ swings: number }> {
+async function playByTouch(page: Page, until: (swings: number) => Promise<boolean>, timeoutMs: number): Promise<{ swings: number }> {
   const cdp = await page.context().newCDPSession(page);
   const fingers = new Fingers(cdp);
   const vp = page.viewportSize()!;
@@ -70,7 +70,7 @@ async function playByTouch(page: Page, until: () => Promise<boolean>, timeoutMs:
   let tapHeld = false;
   let variantHeld = false;
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline && !(await until())) {
+  while (Date.now() < deadline && !(await until(swings))) {
     const bits = await hint(page);
     const dx = (bits & IN_RIGHT ? reach : 0) - (bits & IN_LEFT ? reach : 0);
     const dy = (bits & IN_BACK ? reach : 0) - (bits & IN_FORWARD ? reach : 0);
@@ -141,7 +141,7 @@ for (const phone of PHONES) {
       }
 
       let shotTaken = false;
-      const result = await playByTouch(page, async () => {
+      const result = await playByTouch(page, async (swings) => {
         if (!shotTaken && (await page.getByTestId('score').textContent())?.includes('你 0 : 0')) {
           const active = await page.locator('.stick-base.active').count();
           if (active > 0) {
@@ -149,7 +149,7 @@ for (const phone of PHONES) {
             shotTaken = true;
           }
         }
-        return (await scoreOf(page)) >= 1;
+        return swings > 0 && (await scoreOf(page)) >= 1;
       }, 90_000);
       expect(result.swings).toBeGreaterThan(0);
       expect(await scoreOf(page)).toBeGreaterThanOrEqual(1);
