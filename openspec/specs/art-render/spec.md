@@ -66,6 +66,16 @@
 - **WHEN** Mira 的 `swing_back` 只有 `back` 朝向，請求 `swing_back/left`
 - **THEN** 顯示 Mira 的 `swing_fore/left`
 
+#### Scenario: 幀表少了狀態
+
+- **WHEN** 某角色的幀表只有 `idle`（其他狀態的鍵不存在），用它打完一局
+- **THEN** 每個狀態都畫 `idle`，不丟例外；美術預覽工具選到缺圖狀態時顯示借用的幀並標註「（缺圖，暫用待機 idle）」
+
+#### Scenario: 整份幀表都畫不出來
+
+- **WHEN** 幀表沒有任何有幀的狀態
+- **THEN** 顯示灰模，不丟例外
+
 ### Requirement: 載入順序與效能
 
 首屏 SHALL 只載入 `idle`、`run`、`shuffle` 三張 sheet 與所選球場，其餘狀態在背景載入；未載入的狀態 SHALL 先用已載入的退回狀態。素材全部為 WebP。比賽中 1280×720 畫面 SHALL 維持至少 60 fps；裝置跟不上時 SHALL 降低繪製解析度（pixel ratio）換取幀率。
