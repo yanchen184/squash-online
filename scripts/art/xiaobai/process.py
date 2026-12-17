@@ -228,7 +228,7 @@ def main() -> int:
         drawn = 0
         for row, facing in enumerate(FACINGS):
             src, mirror = source_for(state, facing)
-            if src is None:
+            if src is None or src.stem not in loaded:
                 missing.append(f"{state}-{facing}")
                 continue
             frames = loaded[src.stem]
@@ -248,7 +248,9 @@ def main() -> int:
                 if col == 0:
                     firsts[(state, facing)] = img
             drawn += 1
-        if drawn == 0:
+        if drawn < len(FACINGS):
+            (out_dir / f"{state}.webp").unlink(missing_ok=True)
+            firsts = {k: v for k, v in firsts.items() if k[0] != state}
             continue
         file = out_dir / f"{state}.webp"
         sheet.save(file, "WEBP", lossless=True, quality=100, method=6, exact=True)

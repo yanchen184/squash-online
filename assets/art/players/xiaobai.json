@@ -21,7 +21,541 @@
    "loop": true,
    "width": 2816,
    "height": 1280,
-   "bytes": 42416,
+   "bytes": 41170,
+   "rects": [
+    {
+     "facing": "back",
+     "index": 0,
+     "x": 0,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 1,
+     "x": 352,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 2,
+     "x": 704,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 3,
+     "x": 1056,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 4,
+     "x": 1408,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 5,
+     "x": 1760,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 6,
+     "x": 2112,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 7,
+     "x": 2464,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 0,
+     "x": 0,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 1,
+     "x": 352,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 2,
+     "x": 704,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 3,
+     "x": 1056,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 4,
+     "x": 1408,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 5,
+     "x": 1760,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 6,
+     "x": 2112,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 7,
+     "x": 2464,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 0,
+     "x": 0,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 1,
+     "x": 352,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 2,
+     "x": 704,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 3,
+     "x": 1056,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 4,
+     "x": 1408,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 5,
+     "x": 1760,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 6,
+     "x": 2112,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 7,
+     "x": 2464,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 0,
+     "x": 0,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 1,
+     "x": 352,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 2,
+     "x": 704,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 3,
+     "x": 1056,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 4,
+     "x": 1408,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 5,
+     "x": 1760,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 6,
+     "x": 2112,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 7,
+     "x": 2464,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    }
+   ]
+  },
+  "run": {
+   "file": "players/xiaobai/run.webp",
+   "frames": 8,
+   "fps": 14,
+   "loop": true,
+   "width": 2816,
+   "height": 1280,
+   "bytes": 38984,
+   "rects": [
+    {
+     "facing": "back",
+     "index": 0,
+     "x": 0,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 1,
+     "x": 352,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 2,
+     "x": 704,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 3,
+     "x": 1056,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 4,
+     "x": 1408,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 5,
+     "x": 1760,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 6,
+     "x": 2112,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 7,
+     "x": 2464,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 0,
+     "x": 0,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 1,
+     "x": 352,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 2,
+     "x": 704,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 3,
+     "x": 1056,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 4,
+     "x": 1408,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 5,
+     "x": 1760,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 6,
+     "x": 2112,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 7,
+     "x": 2464,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 0,
+     "x": 0,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 1,
+     "x": 352,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 2,
+     "x": 704,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 3,
+     "x": 1056,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 4,
+     "x": 1408,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 5,
+     "x": 1760,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 6,
+     "x": 2112,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 7,
+     "x": 2464,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 0,
+     "x": 0,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 1,
+     "x": 352,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 2,
+     "x": 704,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 3,
+     "x": 1056,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 4,
+     "x": 1408,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 5,
+     "x": 1760,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 6,
+     "x": 2112,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 7,
+     "x": 2464,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    }
+   ]
+  },
+  "swing_fore": {
+   "file": "players/xiaobai/swing_fore.webp",
+   "frames": 8,
+   "fps": 16,
+   "loop": false,
+   "width": 2816,
+   "height": 1280,
+   "bytes": 41474,
    "rects": [
     {
      "facing": "back",
