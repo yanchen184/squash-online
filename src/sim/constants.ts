@@ -8,16 +8,18 @@ export const COURT_W = 6.4;
 /** z: 0 = front wall, COURT_L = back wall. */
 export const COURT_L = 9.75;
 export const CENTER_X = COURT_W / 2;
-/** Front wall out line height. */
+/** Lower edge of the front wall out line. */
 export const FRONT_OUT = 4.57;
-/** Back wall out line height; the side wall out line runs straight from FRONT_OUT to BACK_OUT. */
+/** Lower edge of the back wall out line; the side wall out line's lower edge runs straight from FRONT_OUT at the front wall to BACK_OUT at the back wall. */
 export const BACK_OUT = 2.13;
-/** Top of the tin; a ball hitting the front wall below this is down. */
+/** Top edge of the tin; a ball touching the front wall at or below this is down. */
 export const TIN = 0.48;
-/** Service line on the front wall. */
+/** Top edge of the service line on the front wall. */
 export const SERVICE_LINE = 1.78;
 /** Short line distance from the front wall. */
-export const SHORT_LINE = 5.49;
+export const SHORT_LINE = 5.44;
+/** Width of every court line. */
+export const LINE_W = 0.05;
 /** Service boxes are BOX x BOX squares behind the short line against each side wall. */
 export const BOX = 1.6;
 /** Anything above this height is out. */
