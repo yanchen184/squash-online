@@ -52,7 +52,7 @@ Background: ONE flat solid magenta color (#ff00ff) everywhere. No floor, no shad
 """
 
 
-JOB_ORDER = [("back", "right"), ("front",), ("left",)]
+JOB_FACINGS = ("back", "right", "front", "left")
 
 
 def main() -> None:
@@ -62,8 +62,8 @@ def main() -> None:
             (OUT / f"{sid}-{fid}.txt").write_text(
                 TEMPLATE.format(desc=DESC, state_desc=sdesc, facing_desc=fdesc), encoding="utf-8"
             )
-    # 生圖順序：鏡頭在後方，back 最常用；缺 left 時遊戲會鏡像 right，所以 left 排最後
-    jobs = [f"{sid}-{fid}" for group in JOB_ORDER for sid in STATES for fid in group]
+    # 生圖順序：依 STATES 的優先序逐個狀態生齊四朝向，狀態一齊就能先合進 main
+    jobs = [f"{sid}-{fid}" for sid in STATES for fid in JOB_FACINGS]
     (HERE / "jobs.txt").write_text("\n".join(jobs) + "\n", encoding="utf-8")
     print(len(jobs), "jobs")
 
