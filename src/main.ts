@@ -3,7 +3,8 @@ import { HIT_STOP_MS, TIMING_TEXT, timingOf } from './game/feel';
 import { CombinedInput } from './game/input';
 import { Keyboard } from './game/keys';
 import { LocalSession } from './game/local';
-import { callCard } from './game/referee';
+import { callCard, outCard, tinCard, type CallCard } from './game/referee';
+import { LINE_TARGETS, stageLineTest, type LineTarget } from './game/linetest';
 import type { Frame } from './game/session';
 import { CHARACTER_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
@@ -194,8 +195,7 @@ function scoreText(s: MatchState): string {
   return `你 ${points[me]} : ${points[opp]} ${label}　局 ${games[me]}–${games[opp]}`;
 }
 
-function showCall(e: Extract<SimEvent, { type: 'decision' }>): void {
-  const card = callCard(e, viewer());
+function showCall(card: CallCard): void {
   $('#call-title').textContent = card.title;
   $('#call-detail').textContent = card.detail;
   callEl.dataset.tone = card.tone;
@@ -238,13 +238,18 @@ function react(events: readonly SimEvent[], now: number): void {
         sfx.play('tin');
         scene.shake(0.06);
         break;
+      case 'out':
+        sfx.play('call');
+        showCall(outCard(e, me));
+        break;
       case 'rallyEnd':
         sfx.play('point');
+        if (e.reason === 'tin') showCall(tinCard(e.winner === 0 ? 1 : 0, me));
         if (stats.current >= 6) sfx.play('crowd', Math.min(1, stats.current / 14));
         break;
       case 'decision':
         sfx.play('call');
-        showCall(e);
+        showCall(callCard(e, viewer()));
         break;
       case 'game':
       case 'match':
@@ -380,7 +385,15 @@ const online = new OnlineController(
   autopilot,
 );
 $('#online-btn').addEventListener('click', () => void online.open());
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop() };
+/** Test hook: stages a ball at a wall's out line in the running local game and reports the expected call. */
+function lineTest(target: LineTarget): { expected: string | null; contactY: number; waitMs: number } {
+  if (!run || (run.kind !== 'practice' && run.kind !== 'match')) throw new Error('lineTest needs a practice or match run');
+  if (!LINE_TARGETS.includes(target)) throw new Error(`unknown line target: ${target}`);
+  const t = stageLineTest(run.session.state, target);
+  run.session.reset(t.state);
+  return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
+}
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest };
 
 window.addEventListener('pointerdown', (e) => {
   sfx.unlock();

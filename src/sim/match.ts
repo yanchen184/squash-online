@@ -1,17 +1,17 @@
 import {
-  BACK_OUT, BALL_RADIUS, CENTER_X, FEED_DELAY_TICKS, FRONT_OUT, GAME_PAUSE_TICKS, HEAT_PER_HIT,
-  POINT_PAUSE_TICKS, REACH, REACH_MAX_Y, REACH_MIN_Y, SERVE_TIMEOUT_TICKS, SERVICE_LINE, SWING_ACTIVE_FROM,
-  SWING_ACTIVE_TO, SWING_SWEET, TIN,
+  BALL_RADIUS, CENTER_X, COURT_L, COURT_W, FEED_DELAY_TICKS, GAME_PAUSE_TICKS, HEAT_PER_HIT,
+  POINT_PAUSE_TICKS, REACH, REACH_MAX_Y, REACH_MIN_Y, SERVE_TIMEOUT_TICKS, SWING_ACTIVE_FROM,
+  SWING_ACTIVE_TO, SWING_SWEET,
 } from './constants';
 import { updateAnim } from './anim';
-import { boxCenter, inServeQuarter, other, receiverSpot, sideOutHeight } from './court';
+import { aboveServiceLine, boxCenter, inServeQuarter, other, receiverSpot, wallCall, type Wall } from './court';
 import { judgeInterference } from './interference';
 import { integrateBall, solveLaunch } from './physics';
 import { nextRandom } from './rng';
 import { ballOnForehand, commitReach, idlePlayer, movePlayer, reachFor, separatePlayers } from './player';
 import { awardPoint, forfeit, newScore } from './scoring';
 import { planServe, planShot, serveKindFor, shotTypeFor } from './shots';
-import type { Ball, MatchState, Mode, Player, RallyEndReason, Side } from './types';
+import type { Ball, MatchState, Mode, Player, RallyEndReason, Side, Vec3 } from './types';
 
 export interface MatchOptions {
   mode: Mode;
@@ -141,6 +141,13 @@ function faultBy(s: MatchState, side: -1 | Side, reason: RallyEndReason): void {
   endRally(s, other(loser), reason);
 }
 
+/** The last hitter's ball touched an out line (or the ceiling) at `at`. */
+function lineOut(s: MatchState, wall: Wall | 'ceiling', at: Vec3): void {
+  const side: Side = s.ball.lastHitter === -1 ? 0 : s.ball.lastHitter;
+  s.events.push({ type: 'out', wall, side, x: at.x, y: at.y, z: at.z });
+  faultBy(s, s.ball.lastHitter, 'out');
+}
+
 function applyContacts(s: MatchState): void {
   const ball = s.ball;
   const contacts = integrateBall(ball);
@@ -150,12 +157,13 @@ function applyContacts(s: MatchState): void {
       case 'front': {
         s.events.push({ type: 'wall', wall: 'front', speed: c.speed });
         if (!ball.needFront) break;
-        if (c.y <= TIN + BALL_RADIUS * 0.5) {
-          s.events.push({ type: 'tin' });
+        const call = wallCall('front', c.y);
+        if (call === 'tin') {
+          s.events.push({ type: 'tin', x: c.x, y: c.y });
           faultBy(s, ball.lastHitter, 'tin');
-        } else if (c.y >= FRONT_OUT) {
-          faultBy(s, ball.lastHitter, 'out');
-        } else if (ball.serve && (c.y < SERVICE_LINE || ball.sideBeforeFront)) {
+        } else if (call === 'out') {
+          lineOut(s, 'front', { x: c.x, y: c.y, z: 0 });
+        } else if (ball.serve && (!aboveServiceLine(c.y) || ball.sideBeforeFront)) {
           faultBy(s, ball.lastHitter, 'serveFault');
         } else {
           ball.needFront = false;
@@ -166,15 +174,15 @@ function applyContacts(s: MatchState): void {
       case 'left':
       case 'right':
         s.events.push({ type: 'wall', wall: c.kind, speed: c.speed });
-        if (c.y >= sideOutHeight(c.z)) faultBy(s, ball.lastHitter, 'out');
+        if (wallCall(c.kind, c.y, c.z) === 'out') lineOut(s, c.kind, { x: c.kind === 'left' ? 0 : COURT_W, y: c.y, z: c.z });
         else if (ball.needFront) ball.sideBeforeFront = true;
         break;
       case 'back':
         s.events.push({ type: 'wall', wall: 'back', speed: c.speed });
-        if (c.y >= BACK_OUT) faultBy(s, ball.lastHitter, 'out');
+        if (wallCall('back', c.y) === 'out') lineOut(s, 'back', { x: c.x, y: c.y, z: COURT_L });
         break;
       case 'ceiling':
-        faultBy(s, ball.lastHitter, 'out');
+        lineOut(s, 'ceiling', { x: ball.p.x, y: ball.p.y, z: ball.p.z });
         break;
       case 'floor': {
         s.events.push({ type: 'floor', x: c.x, z: c.z, speed: c.speed });
