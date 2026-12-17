@@ -1,0 +1,31 @@
+{
+  "name": "squash-online",
+  "version": "0.1.0",
+  "description": "迴牆對決 WallRally：原創 3D 低多邊形壁球，單機對 AI 與線上 1v1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc -p worker/tsconfig.json && vite build",
+    "preview": "vite preview --port 4417 --strictPort",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "selfplay": "vitest run tests/selfplay-report.test.ts",
+    "typecheck": "tsc --noEmit && tsc -p worker/tsconfig.json",
+    "deploy": "npm run build && node scripts/write-version.mjs && wrangler deploy"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261214.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "^24.19.4",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "wrangler": "4.175.0"
+  }
+}

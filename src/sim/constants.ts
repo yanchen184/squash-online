@@ -1,0 +1,103 @@
+/** Court and physics constants. Units: metres, seconds; one tick = 1/60 s. Court dimensions follow the international singles court. */
+
+export const TICK_RATE = 60;
+export const DT = 1 / TICK_RATE;
+
+/** x: 0 = left side wall, COURT_W = right side wall (as seen facing the front wall). */
+export const COURT_W = 6.4;
+/** z: 0 = front wall, COURT_L = back wall. */
+export const COURT_L = 9.75;
+export const CENTER_X = COURT_W / 2;
+/** Front wall out line height. */
+export const FRONT_OUT = 4.57;
+/** Back wall out line height; the side wall out line runs straight from FRONT_OUT to BACK_OUT. */
+export const BACK_OUT = 2.13;
+/** Top of the tin; a ball hitting the front wall below this is down. */
+export const TIN = 0.48;
+/** Service line on the front wall. */
+export const SERVICE_LINE = 1.78;
+/** Short line distance from the front wall. */
+export const SHORT_LINE = 5.49;
+/** Service boxes are BOX x BOX squares behind the short line against each side wall. */
+export const BOX = 1.6;
+/** Anything above this height is out. */
+export const CEILING = 6.5;
+
+export const BALL_RADIUS = 0.07;
+/** Gravity is lower than real so the ball reads clearly on screen. */
+export const GRAVITY = 7.2;
+export const AIR_DRAG = 0.08;
+export const SUBSTEPS = 2;
+export const FRONT_RESTITUTION = 0.74;
+export const SIDE_RESTITUTION = 0.62;
+export const BACK_RESTITUTION = 0.58;
+export const FLOOR_RESTITUTION = 0.6;
+export const WALL_FRICTION = 0.9;
+export const FLOOR_FRICTION = 0.85;
+
+export const PLAYER_RADIUS = 0.34;
+export const PLAYER_SPEED = 3.7;
+export const PLAYER_ACCEL = 0.22;
+/** Horizontal distance from a player's centre within which the racket can reach the ball. */
+export const REACH = 1.05;
+export const REACH_MIN_Y = 0.05;
+export const REACH_MAX_Y = 1.95;
+
+/** A swing lasts SWING_TICKS; contact is possible from SWING_ACTIVE_FROM to SWING_ACTIVE_TO; SWING_SWEET is the ideal contact tick. */
+export const SWING_TICKS = 22;
+export const SWING_ACTIVE_FROM = 2;
+export const SWING_ACTIVE_TO = 17;
+export const SWING_SWEET = 9;
+export const SWING_COOLDOWN = 6;
+
+/** Pause after a rally ends before the next serve. */
+export const POINT_PAUSE_TICKS = 90;
+export const GAME_PAUSE_TICKS = 150;
+/** The server serves automatically after this long so a match cannot stall. */
+export const SERVE_TIMEOUT_TICKS = 8 * TICK_RATE;
+/** Practice: delay before the feeder sends the next ball. */
+export const FEED_DELAY_TICKS = 50;
+
+export const POINTS_TO_WIN = 11;
+
+/** Spin: Magnus acceleration per unit spin (m/s²). Positive topspin pushes the ball down. */
+export const MAGNUS = 1.1;
+/** Floor bounce: horizontal speed multiplier changes by this much per unit topspin (backspin is negative). */
+export const SPIN_FLOOR = 0.22;
+/** Wall bounce: along-wall speed added per unit sidespin (m/s). */
+export const SPIN_WALL = 0.8;
+/** Spin left after each contact with a wall or the floor. */
+export const SPIN_DECAY = 0.55;
+/** Heat added per hit; every restitution gains HEAT_BOUNCE × heat. */
+export const HEAT_PER_HIT = 0.04;
+export const HEAT_BOUNCE = 0.06;
+
+/** Braking response per tick when no direction is held or the direction reverses. */
+export const PLAYER_BRAKE = 0.3;
+/** Releasing or reversing above this speed starts a skid of SKID_TICKS with SKID_BRAKE per tick and no steering. */
+export const SKID_SPEED = 2.4;
+export const SKID_TICKS = 8;
+export const SKID_BRAKE = 0.12;
+/** Speed multiplier while a swing is in progress. */
+export const SWING_MOVE_FACTOR = 0.55;
+
+/** Lunge: extended reach, step toward the ball, then a slow recovery. */
+export const LUNGE_REACH = 1.45;
+export const LUNGE_MAX_Y = 1.6;
+export const LUNGE_STEP = 0.35;
+export const LUNGE_RECOVER_TICKS = 24;
+export const LUNGE_RECOVER_SPEED = 0.4;
+/** Dive: only for low balls, longest reach, the player is down and cannot move or swing while recovering. */
+export const DIVE_REACH = 1.8;
+export const DIVE_MAX_Y = 0.45;
+export const DIVE_STEP = 0.6;
+export const DIVE_RECOVER_TICKS = 60;
+
+/** Facing turns at most this many radians per tick. */
+export const TURN_RATE = 0.25;
+/** Animation thresholds (m/s). */
+export const RUN_SPEED = 1.6;
+export const SHUFFLE_SPEED = 0.15;
+
+/** Fastest launch a sweet-spot shot can get (m/s); mistimed shots are capped at this × their power. */
+export const SHOT_MAX_SPEED = 21;

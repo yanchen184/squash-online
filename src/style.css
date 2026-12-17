@@ -1,0 +1,26 @@
+:root { color-scheme: dark; font: 100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #10141c; color: #f2f4f8; }
+#court { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.score { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.01em; padding: 10px 16px; border-radius: 14px;
+  background: rgba(16, 20, 28, 0.62); backdrop-filter: blur(16px) saturate(160%); font-variant-numeric: tabular-nums; }
+.sheet { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 12px; padding: 28px 24px; border-radius: 22px; text-align: center;
+  background: rgba(20, 25, 35, 0.72); backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+.sheet[hidden], .hud[hidden] { display: none; }
+h1 { margin: 0; font-size: 2rem; line-height: 1.1; letter-spacing: -0.02em; }
+.sub { margin: 0 0 8px; color: #b8c0cf; }
+.keys { margin: 8px 0 0; font-size: 0.82rem; color: #9aa3b4; letter-spacing: 0.01em; }
+button { min-height: 48px; border: 0; border-radius: 14px; font: inherit; font-weight: 600; cursor: pointer;
+  background: rgba(255, 255, 255, 0.12); color: inherit; transition: transform 100ms ease-out, background 120ms; }
+button:hover { background: rgba(255, 255, 255, 0.18); }
+button:active { transform: scale(0.97); }
+button:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
+button.primary { background: #ffd23f; color: #141821; }
+.pill { min-height: 44px; padding: 0 18px; background: rgba(16, 20, 28, 0.62); backdrop-filter: blur(16px); }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .sheet, .score, .pill { background: #1a1f2b; backdrop-filter: none; } }
