@@ -67,7 +67,7 @@ test('desktop: normal match with the human proxy to the result, pause and rematc
   expect(errors).toEqual([]);
 });
 
-test('desktop: tutorial completes all three lessons', async ({ page }) => {
+test('desktop: tutorial completes all seven lessons', async ({ page }) => {
   const errors = trackErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?autopilot&speed=4');
@@ -75,8 +75,9 @@ test('desktop: tutorial completes all three lessons', async ({ page }) => {
   await expect(page.getByTestId('tutorial')).toContainText('移動與擊球');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'docs/images/tutorial-1440.png' });
-  await expect(page.getByTestId('tutorial')).toContainText('四種球路', { timeout: 60_000 });
-  await expect(page.getByTestId('tutorial')).toContainText('計分與 Let', { timeout: 60_000 });
+  for (const title of ['六種球路', '變化球', '弓步與飛撲', '五種發球', '讓位', '計分與 Let']) {
+    await expect(page.getByTestId('tutorial')).toContainText(title, { timeout: 90_000 });
+  }
   await expect(page.getByTestId('call')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('call')).toContainText('Let 重打');
   await page.screenshot({ path: 'docs/images/let-call-1440.png' });
@@ -88,7 +89,7 @@ test('desktop: tutorial completes all three lessons', async ({ page }) => {
 test('tutorial lessons can be skipped', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '教學' }).click();
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '跳過這段' }).click();
+  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: '跳過這段' }).click();
   await expect(page.getByTestId('tutorial-done')).toBeVisible({ timeout: 10_000 });
 });
 

@@ -1,4 +1,6 @@
 import {
+  LONG_RALLY_FROM, LONG_RALLY_WIN, MOMENTUM_GOOD, MOMENTUM_MAX, MOMENTUM_PERFECT, MOMENTUM_RALLY, MOMENTUM_RALLY_WIN,
+  STAMINA_LOW, STAMINA_MAX, STAMINA_REST_REGEN, STAMINA_SPENT, STAMINA_WINDOW_AT_ZERO,
   BALL_RADIUS, CENTER_X, COURT_L, COURT_W, FEED_DELAY_TICKS, GAME_PAUSE_TICKS, HEAT_PER_HIT,
   POINT_PAUSE_TICKS, REACH, REACH_MAX_Y, REACH_MIN_Y, SERVE_TIMEOUT_TICKS, SWING_ACTIVE_FROM,
   SWING_ACTIVE_TO, SWING_SWEET,
@@ -8,10 +10,13 @@ import { aboveServiceLine, boxCenter, inServeQuarter, other, receiverSpot, wallC
 import { judgeInterference } from './interference';
 import { integrateBall, solveLaunch } from './physics';
 import { nextRandom } from './rng';
-import { ballOnForehand, commitReach, idlePlayer, movePlayer, reachFor, separatePlayers } from './player';
+import { allowedReach, ballOnForehand, commitReach, idlePlayer, movePlayer, separatePlayers, speedOf, splitStep } from './player';
 import { awardPoint, forfeit, newScore } from './scoring';
-import { planServe, planShot, serveKindFor, shotTypeFor } from './shots';
-import type { Ball, MatchState, Mode, Player, RallyEndReason, Side, Vec3 } from './types';
+import {
+  OVERHEAD_Y, PERFECT_WINDOW, VARIANT_COST, loosen, placementFactor, planServe, planShot, qualityOf, serveKindFor,
+  shotTypeFor, variantFor,
+} from './shots';
+import type { Ball, MatchState, Mode, Player, Quality, RallyEndReason, Side, Vec3 } from './types';
 
 export interface MatchOptions {
   mode: Mode;
@@ -32,6 +37,9 @@ function restBall(heat = 0): Ball {
     shot: null,
     spin: { top: 0, side: 0 },
     heat,
+    variant: null,
+    loose: false,
+    serveKind: null,
   };
 }
 
@@ -63,14 +71,24 @@ function setupServe(s: MatchState, newGame = false): void {
   const server = s.score.server;
   const spot = boxCenter(s.score.box);
   const recv = receiverSpot(s.score.box);
-  s.players[server] = { ...idlePlayer(spot.x, spot.z, true), prevBits: s.players[server].prevBits };
+  s.players[server] = carryOver(idlePlayer(spot.x, spot.z, true), s.players[server], newGame);
   const r = other(server);
-  s.players[r] = { ...idlePlayer(recv.x, recv.z, true), prevBits: s.players[r].prevBits };
+  s.players[r] = carryOver(idlePlayer(recv.x, recv.z, true), s.players[r], newGame);
   s.ball = { ...restBall(newGame ? 0 : s.ball.heat), p: tossPoint(s) };
   s.phase = 'serve';
   s.phaseT = 0;
   s.shotsThisRally = 0;
   s.judgedShot = -1;
+}
+
+/** Input edge state, stamina and momentum carry over between rallies; a new game restores stamina. */
+function carryOver(fresh: Player, prev: Player, newGame: boolean): Player {
+  return {
+    ...fresh,
+    prevBits: prev.prevBits,
+    stamina: newGame ? STAMINA_MAX : prev.stamina,
+    momentum: prev.momentum,
+  };
 }
 
 function tossPoint(s: MatchState): { x: number; y: number; z: number } {
@@ -86,17 +104,32 @@ function random(s: MatchState): number {
 }
 
 function movePlayers(s: MatchState, inputs: readonly [number, number]): void {
+  const rally = s.phase === 'rally';
   for (const side of [0, 1] as const) {
     const pl = s.players[side];
     if (!pl.active) continue;
     const locked = s.phase === 'serve' && s.score.server === side;
-    movePlayer(pl, inputs[side], locked, s.ball.p);
+    const opp = s.players[other(side)];
+    const myTurn = !rally || s.mode === 'practice' || s.ball.lastHitter !== side;
+    const cleared = movePlayer(pl, inputs[side], locked, s.ball.p, {
+      myTurn,
+      opp: opp.active ? { x: opp.x, z: opp.z } : null,
+      rally,
+    });
+    if (cleared) s.events.push({ type: 'clear', side });
+    if (!rally) pl.stamina = Math.min(STAMINA_MAX, pl.stamina + STAMINA_REST_REGEN);
   }
-  separatePlayers(s.players[0], s.players[1]);
+  const touch = separatePlayers(s.players[0], s.players[1]);
+  if (touch === 'hard') s.events.push({ type: 'collide', hard: true });
+}
+
+function addMomentum(pl: Player, n: number): void {
+  pl.momentum = Math.max(0, Math.min(MOMENTUM_MAX, pl.momentum + n));
 }
 
 function endRally(s: MatchState, winner: Side, reason: RallyEndReason): void {
   s.lastRally = { winner, reason, shots: s.shotsThisRally };
+  if (s.shotsThisRally >= LONG_RALLY_WIN) addMomentum(s.players[winner], MOMENTUM_RALLY_WIN);
   s.events.push({ type: 'rallyEnd', winner, reason });
   if (s.mode === 'practice') {
     s.practice = { ...s.practice, misses: s.practice.misses + 1, streak: 0 };
@@ -226,19 +259,50 @@ export function canHit(s: MatchState, side: Side): boolean {
   return s.mode === 'practice' || ball.lastHitter !== side;
 }
 
+/** Perfect-zone half-width for this contact: shot type, placement (tight / corner) and leg strength. */
+export function timingWindow(type: Parameters<typeof planShot>[0], ball: Vec3, stamina: number): number {
+  const legs = stamina >= STAMINA_LOW ? 1 : STAMINA_WINDOW_AT_ZERO + (1 - STAMINA_WINDOW_AT_ZERO) * stamina / STAMINA_LOW;
+  return PERFECT_WINDOW[type] * placementFactor(ball) * legs;
+}
+
+/** Stretched (lunge, dive, spent, running through the ball) returns are looser even with good timing. */
+function stretched(q: Quality, pl: Player, speed: number): Quality {
+  if (pl.reach === 'dive') return 'loose';
+  let out = q;
+  if (pl.reach === 'lunge') out = loosen(out);
+  if (pl.stamina < STAMINA_SPENT) out = loosen(out);
+  if (speed > 3.1) out = loosen(out);
+  return out;
+}
+
 function tryHits(s: MatchState, inputs: readonly [number, number]): void {
   for (const side of [0, 1] as const) {
     const pl = s.players[side];
     if (!pl.active || pl.swingT < SWING_ACTIVE_FROM || pl.swingT > SWING_ACTIVE_TO || pl.swingHit) continue;
     if (!canHit(s, side)) continue;
-    const reach = reachFor(pl, s.ball.p);
-    if (reach === null) continue;
-    commitReach(pl, s.ball.p, reach);
     const bits = inputs[side];
-    const shot = shotTypeFor(bits, pl.x);
+    const reach = allowedReach(pl, s.ball.p, bits);
+    if (reach === null) continue;
+    const speed = speedOf(pl);
+    const contact = { ...s.ball.p };
+    const shot = shotTypeFor(pl.key, bits, contact, pl.z);
+    commitReach(pl, contact, reach);
     const offset = swingOffset(pl.swingT);
+    const window = timingWindow(shot, contact, pl.stamina);
+    const quality = stretched(qualityOf(offset, window), pl, speed);
+    const volley = s.ball.floorBounces === 0 && s.mode === 'match';
+    const overhead = contact.y >= OVERHEAD_Y;
+    let variant = pl.variantHeld ? variantFor(shot, overhead) : null;
+    let denied = false;
+    if (variant !== null && pl.momentum < VARIANT_COST[variant]) {
+      variant = null;
+      denied = true;
+    }
+    if (variant !== null) addMomentum(pl, -VARIANT_COST[variant]);
+    addMomentum(pl, quality === 'perfect' ? MOMENTUM_PERFECT : quality === 'good' ? MOMENTUM_GOOD : 0);
+    if (s.shotsThisRally >= LONG_RALLY_FROM) addMomentum(pl, MOMENTUM_RALLY);
     const heat = Math.min(1, s.ball.heat + HEAT_PER_HIT);
-    const launch = planShot(shot, s.ball.p, offset, heat);
+    const launch = planShot(shot, contact, offset, heat, { quality, bits, variant });
     pl.swingHit = true;
     s.ball = {
       ...s.ball,
@@ -251,13 +315,18 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
       serve: false,
       sideBeforeFront: false,
       shot,
+      variant,
+      loose: quality === 'loose',
+      serveKind: null,
     };
     s.shotsThisRally += 1;
     if (s.mode === 'practice') {
       const streak = s.practice.streak + 1;
       s.practice = { ...s.practice, hits: s.practice.hits + 1, streak, best: Math.max(s.practice.best, streak) };
+    } else {
+      splitStep(s.players[other(side)]);
     }
-    s.events.push({ type: 'hit', side, shot, offset, reach });
+    s.events.push({ type: 'hit', side, shot, offset, reach, quality, window, variant, denied, volley, overhead });
     return;
   }
 }
@@ -272,7 +341,8 @@ function doServe(s: MatchState, bits: number): void {
   const from = tossPoint(s);
   pl.fore = ballOnForehand(pl, from);
   const heat = Math.min(1, s.ball.heat + HEAT_PER_HIT);
-  const launch = planServe(s.score.box, from, serveKindFor(bits), heat);
+  const kind = pl.swingT === 0 ? serveKindFor(pl.key) : 'lob';
+  const launch = planServe(s.score.box, from, kind, heat, bits);
   s.ball = {
     ...restBall(heat),
     p: from,
@@ -282,11 +352,16 @@ function doServe(s: MatchState, bits: number): void {
     needFront: true,
     serve: true,
     shot: 'serve',
+    serveKind: kind,
   };
   s.shotsThisRally = 1;
   s.phase = 'rally';
   s.phaseT = 0;
-  s.events.push({ type: 'hit', side: server, shot: 'serve', offset: 0, reach: 'normal' });
+  splitStep(s.players[other(server)]);
+  s.events.push({
+    type: 'hit', side: server, shot: 'serve', offset: 0, reach: 'normal', quality: 'good', window: 1,
+    variant: null, denied: false, volley: false, overhead: false, serveKind: kind,
+  });
 }
 
 function feed(s: MatchState): void {

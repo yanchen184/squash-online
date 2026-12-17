@@ -5,7 +5,14 @@ export interface Vec3 {
 }
 
 export type Side = 0 | 1;
-export type ShotType = 'serve' | 'drive' | 'cross' | 'drop' | 'lob' | 'boast';
+export type ShotType = 'serve' | 'drive' | 'cross' | 'drop' | 'lob' | 'kill' | 'boast' | 'rboast' | 'retrieve';
+/** Shot keys, matching `ShotKey` in input.ts. */
+export type ShotKeyName = 'drive' | 'drop' | 'lob' | 'kill' | 'boast' | 'rboast';
+/** slice: low, flat, tight; disguise: drop that looks like a drive; smash: jumping overhead; deception: shows a drive, plays another shot. */
+export type Variant = 'slice' | 'disguise' | 'smash' | 'deception';
+/** perfect: tight to the wall; good: as aimed; loose: sits up near the middle. */
+export type Quality = 'perfect' | 'good' | 'loose';
+export type ServeKind = 'lob' | 'hard' | 'slice' | 'body' | 'angle';
 export type BoxSide = 'L' | 'R';
 export type Phase = 'serve' | 'rally' | 'point' | 'gameover' | 'matchover' | 'feed';
 export type Mode = 'match' | 'practice';
@@ -39,6 +46,10 @@ export interface Ball {
   spin: Spin;
   /** 0..1, rises with every hit; adds bounce. */
   heat: number;
+  variant: Variant | null;
+  /** The last shot was struck loose (sits up near the middle). */
+  loose: boolean;
+  serveKind: ServeKind | null;
 }
 
 export interface Spin {
@@ -78,6 +89,24 @@ export interface Player {
   anim: AnimState;
   /** Ticks spent in `anim`. */
   animT: number;
+  /** Shot key that started the current or last swing. */
+  key: ShotKeyName;
+  /** Variant key was held when the swing started. */
+  variantHeld: boolean;
+  /** 0..100 leg strength. */
+  stamina: number;
+  /** 0..100, spent on variants. */
+  momentum: number;
+  /** Ticks left in which a swing may lunge / dive. */
+  lungeArm: number;
+  diveArm: number;
+  /** Ticks left of an automatic clear-away move. */
+  clearT: number;
+  /** Ticks the player has stood still (settled), capped. */
+  settle: number;
+  /** Ticks left of the split-step first-step boost, and its strength (1 = none). */
+  split: number;
+  splitBoost: number;
 }
 
 export interface Score {
@@ -91,7 +120,13 @@ export interface Score {
 }
 
 export type SimEvent =
-  | { type: 'hit'; side: Side; shot: ShotType; offset: number; reach: Reach }
+  | {
+    type: 'hit'; side: Side; shot: ShotType; offset: number; reach: Reach;
+    quality: Quality; window: number; variant: Variant | null; denied: boolean; volley: boolean; overhead: boolean;
+    serveKind?: ServeKind;
+  }
+  | { type: 'clear'; side: Side }
+  | { type: 'collide'; hard: boolean }
   | { type: 'wall'; wall: 'front' | 'left' | 'right' | 'back'; speed: number }
   | { type: 'floor'; x: number; z: number; speed: number }
   | { type: 'tin'; x: number; y: number }

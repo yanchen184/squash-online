@@ -1,25 +1,40 @@
-import { BALL_RADIUS, CENTER_X, COURT_L, COURT_W, SERVICE_LINE, SHORT_LINE, SHOT_MAX_SPEED } from './constants';
+import {
+  BALL_RADIUS, CENTER_X, COURT_L, COURT_W, SERVICE_LINE, SHORT_LINE, SHOT_MAX_SPEED,
+} from './constants';
 import { integrateBall, solveLaunch } from './physics';
 import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT } from './input';
-import type { BoxSide, ShotType, Spin, Vec3 } from './types';
+import type { BoxSide, Quality, ServeKind, ShotKeyName, ShotType, Spin, Variant, Vec3 } from './types';
 
-/** Within this distance of a side wall, forward + swing becomes a boast. */
-export const BOAST_ZONE = 1.25;
+/** Ball this far behind the player's centre (toward the back wall) can only be retrieved. */
+export const BEHIND_Z = 0.35;
+/** Contact above this height is an overhead. */
+export const OVERHEAD_Y = 1.45;
+
+/** Lateral direction held at contact: -1 left, 1 right, 0 none. */
+function lateral(bits: number): number {
+  return ((bits & IN_RIGHT) ? 1 : 0) - ((bits & IN_LEFT) ? 1 : 0);
+}
+
+/** Forward = lower and shorter, back = higher and deeper. */
+export function liftOf(bits: number): number {
+  return ((bits & IN_BACK) ? 1 : 0) - ((bits & IN_FORWARD) ? 1 : 0);
+}
+
+/** True when the lateral direction points away from the near side wall (across the court). */
+export function isCross(bits: number, ballX: number): boolean {
+  const l = lateral(bits);
+  if (l === 0) return false;
+  return ballX < CENTER_X ? l > 0 : l < 0;
+}
 
 /**
- * Maps the direction held at contact to a shot.
- * none = drive (straight down the near wall), left/right = cross-court (to the far side), forward = drop, back = lob, forward near a side wall = boast.
+ * The shot a key plays. Drive + a direction across the court is a cross-court drive.
+ * A ball already behind the player can only be retrieved.
  */
-export function shotTypeFor(bits: number, playerX: number): ShotType {
-  const fwd = (bits & IN_FORWARD) !== 0;
-  const back = (bits & IN_BACK) !== 0;
-  if (fwd && !back) {
-    const nearWall = playerX < BOAST_ZONE || playerX > COURT_W - BOAST_ZONE;
-    return nearWall ? 'boast' : 'drop';
-  }
-  if (back && !fwd) return 'lob';
-  if ((bits & (IN_LEFT | IN_RIGHT)) !== 0) return 'cross';
-  return 'drive';
+export function shotTypeFor(key: ShotKeyName, bits: number, ball: Vec3, playerZ: number): ShotType {
+  if (ball.z > playerZ + BEHIND_Z) return 'retrieve';
+  if (key === 'drive') return isCross(bits, ball.x) ? 'cross' : 'drive';
+  return key;
 }
 
 interface ShotSpec {
@@ -30,21 +45,33 @@ interface ShotSpec {
   frontY: number;
 }
 
-function spec(type: ShotType, ball: Vec3): ShotSpec {
-  const onLeft = ball.x < CENTER_X;
-  const wallSide = onLeft ? 0.45 : COURT_W - 0.45;
+function nearWallX(ballX: number, inset: number): number {
+  return ballX < CENTER_X ? inset : COURT_W - inset;
+}
+
+function farWallX(ballX: number, inset: number): number {
+  return ballX < CENTER_X ? COURT_W - inset : inset;
+}
+
+function spec(type: ShotType, ball: Vec3, cross: boolean): ShotSpec {
   switch (type) {
     case 'cross':
-      return { aimX: onLeft ? COURT_W - 0.75 : 0.75, aimZ: SHORT_LINE + 1.3, frontY: 1.2 };
+      return { aimX: farWallX(ball.x, 0.75), aimZ: SHORT_LINE + 1.3, frontY: 1.2 };
     case 'drop':
-      return { aimX: wallSide, aimZ: 2.0, frontY: 0.72 };
+      return { aimX: cross ? farWallX(ball.x, 0.6) : nearWallX(ball.x, 0.45), aimZ: 2.0, frontY: 0.72 };
     case 'lob':
-      return { aimX: onLeft ? COURT_W - 1.3 : 1.3, aimZ: COURT_L - 1.9, frontY: 2.2 };
+      return { aimX: cross ? farWallX(ball.x, 1.3) : nearWallX(ball.x, 1.0), aimZ: COURT_L - 1.9, frontY: 2.2 };
+    case 'kill':
+      return { aimX: cross ? farWallX(ball.x, 0.4) : nearWallX(ball.x, 0.3), aimZ: 3.4, frontY: 0.66 };
     case 'boast':
-      return { aimX: onLeft ? COURT_W - 1.2 : 1.2, aimZ: 3.4, frontY: 0.95 };
+      return { aimX: farWallX(ball.x, 1.2), aimZ: 3.4, frontY: 0.95 };
+    case 'rboast':
+      return { aimX: nearWallX(ball.x, 1.3), aimZ: 3.6, frontY: 1.05 };
+    case 'retrieve':
+      return { aimX: CENTER_X + (ball.x < CENTER_X ? 0.5 : -0.5), aimZ: 6.2, frontY: 2.1 };
     case 'drive':
     default:
-      return { aimX: wallSide, aimZ: SHORT_LINE + 1.5, frontY: 1.2 };
+      return { aimX: nearWallX(ball.x, 0.45), aimZ: SHORT_LINE + 1.5, frontY: 1.2 };
   }
 }
 
@@ -55,22 +82,86 @@ const HEIGHT_ERROR: Record<ShotType, [number, number]> = {
   cross: [0.95, 0.55],
   drop: [0.6, 0.5],
   lob: [0.6, 2.6],
+  kill: [0.45, 0.6],
   boast: [0.95, 0.6],
+  rboast: [0.8, 0.6],
+  retrieve: [0.6, 0.8],
 };
+
+/**
+ * Half-width of the perfect timing zone in swing-offset units (offset runs -1..1 across the active swing).
+ * Drop and kill are the strictest; drive, lob and the retrieve are the most forgiving.
+ */
+export const PERFECT_WINDOW: Record<ShotType, number> = {
+  serve: 1,
+  drive: 0.3,
+  cross: 0.27,
+  lob: 0.32,
+  retrieve: 0.32,
+  boast: 0.24,
+  rboast: 0.2,
+  drop: 0.16,
+  kill: 0.14,
+};
+/** The good zone is this many times the perfect zone; outside it the shot is loose. */
+export const GOOD_FACTOR = 2.4;
+/** Within this distance of a side wall the perfect zone shrinks by TIGHT_FACTOR; also near the front or back wall by CORNER_FACTOR. */
+export const TIGHT_DIST = 0.4;
+export const TIGHT_FACTOR = 0.65;
+export const CORNER_DIST = 1.2;
+export const CORNER_FACTOR = 0.5;
+
+/** Perfect-zone multiplier for where the ball is (tight to a side wall, or in a corner). */
+export function placementFactor(ball: Vec3): number {
+  const tight = Math.min(ball.x, COURT_W - ball.x) < TIGHT_DIST;
+  if (!tight) return 1;
+  const corner = ball.z < CORNER_DIST || ball.z > COURT_L - CORNER_DIST;
+  return corner ? CORNER_FACTOR : TIGHT_FACTOR;
+}
+
+export function qualityOf(offset: number, window: number): Quality {
+  const q = Math.abs(offset);
+  if (q <= window) return 'perfect';
+  if (q <= window * GOOD_FACTOR) return 'good';
+  return 'loose';
+}
+
+/** Extra front-wall height of a loose ball: none for a lob, little for the touch shots, 0.45 m otherwise. */
+const LOOSE_LIFT: Partial<Record<ShotType, number>> = { lob: 0, drop: 0.15, kill: 0.15 };
+
+/** One level looser. */
+export function loosen(q: Quality): Quality {
+  return q === 'perfect' ? 'good' : 'loose';
+}
+
+/** Momentum each variant costs. */
+export const VARIANT_COST: Record<Variant, number> = { slice: 20, disguise: 25, smash: 30, deception: 35 };
+
+/** The variant a shot plays when the variant key is held. Overheads become a jumping smash. */
+export function variantFor(type: ShotType, overhead: boolean): Variant | null {
+  if (type === 'retrieve' || type === 'serve') return null;
+  if (overhead && (type === 'drive' || type === 'cross' || type === 'kill')) return 'smash';
+  if (type === 'drive' || type === 'cross' || type === 'kill') return 'slice';
+  if (type === 'drop') return 'disguise';
+  return 'deception';
+}
 
 /** Mirror construction: the front-wall x where a straight path from the ball reflects toward (aimX, aimZ). */
 function frontWallX(ball: Vec3, aimX: number, aimZ: number): number {
   return ball.x + ((aimX - ball.x) * ball.z) / (ball.z + aimZ);
 }
 
-/** Spin each shot carries off the racket: drives and crosses roll forward, drops and boasts are cut (backspin). */
+/** Spin each shot carries off the racket: drives roll forward, drops, kills and boasts are cut (backspin). */
 export const SHOT_SPIN: Record<ShotType, Spin> = {
   serve: { top: 0.1, side: 0 },
   drive: { top: 0.2, side: 0 },
   cross: { top: 0.2, side: 0 },
   drop: { top: -0.8, side: 0 },
   lob: { top: 0.15, side: 0 },
+  kill: { top: -0.4, side: 0 },
   boast: { top: -0.3, side: 0 },
+  rboast: { top: -0.3, side: 0 },
+  retrieve: { top: 0.1, side: 0 },
 };
 
 export interface Launch {
@@ -117,44 +208,138 @@ export function launchForDepth(
   return solveLaunch(from, target, (lo + hi) / 2);
 }
 
+export interface ShotPlan {
+  type: ShotType;
+  /** Swing timing relative to the sweet spot, -1 (early) .. 1 (late). */
+  offset: number;
+  quality: Quality;
+  /** Direction bits held at contact: lateral picks straight or cross, forward/back sets height and depth. */
+  bits: number;
+  variant: Variant | null;
+}
+
+/** Pace multiplier and top speed per shot. */
+const SHOT_SPEED: Partial<Record<ShotType, number>> = { kill: 23, retrieve: 15 };
+
+function shaped(type: ShotType, ball: Vec3, plan: ShotPlan): ShotSpec {
+  const cross = isCross(plan.bits, ball.x);
+  const base = spec(type, ball, cross);
+  const lift = liftOf(plan.bits);
+  let { aimX, aimZ, frontY } = base;
+  if (type !== 'retrieve') {
+    frontY += lift > 0 ? 0.35 : lift < 0 ? -0.18 : 0;
+    aimZ += lift * (type === 'drop' || type === 'kill' ? 0.4 : 0.7);
+  }
+  const towardWall = aimX < CENTER_X ? -1 : 1;
+  if (plan.quality === 'perfect' && type !== 'retrieve') aimX += towardWall * 0.2;
+  if (plan.variant === 'slice') {
+    frontY -= type === 'kill' ? 0.06 : 0.16;
+    aimX += towardWall * 0.12;
+  } else if (plan.variant === 'disguise') {
+    aimX += towardWall * 0.1;
+    frontY -= 0.04;
+  } else if (plan.variant === 'smash') {
+    frontY = 0.8;
+    aimZ = 4.6;
+    aimX = nearWallX(ball.x, 0.35);
+  }
+  if (plan.quality === 'loose') {
+    aimX += (CENTER_X - aimX) * 0.65;
+    aimZ += (5.9 - aimZ) * 0.6;
+    frontY += LOOSE_LIFT[type] ?? 0.45;
+  }
+  aimX = Math.max(0.25, Math.min(COURT_W - 0.25, aimX));
+  aimZ = Math.max(1.2, Math.min(COURT_L - 0.4, aimZ));
+  return { aimX, aimZ, frontY };
+}
+
 /**
- * Launch velocity for a shot. `offset` in [-1, 1] is swing timing relative to the sweet spot
- * (negative = early, positive = late). Early lifts the ball and pulls it left, late flattens it toward the tin and pushes it right;
- * both lose pace.
+ * Launch velocity for a shot. Perfect timing hugs the wall with almost no timing error; good timing applies
+ * the timing error (early lifts the ball and pulls it left, late flattens it toward the tin and pushes it right);
+ * a loose ball drifts toward the middle, higher and softer.
  */
-export function planShot(type: ShotType, ball: Vec3, offset: number, heat = 0): Launch {
-  const o = Math.max(-1, Math.min(1, offset));
+export function planShot(type: ShotType, ball: Vec3, offset: number, heat = 0, extra?: Partial<ShotPlan>): Launch {
+  const plan: ShotPlan = { type, offset, quality: 'good', bits: 0, variant: null, ...extra };
+  const raw = Math.max(-1, Math.min(1, plan.offset));
+  const o = plan.quality === 'perfect' ? raw * 0.25 : raw;
   const q = Math.abs(o);
-  const power = q < 0.18 ? 1.05 : 1 - 0.3 * q;
+  const power = (q < 0.18 ? 1.05 : 1 - 0.3 * q) * (plan.quality === 'loose' ? 0.9 : 1);
   const [late, early] = HEIGHT_ERROR[type];
   const heightShift = o > 0 ? -late * q : early * q;
   const angleShift = o * 0.95;
-  const s = spec(type, ball);
+  const s = shaped(type, ball, plan);
   const depth = s.aimZ * power;
   const spin = { ...SHOT_SPIN[type] };
-  if (type === 'boast') {
-    // Side wall first: aim at the front-wall point mirrored behind the near side wall.
-    const reach = Math.max(0.3, 0.9 + angleShift * 0.3);
-    const mirrored = ball.x < CENTER_X ? -reach : COURT_W + reach;
-    return { v: launchForDepth(ball, mirrored, s.frontY + heightShift, depth, spin, heat, SHOT_MAX_SPEED * power), spin };
+  if (plan.variant === 'slice') spin.top = -0.5;
+  if (plan.quality === 'loose') spin.top = Math.max(spin.top, 0);
+  const top = (plan.variant === 'smash' ? 25 : SHOT_SPEED[type] ?? SHOT_MAX_SPEED) * power;
+  if (type === 'boast' || type === 'rboast') {
+    // Side wall first: aim at the front-wall point mirrored behind that side wall (near wall for a boast, far wall for a reverse boast).
+    const reach = Math.max(0.3, (type === 'boast' ? 0.9 : 0.7) + angleShift * 0.3);
+    const nearLeft = ball.x < CENTER_X;
+    const leftWall = type === 'boast' ? nearLeft : !nearLeft;
+    const mirrored = leftWall ? -reach : COURT_W + reach;
+    return { v: launchForDepth(ball, mirrored, s.frontY + heightShift, depth, spin, heat, top), spin };
   }
   const fx = Math.max(0.3, Math.min(COURT_W - 0.3, frontWallX(ball, s.aimX, depth) + angleShift));
-  return { v: launchForDepth(ball, fx, s.frontY + heightShift, depth, spin, heat, SHOT_MAX_SPEED * power), spin };
+  return { v: launchForDepth(ball, fx, s.frontY + heightShift, depth, spin, heat, top), spin };
 }
 
-export type ServeKind = 'normal' | 'hard' | 'lob';
+export const SERVE_KINDS: ServeKind[] = ['lob', 'hard', 'slice', 'body', 'angle'];
 
-export function serveKindFor(bits: number): ServeKind {
-  if ((bits & IN_FORWARD) !== 0) return 'hard';
-  if ((bits & IN_BACK) !== 0) return 'lob';
-  return 'normal';
+/** Serve kind per shot key: lob key = high lob, drive = low hard, drop = wall-hugging slice, kill = at the body, boasts = short angle. */
+export function serveKindFor(key: ShotKeyName): ServeKind {
+  switch (key) {
+    case 'lob': return 'lob';
+    case 'drop': return 'slice';
+    case 'kill': return 'body';
+    case 'boast':
+    case 'rboast': return 'angle';
+    case 'drive':
+    default: return 'hard';
+  }
 }
 
-/** Serve launch toward the back quarter opposite the server's box. */
-export function planServe(box: BoxSide, from: Vec3, kind: ServeKind, heat = 0): Launch {
-  const aimX = box === 'R' ? 1.35 : COURT_W - 1.35;
-  const aimZ = kind === 'lob' ? COURT_L - 1.3 : kind === 'hard' ? SHORT_LINE + 1.5 : SHORT_LINE + 2.2;
-  const frontY = kind === 'lob' ? 4.0 : kind === 'hard' ? SERVICE_LINE + 0.45 : SERVICE_LINE + 1.05;
-  const spin = { ...SHOT_SPIN.serve };
-  return { v: launchForDepth(from, frontWallX(from, aimX, aimZ), frontY, aimZ, spin, heat), spin };
+interface ServeSpec {
+  aimX: number;
+  aimZ: number;
+  frontY: number;
+  spin: Spin;
+  /** Front-wall x override (angle serve aims near the far side wall). */
+  frontX?: number;
+}
+
+/** Target of each serve, before direction adjustment, for a server in `box` at `from`. */
+function serveSpec(box: BoxSide, from: Vec3, kind: ServeKind): ServeSpec {
+  // The receiving quarter is on the far side: x near the far wall, z behind the short line.
+  const far = box === 'R' ? 0 : COURT_W;
+  const sx = (inset: number) => (box === 'R' ? far + inset : far - inset);
+  switch (kind) {
+    case 'lob':
+      return { aimX: sx(1.35), aimZ: COURT_L - 1.3, frontY: 4.0, spin: { top: 0.1, side: 0 } };
+    case 'slice':
+      return { aimX: sx(0.55), aimZ: SHORT_LINE + 2.4, frontY: SERVICE_LINE + 0.55, spin: { top: -0.35, side: 0 } };
+    case 'body':
+      return { aimX: sx(1.75), aimZ: SHORT_LINE + 1.3, frontY: SERVICE_LINE + 0.4, spin: { top: 0.2, side: 0 } };
+    case 'angle':
+      return {
+        aimX: sx(0.9), aimZ: SHORT_LINE + 0.7, frontY: SERVICE_LINE + 0.75, spin: { top: 0, side: 0 },
+        frontX: from.x + (box === 'R' ? -1.4 : 1.4),
+      };
+    case 'hard':
+    default:
+      return { aimX: sx(1.35), aimZ: SHORT_LINE + 1.5, frontY: SERVICE_LINE + 0.45, spin: { top: 0.1, side: 0 } };
+  }
+}
+
+/** Serve launch toward the back quarter opposite the server's box. Direction bits shift it across (±0.35 m) and deeper/shorter (±0.6 m). */
+export function planServe(box: BoxSide, from: Vec3, kind: ServeKind, heat = 0, bits = 0): Launch {
+  const s = serveSpec(box, from, kind);
+  const l = lateral(bits);
+  const lift = liftOf(bits);
+  const aimX = Math.max(0.3, Math.min(COURT_W - 0.3, s.aimX + l * 0.35));
+  const aimZ = Math.max(SHORT_LINE + 0.35, Math.min(COURT_L - 0.5, s.aimZ + lift * 0.6));
+  const frontX = s.frontX !== undefined ? s.frontX + l * 0.25 : frontWallX(from, aimX, aimZ);
+  const spin = { ...s.spin };
+  return { v: launchForDepth(from, frontX, s.frontY, aimZ, spin, heat), spin };
 }

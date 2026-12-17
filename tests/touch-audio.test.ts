@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Music } from '../src/audio/music';
 import { MUSIC_BUS, Sfx, SFX_BUS, type Sound } from '../src/audio/sfx';
 import { CombinedInput, type InputSource } from '../src/game/input';
+import { DIVE_TAP_MS, HOLD_KEYS, lungeTap, PRESS_KEYS } from '../src/game/keys';
 import { stickBits, TouchPad } from '../src/game/touch';
 import { progressText, NO_PROGRESS, TutorialRun } from '../src/game/tutorial';
-import { SWING_TICKS } from '../src/sim/constants';
-import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT, IN_SWING } from '../src/sim/input';
+import {
+  IN_BACK, IN_BOAST, IN_DIVE, IN_DROP, IN_FORWARD, IN_KILL, IN_LEFT, IN_LOB, IN_LUNGE, IN_RBOAST, IN_RIGHT, IN_SWING, IN_VARIANT,
+} from '../src/sim/input';
 
 describe('virtual stick', () => {
   const r = 56;
@@ -24,33 +26,56 @@ describe('virtual stick', () => {
 });
 
 describe('touch pad', () => {
-  it('latches a swing press until the next read and keeps the stick direction', () => {
+  it('latches a shot press for one read and keeps the stick direction', () => {
     const pad = new TouchPad();
     pad.setStick(IN_LEFT);
-    pad.press('swing');
+    pad.press('drive');
     expect(pad.read()).toBe(IN_LEFT | IN_SWING);
     expect(pad.read()).toBe(IN_LEFT);
   });
 
-  it('holds the shot direction of a shot button for a whole swing, then returns to the stick', () => {
+  it('sends every shot button as its own shot key', () => {
     const pad = new TouchPad();
-    pad.setStick(IN_RIGHT);
-    pad.press('lob');
-    const reads = Array.from({ length: SWING_TICKS + 1 }, () => pad.read());
-    expect(reads[0]).toBe(IN_BACK | IN_SWING);
-    expect(reads.slice(1, SWING_TICKS)).toEqual(Array(SWING_TICKS - 1).fill(IN_BACK));
-    expect(reads[SWING_TICKS]).toBe(IN_RIGHT);
+    const sent = (['drive', 'drop', 'lob', 'kill', 'boast', 'rboast'] as const).map((b) => {
+      pad.press(b);
+      return pad.read();
+    });
+    expect(sent).toEqual([IN_SWING, IN_DROP, IN_LOB, IN_KILL, IN_BOAST, IN_RBOAST]);
   });
 
-  it('maps drop and cross buttons to the keyboard shot directions', () => {
+  it('holds the variant bit while the variant button is down', () => {
     const pad = new TouchPad();
+    pad.holdVariant(true);
     pad.press('drop');
-    expect(pad.read()).toBe(IN_FORWARD | IN_SWING);
-    pad.reset();
-    pad.press('cross');
-    expect(pad.read()).toBe(IN_LEFT | IN_SWING);
-    pad.reset();
+    expect(pad.read()).toBe(IN_VARIANT | IN_DROP);
+    expect(pad.read()).toBe(IN_VARIANT);
+    pad.holdVariant(false);
     expect(pad.read()).toBe(0);
+  });
+
+  it('a lunge tap lunges, a second tap within the dive window dives', () => {
+    const pad = new TouchPad();
+    pad.press('lunge', 1000);
+    expect(pad.read()).toBe(IN_LUNGE);
+    pad.press('lunge', 1000 + DIVE_TAP_MS - 10);
+    expect(pad.read()).toBe(IN_DIVE);
+    pad.press('lunge', 3000);
+    expect(pad.read()).toBe(IN_LUNGE);
+  });
+});
+
+describe('keyboard taps', () => {
+  it('a second lunge key-down within the dive window is a dive', () => {
+    expect(lungeTap(1000, -Infinity)).toBe(IN_LUNGE);
+    expect(lungeTap(1200, 1000)).toBe(IN_DIVE);
+    expect(lungeTap(1000 + DIVE_TAP_MS + 1, 1000)).toBe(IN_LUNGE);
+  });
+
+  it('maps J K L I U O to the six shot keys and Shift to the held variant', () => {
+    expect([PRESS_KEYS.KeyJ, PRESS_KEYS.KeyK, PRESS_KEYS.KeyL, PRESS_KEYS.KeyI, PRESS_KEYS.KeyU, PRESS_KEYS.KeyO])
+      .toEqual([IN_SWING, IN_DROP, IN_LOB, IN_KILL, IN_BOAST, IN_RBOAST]);
+    expect(HOLD_KEYS.ShiftLeft).toBe(IN_VARIANT);
+    expect(PRESS_KEYS.Space).toBe(IN_LUNGE);
   });
 });
 
