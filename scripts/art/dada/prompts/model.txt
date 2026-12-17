@@ -1,0 +1,15 @@
+Create one pixel-art character turnaround sheet for an ORIGINAL squash sports game, based on the attached reference character sheet (same person, same outfit, same colors), converted to crisp pixel art.
+
+Character "Dada": an East Asian man in his early 30s, medium athletic build, relaxed slight smile, slightly long face. Short black hair with a smooth side-swept fringe (NOT spiky). White crew-neck sports T-shirt with one sunny-yellow horizontal stripe across the chest (no text on the shirt). Dark grey shorts, white socks, white sneakers with yellow accents. A black sports watch with a yellow-green strap on his LEFT wrist. He holds a squash racket with a sunny-yellow frame and black grip in his RIGHT hand.
+
+Art rules (follow exactly):
+- Crisp pixel art with a clear chunky pixel grid, every art pixel the same size. The figure is about 72 art pixels tall. No blur, no anti-aliasing, no gradients, no 3D look.
+- Every figure has a 1-pixel very dark purple outline (#1b1626). Light from the upper left, 2-3 shading steps per material. Limited palette of about 20 colors.
+- Proportions about 4.5 heads tall (slightly chibi but not super-deformed).
+- The background is ONE flat solid magenta color (#ff00ff) everywhere. No floor, no shadows, no text, no labels, no frames.
+
+Layout: 4 full-body standing poses in one row, same scale, feet on the same baseline, generous magenta space between them:
+1. front view (facing the viewer), racket held in his right hand at his side
+2. back view, seen from behind and slightly three-quarter
+3. right side view (facing right), racket in his right hand
+4. left side view (facing left), racket in his right hand
