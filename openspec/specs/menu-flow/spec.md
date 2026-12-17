@@ -8,7 +8,7 @@
 
 ### Requirement: 主選單
 
-主選單 SHALL 提供「對戰 AI」「發球機練習」「教學」「設定」四個入口。
+主選單 SHALL 提供「對戰 AI」「線上對戰」「發球機練習」「教學」「設定」五個入口；線上對戰見 online-play 規格。
 
 #### Scenario: 對戰 AI
 

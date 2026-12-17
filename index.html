@@ -12,6 +12,7 @@
 
   <div id="hud" class="hud" hidden>
     <div class="score" data-testid="score"></div>
+    <span id="ping" class="pill net" data-testid="ping" hidden>延遲 —</span>
     <button id="pause-btn" class="pill" type="button" aria-label="暫停">暫停</button>
   </div>
 
@@ -22,6 +23,7 @@
     <p id="coach-progress" class="prog" data-testid="tutorial-progress"></p>
   </section>
 
+  <div id="net-banner" class="net-banner" data-testid="net-banner" role="status" hidden></div>
   <div id="callcard" class="callcard" data-testid="call" role="status" hidden><strong id="call-title"></strong><span id="call-detail"></span></div>
   <div id="timing" class="timing" data-testid="timing" aria-hidden="true" hidden></div>
 
@@ -29,6 +31,7 @@
     <h1>迴牆對決</h1>
     <p class="sub">原創 3D 壁球．灰盒版</p>
     <button class="primary" type="button" data-go="difficulty">對戰 AI</button>
+    <button type="button" id="online-btn" data-testid="online">線上對戰</button>
     <button type="button" data-start="practice">發球機練習</button>
     <button type="button" data-start="tutorial">教學</button>
     <button type="button" data-go="settings">設定</button>
@@ -52,6 +55,33 @@
     <button class="ghost" type="button" data-go="menu">返回</button>
   </section>
 
+  <section id="online" class="sheet" data-testid="online-sheet" hidden>
+    <h2>線上對戰</h2>
+    <p id="online-status" class="sub" data-testid="online-status"></p>
+    <a id="login" class="button primary" data-testid="login" href="#" hidden>登入大廳</a>
+    <div id="online-actions" class="stack" hidden>
+      <button class="primary" type="button" id="create-room" data-testid="create-room">建立房間</button>
+      <form id="join-form" class="join">
+        <input id="join-code" data-testid="join-code" inputmode="text" autocomplete="off" maxlength="4" placeholder="房號" aria-label="房號" />
+        <button type="submit" data-testid="join-room">加入</button>
+      </form>
+    </div>
+    <p id="online-error" class="error" data-testid="online-error" role="alert" hidden></p>
+    <button class="ghost" type="button" data-go="menu">返回</button>
+  </section>
+
+  <section id="room" class="sheet" data-testid="room" hidden>
+    <h2>房間</h2>
+    <p class="sub">把房號給對手，雙方都按準備就開打．三局兩勝</p>
+    <p id="room-code" class="code" data-testid="room-code"></p>
+    <ul class="seats">
+      <li data-testid="seat-0"></li>
+      <li data-testid="seat-1"></li>
+    </ul>
+    <button class="primary" type="button" id="ready" data-testid="ready">準備</button>
+    <button class="ghost" type="button" id="leave-room" data-testid="leave-room">離開房間</button>
+  </section>
+
   <section id="pause" class="sheet" data-testid="pause" hidden>
     <h2>暫停</h2>
     <button class="primary" type="button" id="resume">繼續</button>
@@ -63,7 +93,7 @@
     <h1 id="result-title"></h1>
     <p id="result-score" class="sub"></p>
     <dl id="result-stats" class="stats"></dl>
-    <button class="primary" type="button" id="rematch">再來一場</button>
+    <button class="primary" type="button" id="rematch" data-testid="rematch">再來一場</button>
     <button type="button" data-menu>回選單</button>
   </section>
 

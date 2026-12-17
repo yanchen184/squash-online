@@ -25,6 +25,8 @@ interface Conn {
   seat: Side | null;
   readonly limiter: RateLimiter;
   strikes: number;
+  /** A hello is being verified; other messages are dropped until it finishes. */
+  authing: boolean;
   helloTimer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -69,7 +71,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private attach(ws: WebSocket): void {
-    const conn: Conn = { accountId: null, seat: null, limiter: new RateLimiter(MESSAGE_BURST, MESSAGES_PER_SECOND, Date.now()), strikes: 0, helloTimer: null };
+    const conn: Conn = { accountId: null, seat: null, limiter: new RateLimiter(MESSAGE_BURST, MESSAGES_PER_SECOND, Date.now()), strikes: 0, authing: false, helloTimer: null };
     conn.helloTimer = setTimeout(() => {
       if (!conn.accountId) ws.close(CLOSE.unauthorized, '沒有收到登入票證');
     }, HELLO_TIMEOUT_MS);
@@ -113,6 +115,7 @@ export class RoomDO extends DurableObject<Env> {
     if (!msg) return this.strike(ws, conn, 'bad-message');
     if (msg.t === 'ping') return this.sendTo(ws, { t: 'pong', c: msg.c });
     if (msg.t === 'hello') return this.hello(ws, conn, msg.ticket);
+    if (conn.authing) return;
     const room = this.room;
     if (!conn.accountId || !room) {
       ws.close(CLOSE.unauthorized, '請先登入');
@@ -134,14 +137,17 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private async hello(ws: WebSocket, conn: Conn, ticket: string): Promise<void> {
-    if (conn.accountId) return this.strike(ws, conn, 'bad-message');
+    if (conn.accountId || conn.authing) return this.strike(ws, conn, 'bad-message');
     let account;
+    conn.authing = true;
     try {
       account = await redeemTicket(this.env, ticket);
     } catch (error) {
       if (!(error instanceof TicketError)) throw error;
       ws.close(CLOSE.unauthorized, error.message.slice(0, 100));
       return;
+    } finally {
+      conn.authing = false;
     }
     const room = this.room;
     if (!room || !this.conns.has(ws)) return;

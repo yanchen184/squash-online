@@ -21,6 +21,8 @@ function wsUrl(code: string): string {
 /** WebSocket to one room. Every (re)connection sends a fresh one-time ticket. */
 export class RoomClient {
   private ws: WebSocket | null = null;
+  /** The server accepted this socket's hello (a welcome arrived). */
+  private joined = false;
   private closed = false;
   private lostAt = 0;
   private pingTimer = 0;
@@ -41,6 +43,7 @@ export class RoomClient {
     if (this.closed) return;
     const ws = new WebSocket(wsUrl(this.code));
     this.ws = ws;
+    this.joined = false;
     ws.addEventListener('open', () => {
       ws.send(JSON.stringify({ t: 'hello', ticket } satisfies ClientMessage));
       this.lostAt = 0;
@@ -58,11 +61,13 @@ export class RoomClient {
         return;
       }
       if (msg.t === 'pong') this.rtt = performance.now() - msg.c;
+      if (msg.t === 'welcome') this.joined = true;
       this.on.message(msg);
     });
     ws.addEventListener('close', (ev) => {
       if (this.ws !== ws) return;
       this.ws = null;
+      this.joined = false;
       window.clearInterval(this.pingTimer);
       if (this.closed) return;
       if (FATAL_CLOSE.has(ev.code)) {
@@ -92,8 +97,9 @@ export class RoomClient {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
   }
 
+  /** True once the server has accepted this connection; inputs are only sent then. */
   get open(): boolean {
-    return this.ws?.readyState === WebSocket.OPEN;
+    return this.joined && this.ws?.readyState === WebSocket.OPEN;
   }
 
   /** Test hook: drops the socket as a network failure would, then reconnects. */
