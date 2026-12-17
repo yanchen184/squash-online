@@ -24,8 +24,8 @@ export function predictLanding(ball: Ball, maxTicks = 300): { x: number; z: numb
   return null;
 }
 
-/** Hit-stop length for a local hit, in wall-clock milliseconds. */
-export const HIT_STOP_MS = 70;
+/** One render frame at 60fps, in milliseconds. Hit-stop lengths are counted in these frames. */
+export const FRAME_MS = 1000 / 60;
 
 export const SHOT_NAME: Record<ShotType, string> = {
   serve: '發球', drive: '直線', cross: '斜線', drop: '短球', lob: '高球', kill: '殺球', boast: '反角', rboast: '逆反角', retrieve: '救球',

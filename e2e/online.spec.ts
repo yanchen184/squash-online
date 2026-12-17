@@ -14,7 +14,7 @@ interface OnlineInfo {
 
 declare global {
   interface Window {
-    __wallrally?: { online(): OnlineInfo; drop(): void };
+    __wallrally?: { online(): OnlineInfo; drop(): void; weather(): { weather: string } | null };
   }
 }
 
@@ -49,14 +49,14 @@ test('two signed-in players finish a best-of-three with mirrored results and sur
   const host = await signedIn(browser, 'e2e-host', '房主阿明');
   const guest = await signedIn(browser, 'e2e-guest', '訪客小美');
   try {
-    await host.page.goto('/?autopilot&online=1');
+    await host.page.goto('/?autopilot&online=1&weather=aurora');
     await expect(host.page.getByTestId('online-status')).toContainText('房主阿明');
     await host.page.getByTestId('create-room').click();
     await expect(host.page.getByTestId('room-code')).toHaveText(/^[A-Z0-9]{4}$/);
     const code = (await info(host.page)).code!;
     await expect(host.page).toHaveURL(new RegExp(`room=${code}`));
 
-    await guest.page.goto('/?autopilot&online=1');
+    await guest.page.goto('/?autopilot&online=1&weather=snow');
     await guest.page.getByTestId('join-code').fill(code.toLowerCase());
     await guest.page.getByTestId('join-room').click();
     await expect(guest.page.getByTestId('room-code')).toHaveText(code);
@@ -71,6 +71,10 @@ test('two signed-in players finish a best-of-three with mirrored results and sur
     }
     expect((await info(host.page)).seat).toBe(0);
     expect((await info(guest.page)).seat).toBe(1);
+    for (const p of [host.page, guest.page]) {
+      expect(await p.evaluate(() => window.__wallrally!.weather()?.weather)).toBe('aurora');
+      await expect(p.getByTestId('weather')).toHaveText('極光');
+    }
     await host.page.waitForTimeout(1500);
     await guest.page.screenshot({ path: `${SHOTS}/online-play.png` });
 

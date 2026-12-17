@@ -2,7 +2,7 @@
 
 ## Purpose
 
-讓玩家看得出球會落在哪、擊球時機好不好，並在擊球瞬間有短暫停頓與輕微鏡頭晃動。停頓與晃動可在設定「減少動態」關閉。判定與預測在 `src/game/feel.ts`，畫面在 `src/render/scene.ts`，觸發在 `src/main.ts`。
+讓玩家看得出球會落在哪、擊球時機好不好，並在擊球瞬間有短暫停頓與輕微鏡頭晃動。停頓與晃動可在設定「減少動態」關閉。判定與預測在 `src/game/feel.ts`，畫面在 `src/render/scene.ts`，觸發在 `src/main.ts`，揮拍與步法姿態在 `src/render/motion.ts`，特效在 `src/effects/`。
 
 ## Requirements
 
@@ -24,11 +24,136 @@
 - **WHEN** 擊球偏移為 0.1
 - **THEN** 顯示「完美！」
 
-### Requirement: 擊球停頓與鏡頭晃動
+### Requirement: 擊球停格基準
 
-觀看者擊球時 SHALL 暫停模擬推進 70 ms 並輕微晃動鏡頭；打到 tin 時晃動稍大。開啟「減少動態」時兩者都 SHALL 關閉。
+非發球的擊球 SHALL 暫停畫面推進數幀（60fps 幀）。基準幀數取 PixelFX act 第一個 hit 的 freeze 秒數 × 30 四捨五入，夾在 2～6（`STROKES`，`src/render/motion.ts`）：
+
+| 揮拍型態 | PixelFX act | freeze (s) | 停格幀 |
+|---|---|---|---|
+| kill | melee/heavy-cleave | 0.20 | 6 |
+| drive | melee/sword-slash | 0.14 | 4 |
+| drop | melee/claw-swipe | 0.03 | 2 |
+| lob | melee/spear-sweep | 0.12 | 4 |
+| boast、rboast | melee/spin-slash | 0.12 | 4 |
+| volley | melee/double-slash | 0.05 | 2 |
+| overhead | moves/dash-strike | 0.17 | 5 |
+
+#### Scenario: 普通的 drive
+
+- **WHEN** 以 drive 擊球且時機為好
+- **THEN** 停格 4 幀
+
+### Requirement: 停格依時機調整
+
+停格幀數 SHALL 在時機完美時 +1、失準時 -1、魚躍救球時 -1，結果夾在 2～6（`hitstopFrames`）。
+
+#### Scenario: 完美的 kill
+
+- **WHEN** 以 kill 擊球且時機為完美
+- **THEN** 停格 6 幀
+
+#### Scenario: 失準的 drop
+
+- **WHEN** 以 drop 擊球且時機為失準
+- **THEN** 停格 2 幀
+
+### Requirement: 鏡頭晃動
+
+重擊型態（kill、overhead）且時機不是失準時鏡頭 SHALL 晃動 0.06 m；其他擊球只在觀看者自己擊球時晃動 0.035 m；打到 tin 晃動 0.06 m；擦邊晃動 0.04 m。開啟「減少動態」時停格與晃動都 SHALL 關閉。
 
 #### Scenario: 減少動態
 
 - **WHEN** 設定開啟「減少動態」
 - **THEN** 擊球不停頓，鏡頭不晃動
+
+### Requirement: 擊球特效
+
+sim 事件 SHALL 在事件位置播放 PixelFX 特效（`EFFECTS`，`src/effects/catalog.ts`），每種一個模組：球拍 `impacts/hit-flash`（完美時改金色、線條較多）、前牆 `impacts/hit-spark`、側牆 `impacts/ricochet`、擦邊 `impacts/crit-hit`、tin `impacts/parry`、出界 `ui/exclamation`（紅色）。重擊型態且時機不是失準時加播 `impacts/blunt-hit` 與沿球速方向的速度線；擦邊也加速度線。特效為表現層，不影響模擬。
+
+#### Scenario: 擦邊球
+
+- **WHEN** 球打到側牆與地板交界（nick）
+- **THEN** 播 `crit-hit` 特效與速度線
+
+### Requirement: 揮拍型態的引拍
+
+引拍 SHALL 依型態使用不同的引拍幅度（coil）與出手曲線指數（release，>1 慢拉快甩）。揮拍幀在接觸幀（5.5）之前依 `(swingT / 9)^release` 前進，之後線性走完 22 tick。
+
+| 型態 | coil | release | 重擊 |
+|---|---|---|---|
+| kill | 1 | 1.9 | 是 |
+| drive | 0.7 | 1.4 | 否 |
+| drop | 0.3 | 0.8 | 否 |
+| lob | 0.55 | 1 | 否 |
+| boast、rboast | 0.65 | 1.2 | 否 |
+| volley | 0.25 | 1 | 否 |
+| overhead | 0.9 | 1.7 | 是 |
+
+#### Scenario: kill 與 drop 的引拍
+
+- **WHEN** 分別以 kill 與 drop 擊球
+- **THEN** kill 的引拍幅度 1、慢拉快甩；drop 的引拍幅度 0.3、一路推出
+
+### Requirement: 揮拍型態的收拍
+
+收拍 SHALL 依型態使用不同的長度（follow，tick）、上撈高度（lift，m）、轉身（turn）與前傾（lean，rad，負值為後仰）。
+
+| 型態 | follow | lift | turn | lean |
+|---|---|---|---|---|
+| kill | 18 | 0 | 0.25 | 0.32 |
+| drive | 12 | 0.02 | 0.2 | 0.18 |
+| drop | 6 | 0 | 0.08 | 0.1 |
+| lob | 14 | 0.16 | 0.1 | -0.12 |
+| boast、rboast | 14 | 0.03 | 0.55 | 0.12 |
+| volley | 5 | 0 | 0.1 | 0.08 |
+| overhead | 16 | 0.08 | 0.15 | 0.28 |
+
+#### Scenario: lob 往上撈
+
+- **WHEN** 以 lob 擊球
+- **THEN** 收拍往上撈 0.16 m 並後仰
+
+### Requirement: 收拍反映擊球品質
+
+收拍長度 SHALL 乘上 `0.6 + 0.4 × 乾淨度`（完美 1、好 0.8、失準 0.45）與角色的 power 係數。乾淨度低於 0.6 時收拍加上晃動與往早／晚方向的歪斜；重擊且乾淨度 ≥ 0.8 時收拍有殘影。
+
+#### Scenario: 好球與失準看得出差別
+
+- **WHEN** 同一型態分別以完美與失準擊球
+- **THEN** 失準的收拍較短、有晃動與歪斜，完美的沒有
+
+### Requirement: 步法姿態
+
+表現層 SHALL 依模擬狀態疊加步法姿態，不回寫模擬：
+
+- split-step（`split`，14 tick）：往上跳最高 0.13 m，落地段壓低到 0.92。
+- 起步加速：往移動方向前傾，最多 0.2 rad × 角色 speed 係數。
+- 急停（`skid`）：往後仰 0.16 rad、壓低到 0.93。
+- 回 T 小碎步（`clearT`）：每秒約 6 次、高 0.025 m 的彈跳。
+- lunge（恢復 24 tick）：前 55% 維持壓低 14%、伸出 0.12 m，之後收回。
+- 魚躍（恢復 60 tick）：前 18% 倒下（傾斜 1.1 rad、壓低 25%、滑出 0.35 m），維持到 60%，之後起身。
+- 體力低於 40：動畫速度最多降 25%；站立與小碎步時以 0.8 Hz 呼吸（縱向 ±3%）並駝背。
+- 球快到時擺出準備姿勢（引拍第一張、壓低最多 5%）。
+
+#### Scenario: 體力見底
+
+- **WHEN** 球員體力為 0 且站著
+- **THEN** 動畫速度為 75%，身體以 0.8 Hz 起伏
+
+### Requirement: 角色打法係數
+
+角色 SHALL 以 `STYLE_SCALES`（`src/game/characters.ts`）調整動作幅度，只影響表現層：
+
+| 打法 | 角色 | power | speed | control |
+|---|---|---|---|---|
+| allround | 達達 | 1 | 1 | 0.5 |
+| power | 小白 | 1.25 | 0.9 | 0.3 |
+| speed | 包柏 | 0.9 | 1.3 | 0.5 |
+| control | 吉米 | 0.85 | 1 | 1 |
+
+power 放大引拍與收拍，speed 放大起步前傾與 lunge 伸展，control 減少失準時的晃動（`1 - control × 0.4`）。
+
+#### Scenario: 力量型的 kill
+
+- **WHEN** 小白以 kill 擊球
+- **THEN** 引拍幅度為 1 × 1.25，收拍長度乘 1.25

@@ -42,6 +42,7 @@
     </div>
   </div>
 
+  <div id="weather-tag" class="weather-tag" data-testid="weather" role="status" hidden></div>
   <div id="callcard" class="callcard" data-testid="call" role="status" hidden><strong id="call-title"></strong><span id="call-detail"></span></div>
   <div id="timing" class="timing" data-testid="timing" aria-hidden="true" hidden>
     <svg class="ring" viewBox="0 0 120 70" width="132" height="77">
@@ -110,6 +111,7 @@
     <label class="row"><span>音樂</span><input id="set-music" type="checkbox" role="switch" /></label>
     <label class="row"><span>減少動態<small>關閉擊球停頓與鏡頭晃動</small></span><input id="set-motion" type="checkbox" role="switch" /></label>
     <label class="row"><span>球場</span><select id="set-court"><option value="club">木地板俱樂部</option><option value="glass">玻璃展示場</option></select></label>
+    <label class="row"><span>天氣</span><select id="set-weather"><option value="random">隨機</option><option value="clear">晴天</option><option value="dusk">黃昏</option><option value="night">夜晚・螢火蟲</option><option value="sakura">櫻花</option><option value="snow">下雪</option><option value="aurora">極光</option></select></label>
     <label class="row"><span>角色<small>對手由另一位上場</small></span><select id="set-character"><option value="kai">Kai</option><option value="mira">Mira</option></select></label>
     <button class="ghost" type="button" data-go="menu">返回</button>
   </section>

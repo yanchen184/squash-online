@@ -1,5 +1,5 @@
 import { Sfx } from './audio/sfx';
-import { HIT_STOP_MS, hitDetail, ringPoint, ringZones, SHOT_NAME, TIMING_TEXT, timingOf } from './game/feel';
+import { FRAME_MS, hitDetail, ringPoint, ringZones, SHOT_NAME, TIMING_TEXT, timingOf } from './game/feel';
 import { CombinedInput } from './game/input';
 import { Keyboard } from './game/keys';
 import { LocalSession } from './game/local';
@@ -8,9 +8,12 @@ import { LINE_TARGETS, stageLineTest, type LineTarget } from './game/linetest';
 import type { Frame } from './game/session';
 import { CHARACTER_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
+import { isWeather, resolveWeather, WEATHER_LABELS, type WeatherId } from './game/weather';
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
 import { OnlineController } from './online/controller';
+import { hitstopFrames, STROKES, strokeOf } from './render/motion';
+import type { EffectName } from './effects/catalog';
 import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
 import { CourtScene } from './render/scene';
@@ -44,6 +47,7 @@ const score = $('[data-testid="score"]');
 const coach = $('#coach');
 const callEl = $('#callcard');
 const timingEl = $('#timing');
+const weatherTag = $('#weather-tag');
 const staminaMeter = $('[data-meter="stamina"]');
 const momentumMeter = $('[data-meter="momentum"]');
 const staminaBar = $('#stamina-bar');
@@ -70,6 +74,10 @@ let paused = false;
 let stats: MatchStats = emptyStats();
 let shownState: MatchState | null = null;
 let stopUntil = 0;
+/** 線上對戰的擊球停格：sim 照伺服器時間走，畫面停在擊球那一幀，停格期間的事件延後交給場景 */
+let holdUntil = 0;
+let held: Frame | null = null;
+let heldEvents: SimEvent[] = [];
 let callTimer = 0;
 let timingTimer = 0;
 let scheme: ControlScheme = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
@@ -104,6 +112,8 @@ let settings: Settings = {
   court: oneOf(COURT_CHOICES, params.get('court')) ?? stored.court,
   character: oneOf(CHARACTER_CHOICES, params.get('player')) ?? stored.character,
 };
+const weatherParam = params.get('weather');
+if (weatherParam === 'random' || isWeather(weatherParam)) settings = { ...settings, weather: weatherParam };
 
 function applySettings(next: Settings): void {
   settings = next;
@@ -114,6 +124,7 @@ function applySettings(next: Settings): void {
   $<HTMLInputElement>('#set-music').checked = next.music;
   $<HTMLInputElement>('#set-motion').checked = next.reduceMotion;
   $<HTMLSelectElement>('#set-court').value = next.court;
+  $<HTMLSelectElement>('#set-weather').value = next.weather;
   $<HTMLSelectElement>('#set-character').value = next.character;
   scene.setArt({ court: next.court, character: next.character }, 0);
   storage()?.setItem(SETTINGS_KEY, JSON.stringify(next));
@@ -143,16 +154,30 @@ function setPlaying(on: boolean): void {
   }
 }
 
-function start(next: Run): void {
+let weatherTimer = 0;
+/** 開賽時顯示一次天氣名稱 */
+function announceWeather(w: WeatherId): void {
+  weatherTag.textContent = WEATHER_LABELS[w];
+  weatherTag.hidden = false;
+  window.clearTimeout(weatherTimer);
+  weatherTimer = window.setTimeout(() => { weatherTag.hidden = true; }, 2400);
+}
+
+function start(next: Run, weather: WeatherId = resolveWeather(settings.weather)): void {
   sfx.unlock();
   run = next;
   paused = false;
   stats = emptyStats();
   stopUntil = 0;
+  holdUntil = 0;
+  held = null;
+  heldEvents = [];
   show(null);
   setPlaying(true);
   coach.hidden = next.kind !== 'tutorial';
   scene.setTarget(null);
+  scene.setWeather(weather);
+  announceWeather(weather);
 }
 
 const seed = (): number => (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
@@ -233,17 +258,49 @@ function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
   timingTimer = window.setTimeout(() => { timingEl.hidden = true; }, 900);
 }
 
-function react(events: readonly SimEvent[], now: number): void {
+/** Test hook: the last sim events with the hitter's shot key, read by e2e/motion-capture.mjs. */
+interface FeedItem { t: number; type: SimEvent['type']; side?: Side; key?: string; quality?: string; reach?: string; variant?: string; volley?: boolean; overhead?: boolean; wall?: string; y: number; anim: [string, string]; stamina: number }
+const feed: FeedItem[] = [];
+
+function record(events: readonly SimEvent[], now: number, state: MatchState): void {
+  for (const e of events) {
+    const side = 'side' in e ? e.side : undefined;
+    feed.push({
+      t: now, type: e.type, side,
+      key: side === undefined ? undefined : state.players[side].key,
+      quality: e.type === 'hit' ? e.quality : undefined,
+      reach: e.type === 'hit' ? e.reach : undefined,
+      variant: e.type === 'hit' ? e.variant ?? undefined : undefined,
+      volley: e.type === 'hit' ? e.volley : undefined,
+      overhead: e.type === 'hit' ? e.overhead : undefined,
+      wall: 'wall' in e ? e.wall : undefined,
+      y: state.ball.p.y,
+      anim: [state.players[0].anim, state.players[1].anim],
+      stamina: state.players[viewer()].stamina,
+    });
+  }
+  if (feed.length > 80) feed.splice(0, feed.length - 80);
+}
+
+function react(events: readonly SimEvent[], now: number, state: MatchState): void {
+  record(events, now, state);
   const me = viewer();
   for (const e of events) {
     switch (e.type) {
       case 'hit':
         sfx.play('hit', e.side === me ? 1 : 0.7);
-        if (e.side === me && e.shot !== 'serve') {
-          showTiming(e);
-          if (!settings.reduceMotion && run?.kind !== 'online') stopUntil = now + HIT_STOP_MS;
-          scene.shake(0.035);
+        if (e.shot !== 'serve') {
+          const key = state.players[e.side].key;
+          if (!settings.reduceMotion) {
+            const until = now + hitstopFrames(e, key) * FRAME_MS;
+            if (run?.kind === 'online') holdUntil = until;
+            else stopUntil = until;
+          }
+          const heavy = STROKES[strokeOf(key, e)].heavy && e.quality !== 'loose';
+          if (heavy) scene.shake(0.06);
+          else if (e.side === me) scene.shake(0.035);
         }
+        if (e.side === me && e.shot !== 'serve') showTiming(e);
         break;
       case 'wall':
         sfx.play('wall', Math.min(1, e.speed / 14));
@@ -379,6 +436,10 @@ $<HTMLInputElement>('#set-music').addEventListener('change', (e) => {
   applySettings({ ...settings, music: (e.target as HTMLInputElement).checked });
 });
 $<HTMLInputElement>('#set-motion').addEventListener('change', (e) => applySettings({ ...settings, reduceMotion: (e.target as HTMLInputElement).checked }));
+$<HTMLSelectElement>('#set-weather').addEventListener('change', (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  if (v === 'random' || isWeather(v)) applySettings({ ...settings, weather: v });
+});
 $<HTMLSelectElement>('#set-court').addEventListener('change', (e) =>
   applySettings({ ...settings, court: oneOf(COURT_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.court }),
 );
@@ -388,14 +449,15 @@ $<HTMLSelectElement>('#set-character').addEventListener('change', (e) =>
 const online = new OnlineController(
   {
     show: (sheet) => show(sheet),
-    play: (session) => {
+    play: (session, weather) => {
       if (run?.kind === 'online' && run.session === session) {
         show(null);
         setPlaying(true);
         return;
       }
-      start({ kind: 'online', session });
+      start({ kind: 'online', session }, weather);
     },
+    roomWeather: () => resolveWeather(settings.weather),
     result: finishOnline,
     menu: toMenu,
   },
@@ -410,7 +472,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   run.session.reset(t.state);
   return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
 }
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest };
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState };
 
 window.addEventListener('pointerdown', (e) => {
   sfx.unlock();
@@ -452,9 +514,18 @@ function loop(now: number): void {
   const f = run && !paused && !hud.hidden ? frameOf(run, now < stopUntil ? 0 : wall) : null;
   if (run?.kind === 'online' && !hud.hidden) online.tick();
   if (run && f) {
-    react(f.events, now);
+    const wasHolding = now < holdUntil && held !== null;
+    react(f.events, now, f.curr);
     stats = addEvents(stats, f.events);
-    scene.render(f.prev, f.curr, f.alpha, viewer(), wall / 1000, f.events);
+    if (wasHolding && held) {
+      heldEvents.push(...f.events);
+      scene.render(held.prev, held.curr, held.alpha, viewer(), wall / 1000, []);
+    } else {
+      const events = heldEvents.length ? [...heldEvents, ...f.events] : f.events;
+      heldEvents = [];
+      scene.render(f.prev, f.curr, f.alpha, viewer(), wall / 1000, events);
+      held = now < holdUntil ? f : null;
+    }
     shownState = f.curr;
     updateMeters(f.curr);
     if (run.kind === 'tutorial') {

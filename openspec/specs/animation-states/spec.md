@@ -47,3 +47,12 @@
 
 - **WHEN** 球員往後牆跑
 - **THEN** 朝向逐 tick 轉向後方
+
+### Requirement: 動作對照表與後備
+
+美術依 `docs/animation-states.md` 畫幀：每個狀態 8 幀、四個朝向（back、front、left、right），揮拍的接觸幀為 5.5。角色缺某個狀態或朝向時 SHALL 依 `STATE_FALLBACKS`（`src/art/fallback.ts`）改用後備狀態，left 與 right 互為鏡像；各球路與步法的差異由表現層變形疊加（見 game-feel），所以同一組狀態幀可用於所有角色。
+
+#### Scenario: 缺 dive
+
+- **WHEN** 角色沒有 `dive` 幀
+- **THEN** 依序改用 `lunge`、`swing_fore`、`swing_back`、`shuffle`、`idle` 中第一個有的

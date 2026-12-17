@@ -1,4 +1,5 @@
 import { isRoomCode, randomRoomCode } from '../src/net/protocol';
+import { isWeather, type WeatherId } from '../src/game/weather';
 import { redeemTicket } from './auth';
 import { speedOf, type Env } from './env';
 import { GAME_ID, TicketError } from './ticket';
@@ -11,11 +12,13 @@ const MAX_BODY_BYTES = 8192;
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
-async function readTicket(request: Request): Promise<unknown> {
+/** 建房請求：票證與房主選好的天氣（不合法時用 clear） */
+async function readCreate(request: Request): Promise<{ ticket: unknown; weather: WeatherId }> {
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) throw new TicketError('請求太大');
   try {
-    return (JSON.parse(text) as { ticket?: unknown }).ticket;
+    const body = JSON.parse(text) as { ticket?: unknown; weather?: unknown };
+    return { ticket: body.ticket, weather: isWeather(body.weather) ? body.weather : 'clear' };
   } catch {
     throw new TicketError('請求格式錯誤');
   }
@@ -24,10 +27,11 @@ async function readTicket(request: Request): Promise<unknown> {
 async function createRoom(request: Request, env: Env): Promise<Response> {
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return json(415, { error: '請用 JSON' });
   try {
-    await redeemTicket(env, await readTicket(request));
+    const { ticket, weather } = await readCreate(request);
+    await redeemTicket(env, ticket);
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = randomRoomCode();
-      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code)) return json(201, { code });
+      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, weather)) return json(201, { code });
     }
     return json(503, { error: '暫時建不了房間，請再試一次' });
   } catch (error) {

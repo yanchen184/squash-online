@@ -1,3 +1,4 @@
+import type { WeatherId } from '../src/game/weather';
 import { DurableObject } from 'cloudflare:workers';
 import { HELLO_TIMEOUT_MS, MAX_STRIKES, MESSAGE_BURST, MESSAGES_PER_SECOND, parseClientMessage, RateLimiter, type ServerMessage } from '../src/net/protocol';
 import { JOIN_ERROR_TEXT, RoomCore, type Outgoing } from '../src/net/room';
@@ -18,6 +19,7 @@ export const CLOSE = { replaced: 4000, unauthorized: 4001, rateLimited: 4002, re
 interface Meta {
   readonly code: string;
   readonly expiresAt: number;
+  readonly weather?: WeatherId;
 }
 
 interface Conn {
@@ -42,10 +44,10 @@ export class RoomDO extends DurableObject<Env> {
   private budget = 0;
 
   /** Called by the Worker when a code is drawn. Returns false when the code is already taken. */
-  async init(code: string): Promise<boolean> {
+  async init(code: string, weather: WeatherId): Promise<boolean> {
     const existing = await this.ctx.storage.get<Meta>(META_KEY);
     if (existing && existing.expiresAt > Date.now()) return false;
-    const meta: Meta = { code, expiresAt: Date.now() + ROOM_TTL_MS };
+    const meta: Meta = { code, expiresAt: Date.now() + ROOM_TTL_MS, weather };
     await this.ctx.storage.put(META_KEY, meta);
     await this.ctx.storage.setAlarm(meta.expiresAt);
     return true;
@@ -63,7 +65,7 @@ export class RoomDO extends DurableObject<Env> {
     const meta = await this.ctx.storage.get<Meta>(META_KEY);
     if (!meta || meta.expiresAt < Date.now()) return json(404, { error: '找不到這個房間' });
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json(426, { error: '需要 WebSocket' });
-    this.room ??= new RoomCore(meta.code, speedOf(this.env));
+    this.room ??= new RoomCore(meta.code, speedOf(this.env), meta.weather ?? 'clear');
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
     this.attach(server);

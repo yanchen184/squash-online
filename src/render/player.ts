@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PlayerAnimation } from '../sim/anim';
 import { SWING_SWEET, SWING_TICKS } from '../sim/constants';
+import type { MotionTransform, StrokeKind } from './motion';
 
 const LABEL_W = 256;
 const LABEL_H = 64;
@@ -11,7 +12,15 @@ const LABEL_H = 64;
 export interface PlayerRenderer {
   readonly root: THREE.Object3D;
   setShirt(color: number): void;
-  pose(x: number, z: number, anim: PlayerAnimation, swingT: number): void;
+  pose(x: number, z: number, anim: PlayerAnimation, swingT: number, motion?: PlayerMotion): void;
+}
+
+/** 表現層加在 sim 動畫上的動作：變形與目前揮拍型態 */
+export interface PlayerMotion {
+  transform: MotionTransform;
+  stroke: StrokeKind;
+  /** 揮拍側在畫面右為 1、左為 -1 */
+  hand: 1 | -1;
 }
 
 export type PlayerFactory = (shirt: number) => PlayerRenderer;

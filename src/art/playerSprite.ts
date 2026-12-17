@@ -60,6 +60,7 @@ export class PlayerSprite {
   private generation = 0;
   private player: PlayerId;
   private kitId: string;
+  private readonly base = new THREE.Vector2(1, 1);
   last: ShownFrame | null = null;
   /** 背景載入失敗時呼叫（預設寫 console.error） */
   onError: (error: unknown) => void = (error) => console.error(error);
@@ -75,7 +76,20 @@ export class PlayerSprite {
   private applyTableGeometry(): void {
     const table = PLAYER_TABLES[this.player];
     this.sprite.center.set(table.anchor.x / table.cellWidth, 1 - table.anchor.y / table.cellHeight);
-    this.sprite.scale.set(table.cellWidth / SPRITE_PIXELS_PER_METER, table.cellHeight / SPRITE_PIXELS_PER_METER, 1);
+    this.base.set(table.cellWidth / SPRITE_PIXELS_PER_METER, table.cellHeight / SPRITE_PIXELS_PER_METER);
+    this.sprite.scale.set(this.base.x, this.base.y, 1);
+  }
+
+  /** 表現層變形：以腳底錨點為軸傾斜、縮放、位移；鏡像幀的傾斜方向不變（世界座標） */
+  setTransform(t: { dx: number; dy: number; tilt: number; sx: number; sy: number }): void {
+    this.sprite.position.set(t.dx, t.dy, 0);
+    this.sprite.scale.set(this.base.x * t.sx, this.base.y * t.sy, 1);
+    this.material.rotation = t.tilt;
+  }
+
+  /** 目前這一幀用的貼圖（殘影共用） */
+  get map(): THREE.Texture | null {
+    return this.material.map;
   }
 
   /** 換球員或球衣，等指定狀態載入完成；幀表中沒有任何幀的狀態略過不載 */

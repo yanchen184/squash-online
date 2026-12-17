@@ -1,3 +1,4 @@
+import type { WeatherId } from '../game/weather';
 /** Login through the game.yanchen.app lobby SDK. The SDK is loaded from the lobby origin the Worker reports. */
 
 export interface OnlineConfig {
@@ -60,11 +61,11 @@ export class Lobby {
   }
 
   /** Creates a room on the server; returns its code. */
-  async createRoom(): Promise<string> {
+  async createRoom(weather: WeatherId): Promise<string> {
     const res = await fetch('/api/rooms', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ticket: await this.ticket() }),
+      body: JSON.stringify({ ticket: await this.ticket(), weather }),
     });
     const body = (await res.json().catch(() => ({}))) as { code?: unknown; error?: unknown };
     if (!res.ok || typeof body.code !== 'string') throw new Error(typeof body.error === 'string' ? body.error : '建立房間失敗');

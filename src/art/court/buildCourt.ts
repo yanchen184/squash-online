@@ -141,6 +141,7 @@ async function addBackdrop(group: THREE.Group, theme: CourtTheme): Promise<Loade
   ];
   for (const p of placements) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.w / 1.5), material);
+    mesh.name = 'backdrop';
     mesh.position.copy(p.pos);
     mesh.rotation.y = p.rotY;
     group.add(mesh);
@@ -247,6 +248,7 @@ export async function buildCourt(themeId: CourtThemeId): Promise<CourtScene> {
   group.add(floorMesh);
   // 球場外圍地面
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: theme.background, roughness: 1 }));
+  apron.name = 'apron';
   apron.rotation.x = -Math.PI / 2;
   apron.position.set(0, -0.01, L / 2);
   group.add(apron);

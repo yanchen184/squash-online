@@ -1,3 +1,4 @@
+import type { WeatherId } from '../game/weather';
 import { isRoomCode, RECONNECT_GRACE_MS, type SeatInfo, type ServerMessage } from '../net/protocol';
 import { aiInput, createAi, HUMAN_PROXY, viewFor, type AiMemory } from '../sim/ai';
 import type { Side } from '../sim/types';
@@ -17,7 +18,9 @@ export type OnlineSheet = 'online' | 'room';
 export interface OnlineHost {
   show(sheet: OnlineSheet | null): void;
   /** The match started (or resumed after a reconnect): render `session` from now on. */
-  play(session: OnlineSession): void;
+  play(session: OnlineSession, weather: WeatherId): void;
+  /** 建房時決定的天氣，會傳給房內兩位玩家 */
+  roomWeather(): WeatherId;
   /** The server ended the match. */
   result(won: boolean, reason: 'score' | 'forfeit', games: [number, number]): void;
   /** Leave online play and return to the main menu. */
@@ -117,7 +120,7 @@ export class OnlineController {
     button.disabled = true;
     this.setError(null);
     try {
-      this.connect(await this.lobby.createRoom());
+      this.connect(await this.lobby.createRoom(this.host.roomWeather()));
     } catch (e) {
       this.setError(e instanceof Error ? e.message : '建立房間失敗');
     } finally {
@@ -186,7 +189,7 @@ export class OnlineController {
           this.lastResult = null;
         }
         this.phase = 'playing';
-        this.host.play(this.session);
+        this.host.play(this.session, m.weather);
         return;
       case 'state':
         if (this.seat === null || !this.session) return;
