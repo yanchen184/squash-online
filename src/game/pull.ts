@@ -1,16 +1,17 @@
 import { CENTER_X } from '../sim/constants';
 import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT, SHOT_KEY_BITS, type ShotKey } from '../sim/input';
+import { DEFAULT_TUNE, lengthCurve, powerCurve, snapAngle, type PullTune } from './pulltune';
 
-/** A drag shorter than this (px) is a tap, not a pull. */
-export const PULL_MIN_PX = 16;
-/** Pull speed (pull radii per second) below which a pull counts as slow. */
-export const PULL_SLOW = 4;
-/** Pull speed (pull radii per second) from which a pull counts as fast. */
-export const PULL_FAST = 9;
-/** Pull length (share of the pull radius) below which the shot stays short and low. */
-export const PULL_SHORT = 0.4;
-/** Pull length (share of the pull radius) from which the shot goes high. */
-export const PULL_LONG = 0.75;
+/** Pull speed (radii per second) at a given power under a tune: the inverse of the power curve. */
+export function speedForPower(power: number, t: PullTune = DEFAULT_TUNE): number {
+  return t.speedDead - t.speedK * Math.log(1 - Math.min(0.999, power));
+}
+
+/** Default-tune speeds (radii per second) at which a pull turns mid and fast, and lengths at which it turns mid and high. */
+export const PULL_SLOW = speedForPower(DEFAULT_TUNE.midPower);
+export const PULL_FAST = speedForPower(DEFAULT_TUNE.fastPower);
+export const PULL_SHORT = DEFAULT_TUNE.midLength;
+export const PULL_LONG = DEFAULT_TUNE.highLength;
 /** Angle from straight up (degrees) beyond which a pull plays a boast. */
 const SIDE_ANGLE = 60;
 /** Angle from straight up (degrees) beyond which a pull aims left or right. */
@@ -39,10 +40,12 @@ export interface PullShot {
   readonly power: number;
   /** True when the lateral bit aims across the court. */
   readonly cross: boolean;
+  /** Aim after snapping, degrees from straight up, right positive. */
+  readonly angle: number;
 }
 
-const paceOf = (speedR: number): PullPace => (speedR < PULL_SLOW ? 'slow' : speedR < PULL_FAST ? 'mid' : 'fast');
-const heightOf = (length: number): PullHeight => (length < PULL_SHORT ? 'low' : length < PULL_LONG ? 'mid' : 'high');
+const paceOf = (power: number, t: PullTune): PullPace => (power < t.midPower ? 'slow' : power < t.fastPower ? 'mid' : 'fast');
+const heightOf = (length: number, t: PullTune): PullHeight => (length < t.midLength ? 'low' : length < t.highLength ? 'mid' : 'high');
 
 /** True when a pull with horizontal component `dx` points at the side wall nearer the ball. */
 function towardNearWall(dx: number, ballX: number): boolean {
@@ -64,28 +67,20 @@ function keyFor(side: boolean, nearWall: boolean, height: PullHeight, pace: Pull
  * Maps a pull to a shot. The direction is the ball's direction (screen up is the front wall),
  * the speed sets the pace (slow drop, fast kill) and the length sets the height (short low, long high).
  * Sideways or backward pulls play a boast into the side wall they point at: the near wall a boast, the far wall a reverse boast.
- * `radius` is the pull length (px) that counts as a full pull.
+ * `radius` is the pull length (px) that counts as a full pull; `snap` is the aim-assist strength 0..1.
  */
-export function shotFromPull(pull: Pull, ballX: number, radius: number): PullShot {
-  const dist = Math.hypot(pull.dx, pull.dy);
-  const length = Math.min(1, dist / radius);
-  const speedR = pull.speed / radius;
-  const angle = (Math.atan2(pull.dx, -pull.dy) * 180) / Math.PI;
+export function shotFromPull(pull: Pull, ballX: number, radius: number, tune: PullTune = DEFAULT_TUNE, snap = 0): PullShot {
+  const length = lengthCurve(Math.hypot(pull.dx, pull.dy), radius, tune);
+  const power = powerCurve(pull.speed / radius, tune);
+  const angle = snapAngle((Math.atan2(pull.dx, -pull.dy) * 180) / Math.PI, tune, snap);
   const side = Math.abs(angle) > SIDE_ANGLE;
-  const nearWall = Math.abs(pull.dx) < 1 || towardNearWall(pull.dx, ballX);
-  const height = heightOf(length);
-  const pace = paceOf(speedR);
+  const dx = Math.sin((angle * Math.PI) / 180);
+  const nearWall = Math.abs(dx) < 0.01 || towardNearWall(dx, ballX);
+  const height = heightOf(length, tune);
+  const pace = paceOf(power, tune);
   const { key, lift } = keyFor(side, nearWall, height, pace);
-  const lateral = !side && Math.abs(angle) > LATERAL_ANGLE ? (pull.dx > 0 ? IN_RIGHT : IN_LEFT) : 0;
-  return {
-    key,
-    bits: lateral | lift,
-    height,
-    pace,
-    length,
-    power: Math.min(1, speedR / (PULL_FAST * 1.4)),
-    cross: lateral !== 0 && !towardNearWall(pull.dx, ballX),
-  };
+  const lateral = !side && Math.abs(angle) > LATERAL_ANGLE ? (dx > 0 ? IN_RIGHT : IN_LEFT) : 0;
+  return { key, bits: lateral | lift, height, pace, length, power, cross: lateral !== 0 && !towardNearWall(dx, ballX), angle };
 }
 
 /** Rising-edge bit of the shot key a pull plays. */

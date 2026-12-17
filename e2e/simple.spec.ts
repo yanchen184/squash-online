@@ -237,3 +237,28 @@ test.describe('iPhone 13 portrait simple controls video', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('tune panel', () => {
+  test('?tune=1 shows sliders that persist and exports the pull log', async ({ page }) => {
+    await page.goto('/?tune=1');
+    const panel = page.locator('#tune-panel');
+    await expect(panel).toContainText('手感調整');
+    const dead = panel.locator('label', { hasText: '死區 px' });
+    await dead.locator('input').fill('20');
+    await expect(dead.locator('output')).toHaveText('20');
+    await page.reload();
+    await expect(page.locator('#tune-panel label', { hasText: '死區 px' }).locator('output')).toHaveText('20');
+    await expect(panel).toContainText('擊球紀錄');
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: '匯出紀錄 JSON' }).click();
+    expect((await download).suggestedFilename()).toMatch(/^wallrally-pulls-\d+\.json$/);
+    await panel.getByRole('button', { name: '重設' }).click();
+    await expect(dead.locator('output')).toHaveText('14');
+  });
+
+  test('no panel without ?tune=1', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: '對戰 AI' })).toBeVisible();
+    await expect(page.locator('#tune-panel')).toHaveCount(0);
+  });
+});

@@ -175,3 +175,29 @@ html[data-scheme="touch"] .timing { top: 26%; }
 }
 @media (prefers-reduced-motion: reduce) { .shot-pad button, .stick-base { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .stick-base, .shot-pad button:not(.swing) { background: #1a1f2b; backdrop-filter: none; } }
+
+/* Developer feel panel, only with ?tune=1. */
+#tune-panel {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 60;
+  width: min(280px, 78vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(16, 20, 28, 0.82);
+  backdrop-filter: blur(16px) saturate(160%);
+  color: #f4f6fa;
+  font: 12px/1.35 system-ui, sans-serif;
+  touch-action: manipulation;
+}
+#tune-panel summary { font-weight: 600; cursor: pointer; }
+#tune-panel label { display: grid; grid-template-columns: 7.5em 1fr 3em; align-items: center; gap: 6px; margin-top: 4px; }
+#tune-panel input { width: 100%; }
+#tune-panel output { text-align: right; font-variant-numeric: tabular-nums; }
+#tune-panel p { margin: 8px 0 4px; opacity: 0.8; }
+#tune-panel div { display: flex; flex-wrap: wrap; gap: 6px; }
+#tune-panel button { padding: 6px 10px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.16); color: inherit; font: inherit; }
+#tune-panel button:active { transform: scale(0.97); }

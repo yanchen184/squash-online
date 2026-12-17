@@ -11,7 +11,10 @@ import { addEvents, emptyStats, type MatchStats } from './game/stats';
 import { isWeather, resolveWeather, WEATHER_LABELS, type WeatherId } from './game/weather';
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
-import { SimpleControls, type SimpleView } from './game/simple';
+import { SimpleControls, type PullCue, type SimpleView } from './game/simple';
+import { PullLog } from './game/pulllog';
+import { loadTune } from './game/pulltune';
+import { mountTunePanel } from './game/tunepanel';
 import { PullView } from './game/pullview';
 import { OnlineController } from './online/controller';
 import { hitstopFrames, STROKES, strokeOf } from './render/motion';
@@ -76,12 +79,28 @@ function simpleView(): SimpleView | null {
 
 const pullSvg = document.querySelector<SVGSVGElement>('#pull');
 if (!pullSvg) throw new Error('missing element #pull');
+let pullTune = loadTune();
+const pullLog = new PullLog();
+if (params.get('tune') === '1') mountTunePanel(pullTune, (t) => { pullTune = t; }, pullLog);
+/** Aim assist follows the opponent: strong against the easy AI and in practice, medium online, weak against the hard AI. */
+function snapStrength(): number {
+  if (!run || run.kind === 'online') return pullTune.snap.normal;
+  return run.kind === 'match' ? pullTune.snap[run.difficulty] : pullTune.snap.easy;
+}
+function pullCue(cue: PullCue): void {
+  navigator.vibrate?.(cue === 'full' ? 18 : 6);
+  sfx.play('tick', cue === 'full' ? 1 : 0.3);
+}
 const simple = new SimpleControls(canvas, scene, new PullView(pullSvg), {
   view: simpleView,
   canTap: (type) => type === 'mouse' || settings.controls === 'simple',
   canPull: () => settings.controls === 'simple',
   radius: pullRadius,
+  tune: () => pullTune,
+  snap: snapStrength,
   onPress: () => sfx.unlock(),
+  onCue: pullCue,
+  log: pullLog,
 });
 const input = new CombinedInput([new Keyboard(), new TouchControls(touchEl, () => sfx.unlock()), simple]);
 
@@ -509,6 +528,8 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
 }
 (window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
   simple: () => simple.info,
+  pullLog: () => pullLog.all(),
+  pullLogJson: () => pullLog.toJson(),
   screenOf: (x: number, z: number, y = 0) => scene.screenOf(x, z, y),
   view: () => {
     const v = simpleView();

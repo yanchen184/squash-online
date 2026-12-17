@@ -129,6 +129,7 @@ export class CourtScene {
   private readonly players: [PlayerRenderer, PlayerRenderer];
   private readonly landing: THREE.Mesh;
   private readonly moveMarker: THREE.Mesh;
+  private readonly aimMarker: THREE.Mesh;
   private readonly raycaster = new THREE.Raycaster();
   private readonly floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private landingSpot: { x: number; z: number } | null = null;
@@ -219,6 +220,14 @@ export class CourtScene {
     this.moveMarker.rotation.x = -Math.PI / 2;
     this.moveMarker.visible = false;
     this.scene.add(this.moveMarker);
+
+    this.aimMarker = new THREE.Mesh(
+      new THREE.RingGeometry(0.1, 0.26, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }),
+    );
+    this.aimMarker.rotation.x = -Math.PI / 2;
+    this.aimMarker.visible = false;
+    this.scene.add(this.aimMarker);
 
     this.target = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 0.06, 24, 1, true),
@@ -329,6 +338,12 @@ export class CourtScene {
   }
 
   /** Tap-to-move marker on the floor; null hides it. */
+  /** Predicted first bounce of the shot being pulled. */
+  setAimTarget(spot: { x: number; z: number } | null): void {
+    this.aimMarker.visible = spot !== null;
+    if (spot) this.aimMarker.position.set(spot.x, 0.025, spot.z);
+  }
+
   setMoveTarget(spot: { x: number; z: number } | null): void {
     this.moveMarker.visible = spot !== null;
     if (spot) this.moveMarker.position.set(spot.x, 0.02, spot.z);
