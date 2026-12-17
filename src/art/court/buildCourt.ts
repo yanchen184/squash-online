@@ -14,6 +14,8 @@ export interface CourtScene {
   particles: Particles;
   trail: BallTrail;
   shake: CameraShake;
+  /** 後牆、後牆上緣框與後牆出界線；鏡頭放在後牆外時可整組隱藏 */
+  backWall: THREE.Group;
   /** 本球場載入的圖檔（尺寸、位元組、載入毫秒） */
   images: LoadedImage[];
   update(time: number, dt: number): void;
@@ -45,7 +47,7 @@ function stripe(group: THREE.Group, a: THREE.Vector3, b: THREE.Vector3, normal: 
   group.add(mesh);
 }
 
-function addLines(group: THREE.Group, theme: CourtTheme): void {
+function addLines(group: THREE.Group, backWall: THREE.Group, theme: CourtTheme): void {
   const line = flatMaterial(theme.lineColor);
   const lw = COURT.LINE_WIDTH;
   const up = new THREE.Vector3(0, 1, 0);
@@ -71,7 +73,7 @@ function addLines(group: THREE.Group, theme: CourtTheme): void {
     const normal = new THREE.Vector3(-side, 0, 0);
     stripe(group, new THREE.Vector3(side * HALF, COURT.FRONT_OUT, 0), new THREE.Vector3(side * HALF, COURT.BACK_OUT, L), normal, lw, line);
   }
-  stripe(group, new THREE.Vector3(-HALF, COURT.BACK_OUT, L), new THREE.Vector3(HALF, COURT.BACK_OUT, L), new THREE.Vector3(0, 0, -1), lw, line);
+  stripe(backWall, new THREE.Vector3(-HALF, COURT.BACK_OUT, L), new THREE.Vector3(HALF, COURT.BACK_OUT, L), new THREE.Vector3(0, 0, -1), lw, line);
 }
 
 function glassMaterial(theme: CourtTheme): THREE.MeshPhysicalMaterial {
@@ -86,7 +88,7 @@ function glassMaterial(theme: CourtTheme): THREE.MeshPhysicalMaterial {
   });
 }
 
-function addWalls(group: THREE.Group, theme: CourtTheme, wallTexture: THREE.Texture | null): void {
+function addWalls(group: THREE.Group, backWall: THREE.Group, theme: CourtTheme, wallTexture: THREE.Texture | null): void {
   const solid = new THREE.MeshStandardMaterial({ color: theme.wallTint, map: wallTexture, roughness: 0.85 });
   const glass = glassMaterial(theme);
   const frame = new THREE.MeshStandardMaterial({ color: 0x1b2238, roughness: 0.4, metalness: 0.6 });
@@ -97,18 +99,19 @@ function addWalls(group: THREE.Group, theme: CourtTheme, wallTexture: THREE.Text
     { key: 'back', w: W, h: BACK_HEIGHT, pos: new THREE.Vector3(0, BACK_HEIGHT / 2, L), rotY: Math.PI },
   ];
   for (const wall of walls) {
+    const parent = wall.key === 'back' ? backWall : group;
     const isGlass = theme.glassWalls[wall.key];
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wall.w, wall.h), isGlass ? glass : solid);
     mesh.position.copy(wall.pos);
     mesh.rotation.y = wall.rotY;
     mesh.renderOrder = isGlass ? 2 : 0;
-    group.add(mesh);
+    parent.add(mesh);
     if (isGlass) {
       // 玻璃上緣金屬框
       const rail = new THREE.Mesh(new THREE.BoxGeometry(wall.w, 0.05, 0.05), frame);
       rail.position.copy(wall.pos).setY(wall.h);
       rail.rotation.y = wall.rotY;
-      group.add(rail);
+      parent.add(rail);
     }
   }
 }
@@ -233,8 +236,10 @@ export async function buildCourt(themeId: CourtThemeId): Promise<CourtScene> {
   apron.position.set(0, -0.01, L / 2);
   group.add(apron);
 
-  addWalls(group, theme, wall?.texture ?? null);
-  addLines(group, theme);
+  const backWall = new THREE.Group();
+  group.add(backWall);
+  addWalls(group, backWall, theme, wall?.texture ?? null);
+  addLines(group, backWall, theme);
 
   group.add(new THREE.AmbientLight(0xffffff, theme.ambient));
   group.add(new THREE.HemisphereLight(0xfff4e0, theme.background, 0.6));
@@ -265,6 +270,7 @@ export async function buildCourt(themeId: CourtThemeId): Promise<CourtScene> {
     particles,
     trail,
     shake,
+    backWall,
     images,
     update(time, dt) {
       animators.forEach((animate) => animate(time));

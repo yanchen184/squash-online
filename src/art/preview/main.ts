@@ -103,6 +103,8 @@ async function main(): Promise<void> {
     const next = await buildCourt(id);
     if (court) scene.remove(court.group);
     court = next;
+    // 鏡頭在後牆外（z > LENGTH），後牆不畫
+    next.backWall.visible = false;
     scene.add(next.group);
     scene.background = new THREE.Color(next.theme.background);
     scene.fog = new THREE.Fog(next.theme.fog, 14, 34);
