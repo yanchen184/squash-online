@@ -45,12 +45,17 @@
 
 ### Requirement: 伺服器權威
 
-Durable Object SHALL 以 60 Hz 乘上 `SPEED` 變數（1–16，正式站為 1）推進模擬，每 2 tick 廣播一次狀態；勝負與比分以伺服器為準。線上比賽中 SHALL 不能暫停，Esc 與視窗失焦不影響比賽。
+Durable Object SHALL 以 60 Hz 乘上 `SPEED` 變數（1–16，正式站為 1）推進模擬，每 2 tick 廣播一次狀態；勝負與比分以伺服器為準。線上比賽中 SHALL 不能暫停，Esc 與視窗失焦不影響比賽。比賽結束後客戶端 SHALL 停止預測，畫面停在伺服器的最終狀態（`src/net/prediction.ts`）。
 
 #### Scenario: 失焦不暫停
 
 - **WHEN** 線上比賽中切到別的視窗
 - **THEN** 比賽繼續，不出現暫停選單
+
+#### Scenario: 結束後兩邊一致
+
+- **WHEN** 伺服器判定比賽結束，兩位玩家仍按著方向鍵
+- **THEN** 兩邊顯示的球員位置與體力都等於伺服器最終狀態，不再往前推進
 
 ### Requirement: 延遲顯示
 

@@ -1,4 +1,4 @@
-import { step } from '../sim/match';
+import { isOver, step } from '../sim/match';
 import { TICK_RATE } from '../sim/constants';
 import type { MatchState, Side } from '../sim/types';
 
@@ -17,9 +17,9 @@ export class Predictor {
 
   constructor(private readonly seat: Side) {}
 
-  /** Applies a local input immediately and returns its sequence number for sending; null before the first snapshot or once MAX_UNACKED inputs are waiting. */
+  /** Applies a local input immediately and returns its sequence number for sending; null before the first snapshot, after the match ended, or once MAX_UNACKED inputs are waiting. */
   local(bits: number): number | null {
-    if (!this.state || this.pending.length >= MAX_UNACKED) return null;
+    if (!this.state || isOver(this.state) || this.pending.length >= MAX_UNACKED) return null;
     const seq = this.nextSeq++;
     this.pending.push({ seq, bits });
     this.state = step(this.state, this.inputs(bits));
@@ -30,7 +30,7 @@ export class Predictor {
   snapshot(state: MatchState, ack: number, oppLast: number): void {
     if (!this.state) this.resumeFrom(ack);
     this.oppBits = oppLast;
-    this.pending = this.pending.filter((p) => p.seq > ack);
+    this.pending = isOver(state) ? [] : this.pending.filter((p) => p.seq > ack);
     let s = state;
     for (const p of this.pending) s = step(s, this.inputs(p.bits));
     this.state = s;
