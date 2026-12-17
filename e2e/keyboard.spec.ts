@@ -1,13 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** Sim input bits, as in src/sim/input.ts. */
-const KEYS: [bit: number, key: string][] = [
+const HOLD: [bit: number, key: string][] = [
   [1, 'ArrowUp'],
   [2, 'ArrowDown'],
   [4, 'ArrowLeft'],
   [8, 'ArrowRight'],
+  [1024, 'ShiftLeft'],
 ];
-const IN_SWING = 16;
+/** Shot keys: drive, drop, lob, kill, boast, reverse boast. */
+const PRESS: [bit: number, key: string][] = [
+  [16, 'KeyJ'],
+  [32, 'KeyK'],
+  [64, 'KeyL'],
+  [128, 'KeyI'],
+  [256, 'KeyU'],
+  [512, 'KeyO'],
+];
+const SHOT_BITS = PRESS.reduce((a, [bit]) => a | bit, 0);
+const IN_LUNGE = 2048;
+const IN_DIVE = 4096;
 
 /**
  * Resolves on the first animation frame where the pilot's bits differ from `prev`, or with null once the
@@ -30,32 +42,41 @@ const nextHint = (page: Page, prev: number): Promise<number | null> =>
 
 /**
  * Plays a whole match with real key presses. The human-proxy AI's choice (`?touchpilot`) says which arrows to
- * hold and when to press Space; the keyboard is the only input the match receives.
+ * hold and which shot, lunge or dive key to press; the keyboard is the only input the match receives.
  */
-async function playByKeys(page: Page, timeoutMs: number): Promise<number> {
+async function playByKeys(page: Page, timeoutMs: number): Promise<{ swings: number; lunges: number; dives: number }> {
   const held = new Set<string>();
   const end = Date.now() + timeoutMs;
-  let swings = 0;
-  let swingDown = false;
+  const count = { swings: 0, lunges: 0, dives: 0 };
   let bits = -1;
+  let prev = 0;
   while (Date.now() < end) {
     const next = await nextHint(page, bits);
     if (next === null) break;
     bits = next;
-    for (const [bit, key] of KEYS) {
+    for (const [bit, key] of HOLD) {
       const want = (bits & bit) !== 0;
       if (want && !held.has(key)) { await page.keyboard.down(key); held.add(key); }
       if (!want && held.has(key)) { await page.keyboard.up(key); held.delete(key); }
     }
-    const swing = (bits & IN_SWING) !== 0;
-    if (swing && !swingDown) { await page.keyboard.press('Space'); swings++; }
-    swingDown = swing;
+    const rising = bits & ~prev;
+    if (rising & IN_DIVE) {
+      await page.keyboard.press('Space');
+      await page.keyboard.press('Space');
+      count.dives++;
+    } else if (rising & IN_LUNGE) {
+      await page.keyboard.press('Space');
+      count.lunges++;
+    }
+    const shot = PRESS.find(([bit]) => rising & bit);
+    if (shot) { await page.keyboard.press(shot[1]); count.swings++; }
+    prev = bits & (SHOT_BITS | IN_LUNGE | IN_DIVE);
   }
   for (const key of held) await page.keyboard.up(key);
-  return swings;
+  return count;
 }
 
-test('desktop keyboard: a whole match versus AI played with arrow keys and Space', async ({ page }) => {
+test('desktop keyboard: a whole match versus AI played with arrows, shot keys, Shift and Space', async ({ page }) => {
   test.setTimeout(900_000);
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -71,10 +92,10 @@ test('desktop keyboard: a whole match versus AI played with arrow keys and Space
   await expect(page.locator('#touch')).toBeHidden();
 
   const result = page.getByTestId('result');
-  const swings = await playByKeys(page, 840_000);
+  const { swings, lunges, dives } = await playByKeys(page, 840_000);
   await expect(result).toBeVisible();
-  console.log(`keyboard swings: ${swings}`);
-  const shots = await Promise.all(['直線', '斜線', '短球', '反角', '高球'].map(async (k) => Number(await page.locator(`[data-stat="${k}"]`).textContent())));
+  console.log(`keyboard swings: ${swings}, lunge presses: ${lunges}, dive double-taps: ${dives}`);
+  const shots = await Promise.all(['直線', '斜線', '短球', '高球', '殺球', '反角', '逆反角', '救球'].map(async (k) => Number(await page.locator(`[data-stat="${k}"]`).textContent())));
   const contacts = shots.reduce((a, b) => a + b, 0);
   console.log(`keyboard contacts: ${contacts}`);
   expect(contacts).toBeGreaterThanOrEqual(5);

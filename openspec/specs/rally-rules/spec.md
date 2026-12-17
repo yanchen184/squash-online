@@ -91,6 +91,15 @@
 - **WHEN** 干擾發生但擊球者在球到達前（容許 10 tick）跑不到擊球點
 - **THEN** 判 no let（`unreachable`），回合繼續
 
+### Requirement: 讓位鍵
+
+比賽回合中，對手的擊球回合按下弓步鍵，球員 SHALL 進入讓位（見人的物理規格），模擬 SHALL 發出 `{ type: 'clear', side }` 事件。讓位期間球員朝 3.4 m/s 加速遠離對手；遠離速度達到 1.2 m/s 後被判干擾時 SHALL 判 no let（`cleared`）。
+
+#### Scenario: 讓位後不被判 stroke
+
+- **WHEN** 球員讓位中遠離速度已達 1.2 m/s，對手揮拍時兩人仍在 0.85 m 內
+- **THEN** 判 no let（`cleared`），回合繼續
+
 ### Requirement: 確定性
 
 模擬 SHALL 為純函式 `step(state, inputs)`，不讀畫面、時間或全域亂數；同一種子與同一串輸入 SHALL 產生完全相同的狀態。

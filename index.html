@@ -12,6 +12,10 @@
 
   <div id="hud" class="hud" hidden>
     <div class="score" data-testid="score"></div>
+    <div class="meters" data-testid="meters" aria-label="體力與氣勢">
+      <div class="meter" data-meter="stamina"><span>體力</span><i><b id="stamina-bar"></b></i></div>
+      <div class="meter" data-meter="momentum"><span>氣勢</span><i><b id="momentum-bar"></b></i></div>
+    </div>
     <span id="ping" class="pill net" data-testid="ping" hidden>延遲 —</span>
     <button id="pause-btn" class="pill" type="button" aria-label="暫停">暫停</button>
   </div>
@@ -27,15 +31,28 @@
   <div id="touch" class="touch" data-testid="touch" hidden>
     <div class="stick-zone" data-testid="stick-zone"><div class="stick-base"><div class="stick-knob"></div></div></div>
     <div class="shot-pad">
+      <button type="button" data-shot="drive" class="swing" aria-label="抽球">抽球</button>
       <button type="button" data-shot="lob" aria-label="高球">高球</button>
+      <button type="button" data-shot="kill" aria-label="殺球">殺球</button>
       <button type="button" data-shot="drop" aria-label="短球">短球</button>
-      <button type="button" data-shot="cross" aria-label="斜線">斜線</button>
-      <button type="button" data-shot="swing" class="swing" aria-label="揮拍">揮拍</button>
+      <button type="button" data-shot="boast" aria-label="反角">反角</button>
+      <button type="button" data-shot="rboast" aria-label="逆反角">逆反角</button>
+      <button type="button" data-hold="variant" class="variant" aria-label="變化（按住）">變化</button>
+      <button type="button" data-shot="lunge" class="lunge" aria-label="弓步（連按兩下飛撲）">弓步</button>
     </div>
   </div>
 
   <div id="callcard" class="callcard" data-testid="call" role="status" hidden><strong id="call-title"></strong><span id="call-detail"></span></div>
-  <div id="timing" class="timing" data-testid="timing" aria-hidden="true" hidden></div>
+  <div id="timing" class="timing" data-testid="timing" aria-hidden="true" hidden>
+    <svg class="ring" viewBox="0 0 120 70" width="132" height="77">
+      <path class="track" d="M 12 60 A 48 48 0 0 1 108 60" />
+      <path id="ring-good" class="good" />
+      <path id="ring-perfect" class="perfect" />
+      <circle id="ring-mark" class="mark" r="5" />
+    </svg>
+    <strong id="timing-text"></strong>
+    <span id="timing-detail"></span>
+  </div>
 
   <section id="menu" class="sheet" data-testid="menu">
     <h1>迴牆對決</h1>
@@ -44,9 +61,10 @@
     <button type="button" id="online-btn" data-testid="online">線上對戰</button>
     <button type="button" data-start="practice">發球機練習</button>
     <button type="button" data-start="tutorial">教學</button>
+    <button type="button" data-go="help" data-testid="help-btn">操作說明</button>
     <button type="button" data-go="settings">設定</button>
-    <p class="keys" data-scheme="keys">方向鍵／WASD 移動，空白鍵／J 揮拍，Esc 暫停<br />擊球瞬間：不按＝直線、左右＝斜線、前＝短球、後＝高球</p>
-    <p class="keys" data-scheme="touch">左手拖曳搖桿移動，右手按揮拍<br />或直接按高球／短球／斜線鍵；靠側牆按短球＝反角</p>
+    <p class="keys" data-scheme="keys">方向鍵／WASD 移動，J 抽球 K 短球 L 高球 I 殺球 U 反角 O 逆反角<br />空白鍵弓步（連按兩下飛撲），按住 Shift 再擊球＝變化球，Esc 暫停</p>
+    <p class="keys" data-scheme="touch">左手拖曳搖桿移動，右手按球路鍵<br />按住「變化」再擊球＝變化球；弓步連按兩下＝飛撲</p>
   </section>
 
   <section id="difficulty" class="sheet" data-testid="difficulty" hidden>
@@ -55,6 +73,33 @@
     <button type="button" data-difficulty="easy"><span>簡單</span><small>反應慢、站位常偏、多打直線</small></button>
     <button class="primary" type="button" data-difficulty="normal"><span>普通</span><small>會回 T 點，看你站哪裡選球路</small></button>
     <button type="button" data-difficulty="hard"><span>困難</span><small>反應快、少失誤、專打你的空檔</small></button>
+    <button class="ghost" type="button" data-go="menu">返回</button>
+  </section>
+
+  <section id="help" class="sheet help" data-testid="help" hidden>
+    <h2>操作說明</h2>
+    <table class="controls">
+      <thead><tr><th>動作</th><th>鍵盤</th><th>觸控</th></tr></thead>
+      <tbody>
+        <tr><td>移動</td><td>方向鍵／WASD</td><td>左手搖桿</td></tr>
+        <tr><td>抽球</td><td>J</td><td>抽球</td></tr>
+        <tr><td>短球</td><td>K</td><td>短球</td></tr>
+        <tr><td>高球</td><td>L</td><td>高球</td></tr>
+        <tr><td>殺球</td><td>I</td><td>殺球</td></tr>
+        <tr><td>反角／逆反角</td><td>U／O</td><td>反角／逆反角</td></tr>
+        <tr><td>變化球</td><td>按住 Shift 再擊球</td><td>按住「變化」</td></tr>
+        <tr><td>弓步</td><td>空白鍵</td><td>弓步</td></tr>
+        <tr><td>飛撲</td><td>空白鍵連按兩下</td><td>弓步連按兩下</td></tr>
+        <tr><td>讓位</td><td>對手擊球時按空白鍵</td><td>對手擊球時按弓步</td></tr>
+      </tbody>
+    </table>
+    <ul class="tips">
+      <li>擊球瞬間按左右：選直線或斜線；按前後：調高低與深淺</li>
+      <li>時機圈金色區＝完美：球貼牆。靠牆或角落時金色區變窄；短球、殺球最窄，抽球、高球最寬</li>
+      <li>變化球花氣勢：切削、假動作短球、高球跳殺、欺敵。氣勢不足就打一般球</li>
+      <li>好球與長回合累積氣勢；衝刺、弓步、飛撲消耗體力，體力低會變慢、金色區變窄</li>
+      <li>發球：J 重發、K 切削、L 高吊、I 追身、U／O 角度發球，方向鍵微調</li>
+    </ul>
     <button class="ghost" type="button" data-go="menu">返回</button>
   </section>
 
@@ -113,7 +158,7 @@
 
   <section id="tutorial-done" class="sheet" data-testid="tutorial-done" hidden>
     <h1>教學完成</h1>
-    <p class="sub">移動、四種球路、計分與 Let 都會了</p>
+    <p class="sub">移動、六種球路、變化球、步法、發球與 Let 都會了</p>
     <button class="primary" type="button" data-go="difficulty">開始對戰</button>
     <button type="button" data-menu>回選單</button>
   </section>

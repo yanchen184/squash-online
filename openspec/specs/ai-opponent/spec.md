@@ -15,29 +15,81 @@ AI SHALL 只透過 `viewFor()` 取得球的位置、速度與旋轉、雙方位�
 - **WHEN** AI 決定這個 tick 的按鍵
 - **THEN** 它只收到 `CourtView`，輸出為與玩家相同格式的按鍵位元
 
-### Requirement: 三種難度參數
+### Requirement: 難度參數的意義
 
-`AI_PROFILES` SHALL 以五個參數定義難度：反應延遲（tick）、站位誤差（m）、移動執行率、揮拍時機誤差（tick）、戰術比例（依對手站位選球路的機率）。數值如下，越難反應越快、誤差越小、戰術越多：
-
-| 難度 | reaction | noise | duty | timingErr | tactics |
-|---|---|---|---|---|---|
-| easy | 16 | 0.4 | 0.68 | 6 | 0.2 |
-| normal | 12 | 0.25 | 0.78 | 4.2 | 0.55 |
-| hard | 8 | 0.14 | 0.86 | 3.2 | 0.85 |
-| 人類代理 `HUMAN_PROXY` | 14 | 0.3 | 0.8 | 4.6 | 0.3 |
-
-擊完球後 AI SHALL 讓開到離擊球點至少 1.8 m（`CLEAR_RADIUS`）的位置再回 T 點，減少 let。
+`AI_PROFILES` SHALL 以八個參數定義難度：反應延遲 reaction（tick）、站位誤差 noise（m）、移動執行率 duty、揮拍時機誤差 timingErr（tick）、戰術比例 tactics、變化球機率 variants、預判強度 read、讓位機率 clear。越難反應越快、誤差越小，其餘越高。
 
 #### Scenario: 難度單調
 
 - **WHEN** 比較 easy、normal、hard 的參數
 - **THEN** reaction、noise、timingErr 遞減，duty、tactics 遞增（`tests/selfplay-report.test.ts`）
 
-### Requirement: 人類代理對戰指標
+### Requirement: 三種難度數值
 
-`npm run selfplay` SHALL 讓人類代理對每個難度各跑 300 回合，輸出平均拍數、最長回合、雙方得分、AI 得分率、失誤收尾比例與 let／stroke／no let 次數。normal 的平均拍數 SHALL 落在 5 到 10 之間；AI 得分率 SHALL 隨難度遞增。
+難度與人類代理 SHALL 使用下表數值：
 
-#### Scenario: 跑 300 回合
+| 難度 | reaction | noise | duty | timingErr | tactics | variants | read | clear |
+|---|---|---|---|---|---|---|---|---|
+| easy | 16 | 0.4 | 0.7 | 5.5 | 0.25 | 0.05 | 0.2 | 0.25 |
+| normal | 12 | 0.25 | 0.8 | 3.6 | 0.55 | 0.2 | 0.5 | 0.55 |
+| hard | 8 | 0.14 | 0.88 | 2.2 | 0.85 | 0.55 | 0.85 | 0.85 |
+| 人類代理 `HUMAN_PROXY` | 14 | 0.3 | 0.8 | 4.6 | 0.3 | 0.1 | 0.3 | 0.4 |
 
-- **WHEN** 人類代理對 normal 跑 300 回合
-- **THEN** 平均拍數在 5 到 10 之間（實測 5.70），且 easy、normal、hard 的 AI 得分率依序遞增（實測 37.3%、51.0%、58.3%）
+#### Scenario: hard 的反應
+
+- **WHEN** hard AI 面對一顆沒有重複、沒有變化的球
+- **THEN** 8 tick（133 ms）後開始移動
+
+### Requirement: 選球路
+
+AI SHALL 用六顆球路鍵加方向鍵出球，依序判斷：
+1. 以 tactics 機率走戰術：對手上一球是鬆球（`loose`）且擊球點不在後場（z ≤ 7.6 m）時，偏向殺球與短球；對手站在後場（z > 6.4 m）時偏向短球、反角、殺球；對手站在前場（z < 4.8 m）時偏向高球與往後的抽球。
+2. 其餘依擊球點的區域（前場 z < 5.2、中場、後場 z > 7.6）加權隨機，六種球路都有權重。
+
+以 variants 機率，且氣勢足夠付變化球費用時，AI SHALL 按住變化鍵：抽球與殺球用切削（高於 1.45 m 時為扣殺），短球用偽裝，高球與兩種反角用欺敵。
+
+#### Scenario: 攻擊鬆球
+
+- **WHEN** 對手回出鬆球、AI 在中前場擊球且走戰術
+- **THEN** AI 選殺球或短球的權重合計為 6/10
+
+### Requirement: 預判重複套路
+
+AI SHALL 記住對手最近 6 球與 6 個發球。對手這一球（或這一發）的種類在他前 3 球（或前 3 發）中所佔比例為 repeat 時，反應延遲 SHALL 為 `reaction × (1 − 0.45 × read × repeat)`；對手打偽裝或欺敵變化球時延遲 SHALL 加 9 tick，站位誤差乘 1.8。等球時 AI SHALL 依對手最近 4 球中短球（短球、殺球、兩種反角）的比例調整站位：T 點往前移 `(短球比例 − 0.4) × read × 1.4` m。
+
+#### Scenario: 重複的發球
+
+- **WHEN** hard AI 面對的前三發都是高吊，第四發又是高吊
+- **THEN** 第四發的反應延遲為 8 × (1 − 0.45 × 0.85) ≈ 4.9 tick
+
+### Requirement: 發球選擇
+
+AI SHALL 用全部五種發球，基礎權重高吊 3、重發 2、切削 1.6、追身 1.4、角度 1.2；上一發的權重 SHALL 乘上 `1 − tactics × 0.8`，越難越少重複。25% 機率左偏、25% 右偏、20% 加長。
+
+#### Scenario: hard 避免重複發球
+
+- **WHEN** hard 剛發完高吊
+- **THEN** 下一發選高吊的權重降為 3 × 0.32
+
+### Requirement: 步法
+
+AI 判斷走路打不到、但弓步或飛撲範圍內可以在揮拍時刻前觸及時，SHALL 先按弓步鍵或飛撲鍵再揮拍。等球時若與對手距離小於 1.44 m（`0.8 × CLEAR_RADIUS`），每 tick 以 `clear × 0.1` 的機率按讓位鍵，之後冷卻 40 tick；否則走向等球點，與對手距離小於 1.8 m（`CLEAR_RADIUS`）時改往遠離對手的方向走 1.5 m。
+
+#### Scenario: 遠球用弓步
+
+- **WHEN** 球的落點在 AI 走路範圍外、弓步範圍內
+- **THEN** AI 先送出弓步鍵，再送出球路鍵
+
+### Requirement: AI 對 AI 指標
+
+`npm run selfplay` SHALL 讓同難度 AI 互打各 200 分（seed 11），並讓人類代理對每個難度各跑 300 回合，結果寫入 `tmp/ai-metrics.md`。AI 對 AI 時，每種難度 SHALL 滿足：任一球路（含發球）不超過全部擊球的 40%；六種球路都出現；五種發球、變化球、弓步、飛撲都出現；normal 與 hard 的平均拍數高於 easy；變化球次數 easy < normal < hard；hard 的每拍失誤率低於 easy。人類代理對 normal 的平均拍數 SHALL 在 5 到 10 之間，且人類代理的得分 SHALL 隨難度遞減。
+
+#### Scenario: 同難度互打 200 分
+
+- **WHEN** 跑 `npm run selfplay`
+- **THEN** 實測 easy／normal／hard 平均拍數 4.37／6.78／7.61，最高佔比球路 22%／17%／16%，變化球 32／208／325 次，弓步 69／139／141 次，飛撲 109／159／178 次
+
+#### Scenario: 人類代理對三種難度
+
+- **WHEN** 人類代理對三種難度各跑 300 回合
+- **THEN** 實測平均拍數 5.38／6.25／6.66，AI 得分率 36.7%／55.7%／68.3%
