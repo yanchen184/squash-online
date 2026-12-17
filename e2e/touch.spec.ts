@@ -123,7 +123,7 @@ for (const phone of PHONES) {
 
     test('menu to a point played with the stick and shot buttons', async ({ page }) => {
       const errors = trackErrors(page);
-      await page.goto('/?touchpilot');
+      await page.goto('/?touchpilot&controls=advanced');
       await expect(page.getByTestId('menu')).toBeVisible();
       await expect(page.locator('#menu .keys[data-scheme="touch"]')).toBeVisible();
       await page.screenshot({ path: `docs/images/${phone.shot}-menu.png` });
@@ -165,7 +165,7 @@ test.describe('Pixel 7 full match', () => {
 
   test('menu, a whole match versus AI to the result, rematch screen fits', async ({ page }) => {
     const errors = trackErrors(page);
-    await page.goto('/?autopilot&speed=8');
+    await page.goto('/?autopilot&speed=8&controls=advanced');
     await page.getByRole('button', { name: '對戰 AI' }).tap();
     await page.getByRole('button', { name: /^普通/ }).tap();
     await expect(page.getByTestId('touch')).toBeVisible();
@@ -187,7 +187,7 @@ test.describe('iPhone 13 tutorial and settings', () => {
 
   test('tutorial speaks touch, settings keep the sound and music switches', async ({ page }) => {
     const errors = trackErrors(page);
-    await page.goto('/');
+    await page.goto('/?controls=advanced');
     await page.getByRole('button', { name: '設定' }).tap();
     await page.getByRole('switch', { name: '音樂' }).tap();
     await expect(page.getByRole('switch', { name: '音樂' })).not.toBeChecked();

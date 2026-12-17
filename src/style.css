@@ -1,7 +1,7 @@
 :root { color-scheme: dark; font: 100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #10141c; color: #f2f4f8; }
-#court { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#court { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
   padding: max(12px, env(safe-area-inset-top)) 16px 12px; pointer-events: none; }
 .hud > * { pointer-events: auto; }
@@ -92,6 +92,8 @@ button.link { min-height: 32px; padding: 0 10px; font-size: 0.85rem; background:
 .controls th { font-size: 0.75rem; color: #9aa3b4; font-weight: 600; padding: 4px 6px; }
 .controls td { padding: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .controls td:first-child { font-weight: 600; white-space: nowrap; }
+.help h3 { margin: 4px 0 0; font-size: 0.9rem; text-align: left; color: #f2f4f8; }
+.simple-tips b { color: #f2f4f8; }
 .tips { margin: 0; padding-left: 18px; text-align: left; font-size: 0.82rem; color: #c8d0de; display: flex; flex-direction: column; gap: 4px; }
 .timing.pop { animation: pop 600ms ease-out forwards; }
 @keyframes pop { 0% { opacity: 0; transform: translate(-50%, 6px) scale(0.9); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1); }
@@ -123,6 +125,18 @@ a.button[hidden], .stack[hidden], .error[hidden], .net[hidden], .net-banner[hidd
   background: rgba(60, 24, 24, 0.85); backdrop-filter: blur(16px); font-weight: 600; text-align: center; width: max-content;
   max-width: calc(100vw - 32px); }
 html[data-scheme="touch"] [data-scheme="keys"], html:not([data-scheme="touch"]) [data-scheme="touch"] { display: none; }
+html[data-controls="simple"] [data-controls="advanced"], html:not([data-controls="simple"]) [data-controls="simple"] { display: none; }
+/* Slingshot preview: drawn over the court while a finger pulls; it never takes input. */
+.pull { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; opacity: 0; transition: opacity 120ms ease-out; }
+.pull[data-active="true"] { opacity: 1; transition: none; }
+.pull-zone { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.5; stroke-dasharray: 5 6; }
+.pull-zone-2 { stroke: rgba(255, 255, 255, 0.18); }
+.pull-shaft { stroke-linecap: round; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)); }
+.pull-arc { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 6; }
+.pull-label { fill: #f2f4f8; font-size: 15px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(16, 20, 28, 0.85); stroke-width: 4px; }
+.pull-root { transition: opacity 240ms ease-out, transform 240ms ease-out; transform-box: fill-box; }
+.pull-root.released { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .pull, .pull-root { transition: opacity 120ms linear; } }
 .touch { position: fixed; inset: 0; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .touch[hidden] { display: none; }
 .stick-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 62%; pointer-events: auto; touch-action: none; }

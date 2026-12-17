@@ -18,6 +18,8 @@ export interface Lesson {
   readonly instruction: string;
   /** The same instruction worded for the on-screen stick and buttons. */
   readonly touchInstruction: string;
+  /** The same instruction for simple controls: tap the floor to run, pull and release to swing. */
+  readonly simpleInstruction: string;
   readonly mode: Mode;
   /** Checklist items the lesson needs, each ticked by one matching play. */
   readonly items: readonly string[];
@@ -38,25 +40,32 @@ const SERVE_KEY: Record<ServeKind, ShotKey> = { lob: 'lob', hard: 'drive', slice
 export const LESSONS: readonly Lesson[] = [
   { kind: 'move', title: '移動與擊球', mode: 'practice', items: [],
     instruction: '用方向鍵走到綠圈，再按 J 把發球機的球打回前牆 3 次',
-    touchInstruction: '拖曳左下搖桿走到綠圈，再按抽球把發球機的球打回前牆 3 次' },
+    touchInstruction: '拖曳左下搖桿走到綠圈，再按抽球把發球機的球打回前牆 3 次',
+    simpleInstruction: '點地板跑到綠圈。球來時按住往前牆方向拉、放開就擊球，打回前牆 3 次' },
   { kind: 'shots', title: '六種球路', mode: 'practice', items: SHOT_ITEMS,
     instruction: 'J 抽球、K 短球、L 高球、I 殺球、U 反角、O 逆反角，各打一次。擊球時按左右選直線或斜線',
-    touchInstruction: '抽球、短球、高球、殺球、反角、逆反角鍵各打一次。擊球時推搖桿左右選直線或斜線' },
+    touchInstruction: '抽球、短球、高球、殺球、反角、逆反角鍵各打一次。擊球時推搖桿左右選直線或斜線',
+    simpleInstruction: '往哪拉球就往哪飛；拉越快球越快，拉越遠球越高。輕拉慢放＝短球、短拉快甩＝殺球、拉中段＝抽球、拉到底＝高球、往側邊拉＝反角／逆反角' },
   { kind: 'variant', title: '變化球', mode: 'practice', items: ['variant'],
     instruction: '氣勢條已滿。按住 Shift 再按任一球路鍵，打出一次變化球（切削、假動作短球、跳殺或欺敵）',
-    touchInstruction: '氣勢條已滿。按住「變化」再按任一球路鍵，打出一次變化球' },
+    touchInstruction: '氣勢條已滿。按住「變化」再按任一球路鍵，打出一次變化球',
+    simpleInstruction: '氣勢條已滿。氣勢滿時拉出去擊球，會自動打出變化球（切削、假動作短球、跳殺或欺敵）' },
   { kind: 'footwork', title: '弓步與飛撲', mode: 'practice', items: ['lunge', 'dive'],
     instruction: '球離你一步多時，按空白鍵弓步去接；更遠的低球連按兩下空白鍵飛撲。各接到一次',
-    touchInstruction: '球離你一步多時按弓步去接；更遠的低球連按兩下弓步飛撲。各接到一次' },
+    touchInstruction: '球離你一步多時按弓步去接；更遠的低球連按兩下弓步飛撲。各接到一次',
+    simpleInstruction: '球離你一步多時直接拉出去擊球，會自動弓步；更遠的低球會自動飛撲。各接到一次' },
   { kind: 'serves', title: '五種發球', mode: 'match', items: SERVE_ITEMS.map((k) => `serve:${k}`),
     instruction: '發球時 J 重發、K 切削、L 高吊、I 追身、U 角度，各發一次。方向鍵可微調',
-    touchInstruction: '發球時抽球＝重發、短球＝切削、高球＝高吊、殺球＝追身、反角＝角度，各發一次' },
+    touchInstruction: '發球時抽球＝重發、短球＝切削、高球＝高吊、殺球＝追身、反角＝角度，各發一次',
+    simpleInstruction: '發球也用拉的：拉中段＝重發、輕拉慢放＝切削、拉到底＝高吊、短拉快甩＝追身、往側邊拉＝角度，各發一次' },
   { kind: 'clear', title: '讓位', mode: 'match', items: ['clear'],
     instruction: '對手擊球時按空白鍵，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke',
-    touchInstruction: '對手擊球時按弓步，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke' },
+    touchInstruction: '對手擊球時按弓步，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke',
+    simpleInstruction: '站在對手旁邊等他擊球。你擋到他時會自動讓位，讓位不擋路，就不會被判 Stroke' },
   { kind: 'let', title: '計分與 Let', mode: 'match', items: [],
     instruction: '對手擋在你身後，你揮拍會打到他。按 J 揮拍，看裁判怎麼判；再打完一分',
-    touchInstruction: '對手擋在你身後，你揮拍會打到他。按抽球，看裁判怎麼判；再打完一分' },
+    touchInstruction: '對手擋在你身後，你揮拍會打到他。按抽球，看裁判怎麼判；再打完一分',
+    simpleInstruction: '對手擋在你身後，你揮拍會打到他。拉出去擊球，看裁判怎麼判；再打完一分' },
 ];
 
 export interface Progress {
@@ -119,14 +128,23 @@ export function progressText(lesson: number, p: Progress, scheme: ControlScheme 
   const l = LESSONS[lesson]!;
   if (l.kind === 'move') return p.reached ? `回擊 ${Math.min(p.hits, MOVE_HITS)}／${MOVE_HITS}` : '走到綠圈';
   if (l.kind === 'let') {
-    if (!p.letSeen) return scheme === 'touch' ? '按抽球' : '按 J 揮拍';
+    if (!p.letSeen) return LET_PROMPT[scheme];
     return p.pointPlayed ? '完成' : '11 分先到者贏一局，三局兩勝。打完這一分';
   }
   return l.items.map((i) => `${p.done.includes(i) ? '✓' : '○'} ${ITEM_TEXT[i]}`).join('　');
 }
 
-/** Which controls the wording refers to. */
-export type ControlScheme = 'keys' | 'touch';
+/** Which controls the wording refers to: keyboard, the on-screen stick and buttons, or simple tap-and-pull. */
+export type ControlScheme = 'keys' | 'touch' | 'simple';
+
+const LET_PROMPT: Record<ControlScheme, string> = { keys: '按 J 揮拍', touch: '按抽球', simple: '拉出去擊球' };
+
+/** The lesson's instruction worded for a control scheme. */
+export function instructionFor(lesson: Lesson, scheme: ControlScheme): string {
+  if (scheme === 'touch') return lesson.touchInstruction;
+  if (scheme === 'simple') return lesson.simpleInstruction;
+  return lesson.instruction;
+}
 
 /** Let lesson scene: the opponent's ball comes back down the right; the opponent stands inside the player's swing space. */
 export function stagedLet(base: MatchState): MatchState {
@@ -285,7 +303,7 @@ export class TutorialRun {
       lesson: i,
       count: LESSONS.length,
       title: lesson.title,
-      instruction: scheme === 'touch' ? lesson.touchInstruction : lesson.instruction,
+      instruction: instructionFor(lesson, scheme),
       progress: progressText(i, this.progress, scheme),
       complete: this.gapMs >= 0,
       finished: this.finished,

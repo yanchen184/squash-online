@@ -6,11 +6,13 @@ import { LocalSession } from './game/local';
 import { callCard, outCard, tinCard, type CallCard } from './game/referee';
 import { LINE_TARGETS, stageLineTest, type LineTarget } from './game/linetest';
 import type { Frame } from './game/session';
-import { CHARACTER_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
+import { CHARACTER_CHOICES, CONTROLS_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
 import { isWeather, resolveWeather, WEATHER_LABELS, type WeatherId } from './game/weather';
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
+import { SimpleControls, type SimpleView } from './game/simple';
+import { PullView } from './game/pullview';
 import { OnlineController } from './online/controller';
 import { hitstopFrames, STROKES, strokeOf } from './render/motion';
 import type { EffectName } from './effects/catalog';
@@ -61,7 +63,27 @@ Object.defineProperty(window, '__wallrallyArt', {
 });
 const sfx = new Sfx();
 const touchEl = $('#touch');
-const input = new CombinedInput([new Keyboard(), new TouchControls(touchEl, () => sfx.unlock())]);
+/** Pull length in px that counts as a full pull: about a third of the short screen side. */
+function pullRadius(): number {
+  return Math.min(140, Math.max(90, Math.min(window.innerWidth, window.innerHeight) * 0.3));
+}
+
+function simpleView(): SimpleView | null {
+  if (!run) return null;
+  const s = run.kind === 'tutorial' ? run.tutorial.state : run.session.state;
+  return s ? { s, me: viewer() } : null;
+}
+
+const pullSvg = document.querySelector<SVGSVGElement>('#pull');
+if (!pullSvg) throw new Error('missing element #pull');
+const simple = new SimpleControls(canvas, scene, new PullView(pullSvg), {
+  view: simpleView,
+  canTap: (type) => type === 'mouse' || settings.controls === 'simple',
+  canPull: () => settings.controls === 'simple',
+  radius: pullRadius,
+  onPress: () => sfx.unlock(),
+});
+const input = new CombinedInput([new Keyboard(), new TouchControls(touchEl, () => sfx.unlock()), simple]);
 
 type Run =
   | { kind: 'match'; difficulty: Difficulty; session: LocalSession }
@@ -86,9 +108,14 @@ let scheme: ControlScheme = window.matchMedia('(pointer: coarse)').matches ? 'to
 const TOUCH_BAND_PX = 270;
 
 function layoutTouch(): void {
-  touchEl.hidden = hud.hidden || scheme !== 'touch';
+  touchEl.hidden = hud.hidden || scheme !== 'touch' || settings.controls === 'simple';
   const portrait = window.innerHeight > window.innerWidth;
   scene.setBottomInset(!touchEl.hidden && portrait ? TOUCH_BAND_PX : 0);
+}
+
+/** Tutorial wording: touch play in simple mode reads as tap-and-pull. */
+function tutorialScheme(): ControlScheme {
+  return scheme === 'touch' && settings.controls === 'simple' ? 'simple' : scheme;
 }
 
 function setScheme(next: ControlScheme): void {
@@ -106,9 +133,11 @@ function storage(): Storage | null {
 }
 
 const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const stored = parseSettings(storage()?.getItem(SETTINGS_KEY) ?? null, defaultSettings(prefersReduced));
+const coarse = window.matchMedia('(pointer: coarse)').matches;
+const stored = parseSettings(storage()?.getItem(SETTINGS_KEY) ?? null, defaultSettings(prefersReduced, coarse));
 let settings: Settings = {
   ...stored,
+  controls: oneOf(CONTROLS_CHOICES, params.get('controls')) ?? stored.controls,
   court: oneOf(COURT_CHOICES, params.get('court')) ?? stored.court,
   character: oneOf(CHARACTER_CHOICES, params.get('player')) ?? stored.character,
 };
@@ -126,6 +155,9 @@ function applySettings(next: Settings): void {
   $<HTMLSelectElement>('#set-court').value = next.court;
   $<HTMLSelectElement>('#set-weather').value = next.weather;
   $<HTMLSelectElement>('#set-character').value = next.character;
+  $<HTMLSelectElement>('#set-controls').value = next.controls;
+  document.documentElement.dataset.controls = next.controls;
+  layoutTouch();
   scene.setArt({ court: next.court, character: next.character }, 0);
   storage()?.setItem(SETTINGS_KEY, JSON.stringify(next));
 }
@@ -393,7 +425,7 @@ function frameOf(r: Run, dt: number): Frame | null {
 }
 
 function updateCoach(r: Extract<Run, { kind: 'tutorial' }>): void {
-  const v = r.tutorial.view(scheme);
+  const v = r.tutorial.view(tutorialScheme());
   $('#coach-step').textContent = `教學 ${v.lesson + 1}／${v.count}`;
   $('#coach-title').textContent = v.title;
   $('#coach-text').textContent = v.instruction;
@@ -443,6 +475,9 @@ $<HTMLSelectElement>('#set-weather').addEventListener('change', (e) => {
 $<HTMLSelectElement>('#set-court').addEventListener('change', (e) =>
   applySettings({ ...settings, court: oneOf(COURT_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.court }),
 );
+$<HTMLSelectElement>('#set-controls').addEventListener('change', (e) =>
+  applySettings({ ...settings, controls: oneOf(CONTROLS_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.controls }),
+);
 $<HTMLSelectElement>('#set-character').addEventListener('change', (e) =>
   applySettings({ ...settings, character: oneOf(CHARACTER_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.character }),
 );
@@ -472,7 +507,17 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   run.session.reset(t.state);
   return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
 }
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState };
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
+  simple: () => simple.info,
+  screenOf: (x: number, z: number, y = 0) => scene.screenOf(x, z, y),
+  view: () => {
+    const v = simpleView();
+    if (!v) return null;
+    const me = v.s.players[v.me];
+    const them = v.s.players[v.me === 0 ? 1 : 0];
+    return { me: v.me, phase: v.s.phase, x: me.x, z: me.z, swingT: me.swingT, ox: them.x, oz: them.z, ball: { ...v.s.ball.p }, lastHitter: v.s.ball.lastHitter, score: v.s.score };
+  },
+};
 
 window.addEventListener('pointerdown', (e) => {
   sfx.unlock();
