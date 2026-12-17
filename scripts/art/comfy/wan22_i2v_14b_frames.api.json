@@ -1,0 +1,206 @@
+{
+ "1": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "1l": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+   "strength_model": 1.0
+  }
+ },
+ "1s": {
+  "class_type": "ModelSamplingSD3",
+  "inputs": {
+   "model": [
+    "1l",
+    0
+   ],
+   "shift": 5.0
+  }
+ },
+ "2": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "2l": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "2",
+    0
+   ],
+   "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+   "strength_model": 1.0
+  }
+ },
+ "2s": {
+  "class_type": "ModelSamplingSD3",
+  "inputs": {
+   "model": [
+    "2l",
+    0
+   ],
+   "shift": 5.0
+  }
+ },
+ "3": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+   "type": "wan",
+   "device": "default"
+  }
+ },
+ "4": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "wan_2.1_vae.safetensors"
+  }
+ },
+ "5": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "3",
+    0
+   ],
+   "text": "flat 2D pixel art video game sprite, crisp square pixels, dark outline, flat colours, plain solid bright green background, static camera, no camera movement, the character stays centred on the same spot with feet on the same ground line, a stocky muscular man with short black hair in a black polo shirt with orange trim, black shorts, holding an orange squash racket in his right hand, side view facing right, he runs in place with a fast running cycle, knees lifting high, legs alternating, arms pumping, he keeps gripping the same racket in his right hand the whole time, smooth looping motion"
+  }
+ },
+ "6": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "3",
+    0
+   ],
+   "text": "blurry, smooth shading, gradient, 3d render, realistic, photo, camera pan, zoom, moving background, scenery, floor, shadow, text, watermark, extra limbs, extra racket, deformed hands, morphing, character walking off screen"
+  }
+ },
+ "12": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "start.png"
+  }
+ },
+ "7": {
+  "class_type": "WanImageToVideo",
+  "inputs": {
+   "positive": [
+    "5",
+    0
+   ],
+   "negative": [
+    "6",
+    0
+   ],
+   "vae": [
+    "4",
+    0
+   ],
+   "width": 672,
+   "height": 576,
+   "length": 33,
+   "batch_size": 1,
+   "start_image": [
+    "12",
+    0
+   ]
+  }
+ },
+ "8": {
+  "class_type": "KSamplerAdvanced",
+  "inputs": {
+   "model": [
+    "1s",
+    0
+   ],
+   "add_noise": "enable",
+   "noise_seed": 7,
+   "steps": 4,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "positive": [
+    "7",
+    0
+   ],
+   "negative": [
+    "7",
+    1
+   ],
+   "latent_image": [
+    "7",
+    2
+   ],
+   "start_at_step": 0,
+   "end_at_step": 2,
+   "return_with_leftover_noise": "enable"
+  }
+ },
+ "8b": {
+  "class_type": "KSamplerAdvanced",
+  "inputs": {
+   "model": [
+    "2s",
+    0
+   ],
+   "add_noise": "disable",
+   "noise_seed": 7,
+   "steps": 4,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "positive": [
+    "7",
+    0
+   ],
+   "negative": [
+    "7",
+    1
+   ],
+   "latent_image": [
+    "8",
+    0
+   ],
+   "start_at_step": 2,
+   "end_at_step": 4,
+   "return_with_leftover_noise": "disable"
+  }
+ },
+ "9": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "8b",
+    0
+   ],
+   "vae": [
+    "4",
+    0
+   ]
+  }
+ },
+ "11": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "9",
+    0
+   ],
+   "filename_prefix": "pixelpilot/example"
+  }
+ }
+}
