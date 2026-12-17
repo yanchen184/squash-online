@@ -7,6 +7,7 @@ import { chromium } from '@playwright/test';
 const BASE = process.env.BASE_URL ?? 'https://squash.yanchen.app';
 const LOBBY = process.env.LOBBY_URL ?? 'https://game.yanchen.app';
 const OUT = process.env.OUT_DIR ?? 'docs/images/prod';
+const CARD_URL = 'https://squash.yanchen.app/';
 const password = `Test-${randomUUID()}`;
 const stamp = Date.now();
 
@@ -47,7 +48,7 @@ async function fromLobbyCard(page) {
   await play.scrollIntoViewIfNeeded();
   const [tab] = await Promise.all([page.context().waitForEvent('page'), play.click()]);
   await tab.waitForLoadState('load');
-  if (tab.url() !== `${BASE}/`) throw new Error(`lobby card opened ${tab.url()}`);
+  if (tab.url() !== CARD_URL) throw new Error(`lobby card opened ${tab.url()}`);
   return tab;
 }
 
@@ -59,7 +60,7 @@ try {
   await shot(host.page, 'lobby');
   const hostTab = await fromLobbyCard(host.page);
   const guestTab = await fromLobbyCard(guest.page);
-  log(`both lobby cards opened ${BASE}/`);
+  log(`both lobby cards opened ${CARD_URL}`);
   for (const tab of [hostTab, guestTab]) tab.on('pageerror', (e) => host.errors.push(String(e)));
 
   await hostTab.goto(`${BASE}/?autopilot&online=1`);
