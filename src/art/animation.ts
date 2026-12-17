@@ -40,6 +40,8 @@ export interface PlayerSheetTable {
   cellWidth: number;
   cellHeight: number;
   anchor: { x: number; y: number };
+  /** 幀表自訂的每公尺像素數；null 時用預設值 */
+  pixelsPerMeter?: number | null;
   facings: Facing[];
   states: Record<PlayerState, StateSheet>;
 }

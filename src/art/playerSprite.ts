@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { type AnimInput, type FrameSelection, type PlayerState, playbackRate, selectFrame } from './animation';
 import { resolveFrame, statesWithFrames } from './fallback';
 import { type LoadedImage, PLAYER_TABLES, type PlayerId, isPixelArt, loadImage } from './assets';
-import { SPRITE_PIXELS_PER_METER } from './court/dimensions';
+import { PIXEL_SPRITE_PIXELS_PER_METER, SPRITE_PIXELS_PER_METER } from './court/dimensions';
 import { kitSpecOf, recolorPixels } from './kits';
 import { bitmapToCanvas, canvasTexture } from './court/textures';
 
@@ -78,7 +78,8 @@ export class PlayerSprite {
   private applyTableGeometry(): void {
     const table = PLAYER_TABLES[this.player];
     this.sprite.center.set(table.anchor.x / table.cellWidth, 1 - table.anchor.y / table.cellHeight);
-    this.base.set(table.cellWidth / SPRITE_PIXELS_PER_METER, table.cellHeight / SPRITE_PIXELS_PER_METER);
+    const ppm = table.pixelsPerMeter ?? (isPixelArt(this.player) ? PIXEL_SPRITE_PIXELS_PER_METER : SPRITE_PIXELS_PER_METER);
+    this.base.set(table.cellWidth / ppm, table.cellHeight / ppm);
     this.sprite.scale.set(this.base.x, this.base.y, 1);
   }
 

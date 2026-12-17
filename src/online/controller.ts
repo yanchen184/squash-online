@@ -1,4 +1,6 @@
+import { characterOf, type CharacterId } from '../game/characters';
 import type { WeatherId } from '../game/weather';
+import { CharacterPicker } from '../ui/characterPicker';
 import { isRoomCode, RECONNECT_GRACE_MS, type SeatInfo, type ServerMessage } from '../net/protocol';
 import { aiInput, createAi, HUMAN_PROXY, viewFor, type AiMemory } from '../sim/ai';
 import type { Side } from '../sim/types';
@@ -18,7 +20,11 @@ export type OnlineSheet = 'online' | 'room';
 export interface OnlineHost {
   show(sheet: OnlineSheet | null): void;
   /** The match started (or resumed after a reconnect): render `session` from now on. */
-  play(session: OnlineSession, weather: WeatherId): void;
+  play(session: OnlineSession, weather: WeatherId, characters: [CharacterId, CharacterId]): void;
+  /** 玩家上次選的角色，進房後預設送出 */
+  character(): CharacterId;
+  /** 玩家在房內換了角色，存回設定 */
+  pickCharacter(character: CharacterId): void;
   /** 建房時決定的天氣，會傳給房內兩位玩家 */
   roomWeather(): WeatherId;
   /** The server ended the match. */
@@ -35,6 +41,7 @@ export interface OnlineInfo {
   readonly status: 'idle' | 'open' | 'retrying' | 'closed';
   readonly rtt: number;
   readonly names: [string, string];
+  readonly characters: [CharacterId | null, CharacterId | null];
   readonly result: { winner: Side; reason: 'score' | 'forfeit' } | null;
 }
 
@@ -52,8 +59,13 @@ export class OnlineController {
   private seats: [SeatInfo | null, SeatInfo | null] = [null, null];
   private lastResult: OnlineInfo['result'] = null;
   private peerAwayUntil = 0;
+  private readonly picker: CharacterPicker;
 
   constructor(private readonly host: OnlineHost, private readonly autopilot: boolean) {
+    this.picker = new CharacterPicker($('#room-cards'), host.character(), (character) => {
+      this.host.pickCharacter(character);
+      this.client?.send({ t: 'pick', character });
+    }, 'room-pick');
     $('#create-room').addEventListener('click', () => void this.create());
     $<HTMLFormElement>('#join-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -76,7 +88,8 @@ export class OnlineController {
 
   info(): OnlineInfo {
     const names: [string, string] = [this.seats[0]?.name ?? '', this.seats[1]?.name ?? ''];
-    return { code: this.code, seat: this.seat, phase: this.phase, status: this.status, rtt: this.client?.rtt ?? -1, names, result: this.lastResult };
+    const characters: OnlineInfo['characters'] = [this.seats[0]?.character ?? null, this.seats[1]?.character ?? null];
+    return { code: this.code, seat: this.seat, phase: this.phase, status: this.status, rtt: this.client?.rtt ?? -1, names, characters, result: this.lastResult };
   }
 
   /** Opens the online sheet; joins `room` right away when given and signed in. */
@@ -170,6 +183,8 @@ export class OnlineController {
       case 'welcome':
         this.seat = m.seat;
         this.session?.reset();
+        this.picker.value = this.host.character();
+        this.client?.send({ t: 'pick', character: this.picker.value });
         return;
       case 'lobby':
         this.seats = m.seats;
@@ -189,7 +204,7 @@ export class OnlineController {
           this.lastResult = null;
         }
         this.phase = 'playing';
-        this.host.play(this.session, m.weather);
+        this.host.play(this.session, m.weather, m.characters);
         return;
       case 'state':
         if (this.seat === null || !this.session) return;
@@ -260,10 +275,20 @@ export class OnlineController {
       const li = $(`[data-testid="seat-${side}"]`);
       const s = this.seats[side];
       const you = side === this.seat ? '（你）' : '';
-      li.textContent = s ? `${s.name}${you}　${!s.connected ? '斷線中' : s.ready ? '已準備' : '未準備'}` : '等待對手加入…';
+      li.replaceChildren();
+      if (s) {
+        const who = document.createElement('span');
+        const character = characterOf(s.character);
+        who.className = 'who';
+        who.style.setProperty('--accent', character.color);
+        who.textContent = character.name;
+        li.append(`${s.name}${you}　`, who, `　${!s.connected ? '斷線中' : s.ready ? '已準備' : '未準備'}`);
+      } else li.textContent = '等待對手加入…';
       li.dataset.ready = String(Boolean(s?.ready));
+      li.dataset.character = s?.character ?? '';
     }
     const mine = this.seat === null ? null : this.seats[this.seat];
+    this.picker.disabled = !mine || mine.ready;
     $('#ready').textContent = mine?.ready ? '取消準備' : '準備';
     $<HTMLButtonElement>('#ready').disabled = this.seat === null;
   }

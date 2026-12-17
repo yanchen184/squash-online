@@ -85,6 +85,7 @@ test('desktop keyboard: a whole match versus AI played with arrows, shot keys, S
   await page.goto('/?touchpilot');
   await expect(async () => {
     await page.getByRole('button', { name: '對戰 AI' }).click();
+    await page.getByTestId('pick-next').click();
     await expect(page.getByTestId('difficulty')).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await page.getByRole('button', { name: /^簡單/ }).click();

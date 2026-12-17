@@ -8,17 +8,17 @@
 
 ### Requirement: 球場與角色選擇
 
-設定頁 SHALL 提供球場（`club` 木地板俱樂部、`glass` 玻璃展示場）與角色（`kai`、`mira`）兩個選單，預設 `club`、`kai`，存在 localStorage；網址參數 `?court=` 與 `?player=` 可覆寫。自己的球員用選到的角色，對手用另一位角色。
+設定頁 SHALL 提供球場選單（`club` 木地板俱樂部、`glass` 玻璃展示場），預設 `club`；角色在選角畫面選（見 characters 規格），預設 `dada`。兩者存在 localStorage；網址參數 `?court=` 與 `?player=` 可覆寫。
 
 #### Scenario: 切換後重新整理
 
-- **WHEN** 在設定頁選 `glass` 與 `mira` 後重新整理
-- **THEN** 設定頁仍顯示 `glass` 與 `mira`，`window.__wallrallyArt` 回報 `court: 'glass'`、`character: 'mira'`
+- **WHEN** 在設定頁選 `glass`、在選角畫面選 `baobo` 後重新整理
+- **THEN** `window.__wallrallyArt` 回報 `court: 'glass'`、`character: 'baobo'`，選角畫面預設選包柏
 
 #### Scenario: 非法設定值
 
 - **WHEN** localStorage 存的球場、角色不在選項內
-- **THEN** 退回預設值 `club`、`kai`；網址參數不在選項內時忽略該參數，沿用已存設定
+- **THEN** 退回預設值 `club`、`dada`；網址參數不在選項內時忽略該參數，沿用已存設定
 
 ### Requirement: 美術球場分層
 
@@ -49,7 +49,7 @@
 
 ### Requirement: 缺幀退回同角色最接近狀態
 
-當某角色某狀態某朝向沒有幀時，SHALL 依退回表找同一角色已有的狀態：`dive` → `lunge` → `swing_fore` → `swing_back` → `shuffle` → `idle`；`lunge` → `swing_fore` → `swing_back` → `shuffle` → `idle`；`swing_fore` ↔ `swing_back` → `idle`；`serve` → `swing_fore` → `idle`；`celebrate`、`dejected` → `idle`；`run` ↔ `shuffle` → `idle`。每個候選先試原朝向，再試左右鏡像。SHALL NOT 使用另一位角色的幀。退回只讀幀表，補上素材並重新產生 `<player>.json` 後自動改用新幀，不需改程式。
+當某角色某狀態某朝向沒有幀時，SHALL 依退回表找同一角色已有的狀態：`dive` → `lunge` → `swing_fore` → `swing_back` → `shuffle` → `idle`；`lunge` → `swing_fore` → `swing_back` → `shuffle` → `idle`；`swing_fore` ↔ `swing_back` → `idle`；`serve` → `swing_fore` → `idle`；`celebrate`、`dejected` → `idle`；`run` ↔ `shuffle` → `idle`。每個候選先試原朝向，再試左右鏡像。SHALL NOT 使用另一位角色的幀（整份幀表都還沒交的角色除外，見 characters「缺圖可玩」）。退回只讀幀表，補上素材並重新產生 `<player>.json` 後自動改用新幀，不需改程式。
 
 #### Scenario: Mira 撲救
 

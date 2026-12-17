@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RoomCore } from '../src/net/room';
-import { RECONNECT_GRACE_MS } from '../src/net/protocol';
+import { parseClientMessage, RECONNECT_GRACE_MS } from '../src/net/protocol';
 import { IN_SWING } from '../src/sim/input';
 
 function readyRoom(bestOf: 1 | 3 = 1): RoomCore {
@@ -29,6 +29,28 @@ describe('online room', () => {
     expect(r.phase).toBe('playing');
     expect(out.some((o) => o.msg.t === 'start')).toBe(true);
     expect(r.join('c', 'Cy')).toEqual({ error: 'started' });
+  });
+
+  it('each seat picks its own character, locked once ready, and both reach the start message', () => {
+    const r = new RoomCore('ABCD');
+    r.join('a', 'Ann');
+    r.join('b', 'Bo');
+    const out = r.pick('a', 'xiaobai');
+    const lobby = out.find((o) => o.msg.t === 'lobby')?.msg;
+    expect(lobby).toMatchObject({ seats: [{ character: 'xiaobai' }, { character: 'dada' }] });
+    expect(r.pick('a', 'xiaobai')).toEqual([]);
+    r.pick('b', 'jimmy');
+    r.setReady('a', true, 3);
+    expect(r.pick('a', 'baobo')).toEqual([]);
+    const start = r.setReady('b', true, 3).find((o) => o.msg.t === 'start')?.msg;
+    expect(start).toMatchObject({ characters: ['xiaobai', 'jimmy'] });
+    expect(r.pick('b', 'baobo')).toEqual([]);
+  });
+
+  it('rejects unknown characters at the protocol boundary', () => {
+    expect(parseClientMessage(JSON.stringify({ t: 'pick', character: 'jimmy' }))).toEqual({ t: 'pick', character: 'jimmy' });
+    expect(parseClientMessage(JSON.stringify({ t: 'pick', character: 'kai' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'pick' }))).toBeNull();
   });
 
   it('leaving the lobby frees the seat and hands over host', () => {

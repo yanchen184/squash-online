@@ -129,6 +129,8 @@ for (const phone of PHONES) {
       await page.screenshot({ path: `docs/images/${phone.shot}-menu.png` });
 
       await page.getByRole('button', { name: '對戰 AI' }).tap();
+
+      await page.getByTestId('pick-next').tap();
       await page.getByRole('button', { name: /^簡單/ }).tap();
       await expect(page.getByTestId('touch')).toBeVisible();
       await expect(page.getByTestId('score')).toContainText('你 0 : 0');
@@ -167,6 +169,7 @@ test.describe('Pixel 7 full match', () => {
     const errors = trackErrors(page);
     await page.goto('/?autopilot&speed=8');
     await page.getByRole('button', { name: '對戰 AI' }).tap();
+    await page.getByTestId('pick-next').tap();
     await page.getByRole('button', { name: /^普通/ }).tap();
     await expect(page.getByTestId('touch')).toBeVisible();
     await expect(page.getByTestId('result')).toBeVisible({ timeout: 170_000 });

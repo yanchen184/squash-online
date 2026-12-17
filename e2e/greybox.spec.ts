@@ -31,6 +31,8 @@ test('desktop: normal match with the human proxy to the result, pause and rematc
   await page.screenshot({ path: 'docs/images/menu-1440.png' });
 
   await page.getByRole('button', { name: '對戰 AI' }).click();
+
+  await page.getByTestId('pick-next').click();
   await expect(page.getByTestId('difficulty')).toBeVisible();
   await insideViewport(page, 'difficulty');
   await page.screenshot({ path: 'docs/images/difficulty-1440.png' });
@@ -111,7 +113,10 @@ test('mobile width: menu, settings and practice fit', async ({ page }) => {
   await expect(page.getByRole('switch', { name: /減少動態/ })).toBeChecked();
   await page.getByRole('button', { name: '返回' }).click();
   await page.getByRole('button', { name: '對戰 AI' }).click();
+  await page.getByTestId('pick-next').click();
   await insideViewport(page, 'difficulty');
+  await page.getByRole('button', { name: '返回' }).click();
+  await expect(page.getByTestId('pick')).toBeVisible();
   await page.getByRole('button', { name: '返回' }).click();
   await page.getByRole('button', { name: '發球機練習' }).click();
   await expect(page.getByTestId('score')).toContainText('練習');

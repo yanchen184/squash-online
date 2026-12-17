@@ -8,6 +8,7 @@ const weather = (page: Page): Promise<WeatherProbe | null> =>
 test('weather: a chosen weather is applied and announced once at match start', async ({ page }) => {
   await page.goto('/?autopilot&court=glass&weather=sakura');
   await page.getByRole('button', { name: '對戰 AI' }).click();
+  await page.getByTestId('pick-next').click();
   await page.getByRole('button', { name: /^普通/ }).click();
   await expect(page.getByTestId('weather')).toHaveText('櫻花');
   await expect.poll(async () => (await weather(page))?.weather, { timeout: 30_000 }).toBe('sakura');
@@ -19,6 +20,7 @@ test('weather: a chosen weather is applied and announced once at match start', a
 test('weather: the club court shows no outdoor particles', async ({ page }) => {
   await page.goto('/?autopilot&court=club&weather=snow');
   await page.getByRole('button', { name: '對戰 AI' }).click();
+  await page.getByTestId('pick-next').click();
   await page.getByRole('button', { name: /^普通/ }).click();
   await expect.poll(async () => (await weather(page))?.weather, { timeout: 30_000 }).toBe('snow');
   expect(await weather(page)).toMatchObject({ court: 'club', particles: 0 });
@@ -35,6 +37,7 @@ test('weather: the setting persists and random resolves to one of six', async ({
   await page.locator('#set-weather').selectOption('random');
   await page.goto('/?autopilot');
   await page.getByRole('button', { name: '對戰 AI' }).click();
+  await page.getByTestId('pick-next').click();
   await page.getByRole('button', { name: /^普通/ }).click();
   await expect.poll(async () => (await weather(page))?.weather, { timeout: 30_000 }).toMatch(/^(clear|dusk|night|sakura|snow|aurora)$/);
 });

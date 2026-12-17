@@ -1,3 +1,4 @@
+import { spriteFor } from './art/assets';
 import { Sfx } from './audio/sfx';
 import { FRAME_MS, hitDetail, ringPoint, ringZones, SHOT_NAME, TIMING_TEXT, timingOf } from './game/feel';
 import { CombinedInput } from './game/input';
@@ -59,7 +60,7 @@ const pauseBtn = $('#pause-btn');
 const scene = new CourtScene(canvas, PALETTES[0]!, SHIRTS[0]!.color);
 /** 給 e2e 讀的美術狀態：球場是否已換成美術版、兩位球員實際播放的動畫狀態 */
 Object.defineProperty(window, '__wallrallyArt', {
-  get: () => ({ ready: scene.artReady, states: scene.shownStates, court: settings.court, character: settings.character, characters: [...lineup] }),
+  get: () => ({ ready: scene.artReady, states: scene.shownStates, court: settings.court, character: settings.character, characters: [...lineup], sprites: lineup.map(spriteFor) }),
 });
 const sfx = new Sfx();
 const touchEl = $('#touch');

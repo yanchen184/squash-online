@@ -50,13 +50,13 @@ function avatar(c: CharacterParams): HTMLElement {
   return el;
 }
 
-function card(c: CharacterParams): HTMLButtonElement {
+function card(c: CharacterParams, testPrefix: string): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'pick-card';
   b.setAttribute('role', 'radio');
   b.dataset.character = c.id;
-  b.setAttribute('data-testid', `pick-${c.id}`);
+  b.setAttribute('data-testid', `${testPrefix}-${c.id}`);
   b.style.setProperty('--accent', c.color);
   const name = document.createElement('strong');
   name.textContent = c.name;
@@ -73,10 +73,16 @@ export class CharacterPicker {
   private readonly cards: HTMLButtonElement[];
   private selected: CharacterId;
 
-  constructor(private readonly root: HTMLElement, initial: CharacterId, private readonly onPick: (id: CharacterId) => void) {
+  /** testPrefix：卡片 data-testid 前綴，同頁有兩組選角時區分用 */
+  constructor(
+    private readonly root: HTMLElement,
+    initial: CharacterId,
+    private readonly onPick: (id: CharacterId) => void,
+    testPrefix = 'pick',
+  ) {
     root.setAttribute('role', 'radiogroup');
     root.classList.add('picker');
-    this.cards = CHARACTERS.map(card);
+    this.cards = CHARACTERS.map((c) => card(c, testPrefix));
     root.replaceChildren(...this.cards);
     this.selected = initial;
     this.cards.forEach((b, i) => {
