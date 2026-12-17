@@ -68,9 +68,14 @@
 
 ### Requirement: 載入順序與效能
 
-首屏 SHALL 只載入 `idle`、`run`、`shuffle` 三張 sheet 與所選球場，其餘狀態在背景載入；未載入的狀態 SHALL 先用已載入的退回狀態。素材全部為 WebP。比賽中 1280×720 畫面 SHALL 維持至少 60 fps。
+首屏 SHALL 只載入 `idle`、`run`、`shuffle` 三張 sheet 與所選球場，其餘狀態在背景載入；未載入的狀態 SHALL 先用已載入的退回狀態。素材全部為 WebP。比賽中 1280×720 畫面 SHALL 維持至少 60 fps；裝置跟不上時 SHALL 降低繪製解析度（pixel ratio）換取幀率。
 
 #### Scenario: 剛開賽就揮拍
 
 - **WHEN** `swing_fore` sheet 還沒載入時球員揮拍
 - **THEN** 顯示已載入的退回狀態，不顯示空白
+
+#### Scenario: 裝置跟不上就降解析度
+
+- **WHEN** 連續一秒平均幀率低於 50 fps
+- **THEN** pixel ratio 降 0.25，最低到 0.5；連續 3 秒高於 58 fps 才升回，最高不超過裝置像素比與 2 的較小者

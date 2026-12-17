@@ -11,6 +11,7 @@ import { type Palette, paletteById } from './palettes';
 import { type PlayerFactory, type PlayerRenderer } from './player';
 import { SpritePlayer } from './spritePlayer';
 import { predictLanding } from '../game/feel';
+import { AdaptiveResolution } from './resolution';
 
 const BALL_VISUAL_R = 0.095;
 const TRAIL = 6;
@@ -49,6 +50,7 @@ export class CourtScene {
   private shakeT = 0;
   /** When true, camera shake is off. */
   reduceMotion = false;
+  private readonly resolution: AdaptiveResolution;
   private size = { w: 1, h: 1 };
   private bottomInset = 0;
   private readonly ball: THREE.Mesh;
@@ -72,7 +74,8 @@ export class CourtScene {
 
   constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new SpritePlayer('kai', c, reportArtError)) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.resolution = new AdaptiveResolution(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.resolution.current);
     this.palette = palette;
     this.hemi = new THREE.HemisphereLight(palette.light, palette.ambient, 1.6);
     this.sun = new THREE.DirectionalLight(palette.light, 1.4);
@@ -217,6 +220,8 @@ export class CourtScene {
 
   /** Draws `curr`, blended from `prev` by alpha in [0,1]; `events` are the simulation events since the last frame. */
   render(prev: MatchState, curr: MatchState, alpha: number, viewer: Side, dt: number, events: readonly SimEvent[]): void {
+    const ratio = this.resolution.sample(dt * 1000);
+    if (ratio !== null) this.renderer.setPixelRatio(ratio);
     const t = Math.max(0, Math.min(1, alpha));
     for (const side of [0, 1] as const) {
       const a = prev.players[side];
