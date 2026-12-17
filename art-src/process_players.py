@@ -185,7 +185,7 @@ def main() -> int:
             file = out_dir / f"{state}.webp"
             sheet.save(file, "WEBP", quality=88, method=6, exact=True)
             table["states"][state] = {
-                "file": f"{pid}/{state}.webp",
+                "file": f"players/{pid}/{state}.webp",
                 "frames": FRAMES,
                 "fps": FPS[state],
                 "loop": state in LOOP,

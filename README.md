@@ -53,3 +53,26 @@
 | DIVE_MAX_Y / DIVE_RECOVER_TICKS | 0.45 m / 60 | dive |
 | SWING_ACTIVE_FROM–TO / SWING_SWEET | 2–17 / 9 tick | 揮拍窗口 |
 | PLAYER_RADIUS | 0.34 m | 兩人中心至少 0.68 m |
+
+## 美術與素材預覽
+
+![素材預覽頁：玻璃展演場](docs/images/art/court-glass.png)
+
+`/art-preview/` 可切換角色、狀態、朝向、球場，逐幀前後、播放暫停，並列出每張圖的尺寸、大小、載入毫秒。
+
+| 路徑 | 內容 |
+|---|---|
+| `docs/art-direction.md` | 美術方向：鏡頭、色票、sprite 規格、各狀態 fps、兩座球場、動態元素 |
+| `docs/art-qa.md` | 幀一致性檢查（自動量測＋逐張目視） |
+| `src/art/animation.ts` | `{state, facing, speed, t}` → 幀矩形（規格：`openspec/specs/art-animation/spec.md`） |
+| `src/art/court/` | 球場場景：觀眾循環、燈光、牆面球痕淡出、粒子、球拖尾、鏡頭震動（reduce-motion 時關閉） |
+| `assets/art/players/<id>/<state>.webp` | 球員 sprite sheet：8 幀 × 4 朝向，WebP q88；`<id>.json` 為幀表 |
+| `assets/art/court/` | 球場貼圖、觀眾、特效圖集與 `court.json` |
+| `art-src/` | 素材產線：Codex 生圖提示詞、`process_players.py`／`process_court.py` 切圖轉檔、`shoot.mjs` 截圖 |
+
+重新產生素材：
+
+1. `art-src/run_jobs.sh art-src/prompts/all-jobs.txt 4`（Codex 生原圖到 `art-src/raw/`，已存在的略過）
+2. `python art-src/process_players.py && python art-src/process_court.py`
+3. `python art-src/qa_report.py`（更新 `docs/art-qa.md`）
+4. `npm run build && npx vite preview --port 4417`，再 `node art-src/shoot.mjs http://localhost:4417`（截圖寫到 `docs/images/art/`）

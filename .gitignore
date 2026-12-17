@@ -7,3 +7,4 @@ playwright-report/
 artifacts/
 art-src/raw/
 art-src/logs/
+__pycache__/
