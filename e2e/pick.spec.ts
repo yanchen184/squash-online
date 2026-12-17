@@ -6,6 +6,10 @@ const probe = (page: Page): Promise<ArtProbe> =>
   page.evaluate(() => (window as unknown as { __wallrallyArt: ArtProbe }).__wallrallyArt);
 
 const ROSTER = ['baobo', 'dada', 'jimmy', 'xiaobai'];
+const STYLE: Record<string, string> = { baobo: 'speed', dada: 'allround', jimmy: 'control', xiaobai: 'power' };
+
+const styles = (page: Page): Promise<string[] | undefined> =>
+  page.evaluate(() => (window as unknown as { __wallrally: { players(): { style: string }[] | null } }).__wallrally.players()?.map((q) => q.style));
 
 async function cardsInside(page: Page): Promise<void> {
   const vp = page.viewportSize()!;
@@ -30,6 +34,7 @@ async function pickAndPlay(page: Page, id: string, act: 'click' | 'tap'): Promis
   const { characters } = await probe(page);
   expect(ROSTER).toContain(characters[1]);
   expect(characters[1]).not.toBe(id);
+  await expect.poll(() => styles(page)).toEqual([STYLE[id], STYLE[characters[1]!]]);
 }
 
 test('pick: desktop shows four characters with name and style, chosen one plays', async ({ page }) => {

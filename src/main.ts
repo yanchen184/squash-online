@@ -557,6 +557,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
 }
 (window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
   simple: () => simple.info,
+  players: () => simpleView()?.s.players.map((p) => ({ style: p.style, stamina: p.stamina, staminaMax: staminaMaxOf(p.style) })) ?? null,
   pullLog: () => pullLog.all(),
   pullLogJson: () => pullLog.toJson(),
   screenOf: (x: number, z: number, y = 0) => scene.screenOf(x, z, y),
