@@ -53,6 +53,8 @@
 
 弓步、飛撲、讓位自動。拉動時畫面顯示箭頭（長度＝高度、顏色藍黃紅＝慢中快）和球路文字。設定頁「觸控操作」可切到「進階」；網址參數 `?controls=simple|advanced` 直接指定。
 
+調手感：網址加 `?tune=1`（例如 `https://wallrally.yanchen.app/?tune=1`）開出拉弓手感面板（`src/game/tunepanel.ts`），可即時調死區、距離／速度曲線、瞄準吸附、預拉緩衝，數值存在這台瀏覽器的 localStorage；「重設」回到 `src/game/pulltune.ts` 的 `DEFAULT_TUNE`，「匯出紀錄 JSON」下載這台瀏覽器的擊球紀錄。
+
 ![iPhone 直式拉弓擊球](docs/images/simple-iphone-pull.png)
 
 進階觸控（`src/game/touch.ts`）：

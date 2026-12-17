@@ -125,7 +125,7 @@ for (const phone of PHONES) {
       const errors = trackErrors(page);
       await page.goto('/?touchpilot&controls=advanced');
       await expect(page.getByTestId('menu')).toBeVisible();
-      await expect(page.locator('#menu .keys[data-scheme="touch"]')).toBeVisible();
+      await expect(page.locator('#menu .keys[data-scheme="touch"][data-controls="advanced"]')).toBeVisible();
       await page.screenshot({ path: `docs/images/${phone.shot}-menu.png` });
 
       await page.getByRole('button', { name: '對戰 AI' }).tap();
