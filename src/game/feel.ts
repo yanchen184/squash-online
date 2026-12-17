@@ -6,7 +6,7 @@ export type Timing = 'early' | 'perfect' | 'late';
 /** |offset| at or below this counts as perfect timing. */
 export const PERFECT_WINDOW = 0.25;
 
-export const TIMING_TEXT: Record<Timing, string> = { early: '早', perfect: '完美', late: '晚' };
+export const TIMING_TEXT: Record<Timing, string> = { early: '太早', perfect: '完美！', late: '太晚' };
 
 /** Timing of a hit from the sim's swing offset (-1 earliest .. 1 latest, 0 = sweet spot). */
 export function timingOf(offset: number): Timing {

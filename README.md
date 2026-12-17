@@ -27,11 +27,11 @@
 1. `npm install`
 2. `npm run dev`（http://localhost:4417）
 3. `npm test`（單元測試＋AI 自我對打）
-4. `npx playwright install chromium && npx playwright test`（e2e 跑在 `wrangler dev` 上，搭 `e2e/fake-lobby.mjs` 假大廳；截圖寫到 `docs/images/`）
+4. `npx playwright install chromium && npx playwright test`（e2e 跑在 `wrangler dev` 上，搭 `e2e/fake-lobby.mjs` 假大廳；截圖寫到 `docs/images/`）。`E2E_PORT=4612` 換本機埠；`BASE_URL=https://wallrally.yanchen.app npx playwright test e2e/touch.spec.ts e2e/keyboard.spec.ts` 直接打正式站
 5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 squash.yanchen.app 與 wallrally.yanchen.app）
 6. `node e2e/prod-match.mjs`（正式環境：註冊兩個大廳帳號、從大廳卡片進遊戲、線上三局兩勝含一次斷線重連；截圖寫到 `docs/images/prod/`）
 
-網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入。
+網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入，`?touchpilot` 在 `window.__wallrallyHint()` 公開代打 AI 的輸入給觸控／鍵盤 e2e 照著按。
 
 ## 操作
 
@@ -41,9 +41,21 @@
 | 空白鍵／J | 揮拍 |
 | 擊球瞬間不按／左右／前／後 | 直線／斜線／短球／高球；靠側牆按前＝boast |
 
+手機／平板（觸控，`src/game/touch.ts`）：
+
+| 控制 | 動作 |
+|---|---|
+| 左下浮動搖桿 | 移動（手指按哪裡哪裡就是中心） |
+| 揮拍 | 揮拍，球路看搖桿方向 |
+| 高球／短球／斜線 | 揮拍並鎖定該球路（靠側牆的短球＝boast） |
+
+正反拍自動。觸控與鍵盤走同一組輸入位元（`src/game/input.ts`），碰螢幕切觸控、按鍵切鍵盤。直式時球場畫在控制列上方。
+
+![iPhone 直式觸控](docs/images/touch-iphone-play.png)
+
 ## 音效
 
-全部在執行時用 WebAudio 合成（`src/audio/sfx.ts`：振盪器＋雜訊包絡），沒有音檔、沒有第三方素材，不涉及授權。設定頁可調音量、靜音。
+全部在執行時用 WebAudio 合成（`src/audio/sfx.ts` 音效、`src/audio/music.ts` 背景音樂），沒有音檔、沒有第三方素材，不涉及授權。設定頁有主音量、音效開關、音樂開關，存在 localStorage。
 
 ## 東西放哪
 

@@ -1,79 +1,114 @@
+import { Music } from './music';
+
 /**
- * Sound effects synthesised with the Web Audio API at runtime. No audio files are shipped.
+ * Sound effects and music synthesised with the Web Audio API at runtime. No audio files are shipped.
+ * Mix: effects bus and music bus → master gain → limiter → speakers.
  */
 export type Sound = 'hit' | 'wall' | 'floor' | 'tin' | 'point' | 'call' | 'crowd';
 
 /** Minimum gap between two plays of the same sound, in seconds. */
 const MIN_GAP = 0.03;
+/** Bus gains: music sits under the effects so the hit stays the loudest thing in the mix. */
+export const SFX_BUS = 1;
+export const MUSIC_BUS = 0.32;
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+  private musicBus: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private music: Music | null = null;
   private volume = 0.7;
-  private muted = false;
+  private sfxOn = true;
+  private musicOn = true;
   private readonly last = new Map<Sound, number>();
+
+  constructor(private readonly createContext: () => AudioContext | null = () =>
+    typeof AudioContext === 'undefined' ? null : new AudioContext()) {}
 
   /** Creates the audio context; call from a user gesture so the browser lets it start. */
   unlock(): void {
-    if (typeof AudioContext === 'undefined') return;
     if (!this.ctx) {
-      this.ctx = new AudioContext();
-      this.master = this.ctx.createGain();
-      this.master.connect(this.ctx.destination);
-      const len = this.ctx.sampleRate;
-      this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const ctx = this.createContext();
+      if (!ctx) return;
+      this.ctx = ctx;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.ratio.value = 12;
+      limiter.connect(ctx.destination);
+      this.master = ctx.createGain();
+      this.master.connect(limiter);
+      this.sfxBus = ctx.createGain();
+      this.sfxBus.gain.value = SFX_BUS;
+      this.sfxBus.connect(this.master);
+      this.musicBus = ctx.createGain();
+      this.musicBus.gain.value = MUSIC_BUS;
+      this.musicBus.connect(this.master);
+      const len = ctx.sampleRate;
+      this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-      this.applyGain();
+      this.music = new Music(ctx, this.musicBus);
+      this.apply();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
-  setVolume(volume: number, muted: boolean): void {
+  /** Master volume 0..1 and the two switches. */
+  setVolume(volume: number, sfxOn: boolean, musicOn: boolean): void {
     this.volume = volume;
-    this.muted = muted;
-    this.applyGain();
+    this.sfxOn = sfxOn;
+    this.musicOn = musicOn;
+    this.apply();
   }
 
-  private applyGain(): void {
-    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+  get musicPlaying(): boolean {
+    return this.music?.playing ?? false;
+  }
+
+  private apply(): void {
+    if (this.master) this.master.gain.value = this.volume;
+    if (this.sfxBus) this.sfxBus.gain.value = this.sfxOn ? SFX_BUS : 0;
+    if (!this.music) return;
+    if (this.musicOn && this.volume > 0) this.music.start();
+    else this.music.stop();
   }
 
   /** `strength` 0..1 scales loudness. */
   play(sound: Sound, strength = 1): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master || this.muted || this.volume === 0) return;
+    if (!ctx || !this.sfxBus || !this.sfxOn || this.volume === 0) return;
     const t = ctx.currentTime;
     if (t - (this.last.get(sound) ?? -1) < MIN_GAP) return;
     this.last.set(sound, t);
     const k = Math.max(0.1, Math.min(1, strength));
     switch (sound) {
       case 'hit':
-        this.tone('triangle', 210, 120, 0.07, 0.5 * k, t);
-        this.burst(2400, 4, 0.05, 0.45 * k, t);
+        this.tone('triangle', 210, 120, 0.07, 0.6 * k, t);
+        this.burst(2400, 4, 0.05, 0.7 * k, t);
         break;
       case 'wall':
-        this.tone('sine', 140, 80, 0.09, 0.45 * k, t);
-        this.burst(900, 1.5, 0.06, 0.25 * k, t);
+        this.tone('sine', 140, 80, 0.09, 0.32 * k, t);
+        this.burst(900, 1.5, 0.06, 0.3 * k, t);
         break;
       case 'floor':
-        this.tone('sine', 95, 60, 0.07, 0.3 * k, t);
+        this.tone('sine', 95, 60, 0.07, 0.22 * k, t);
         break;
       case 'tin':
-        this.tone('square', 740, 700, 0.28, 0.12, t);
-        this.tone('square', 1110, 1050, 0.22, 0.08, t);
+        this.tone('square', 740, 700, 0.28, 0.09, t);
+        this.tone('square', 1110, 1050, 0.22, 0.06, t);
         break;
       case 'point':
-        this.tone('sine', 660, 660, 0.14, 0.22, t);
-        this.tone('sine', 990, 990, 0.22, 0.22, t + 0.12);
+        this.tone('sine', 660, 660, 0.14, 0.2, t);
+        this.tone('sine', 990, 990, 0.22, 0.2, t + 0.12);
         break;
       case 'call':
-        this.tone('triangle', 1250, 1180, 0.18, 0.2, t);
-        this.tone('triangle', 1250, 1180, 0.3, 0.2, t + 0.22);
+        this.tone('triangle', 1250, 1180, 0.18, 0.24, t);
+        this.tone('triangle', 1250, 1180, 0.3, 0.24, t + 0.22);
         break;
       case 'crowd':
-        this.swell(1.4 + k, 0.18 * k, t);
+        this.swell(1.4 + k, 0.3 * k, t);
         break;
     }
   }
@@ -87,7 +122,7 @@ export class Sfx {
     osc.frequency.exponentialRampToValueAtTime(to, at + dur);
     g.gain.setValueAtTime(gain, at);
     g.gain.exponentialRampToValueAtTime(0.001, at + dur);
-    osc.connect(g).connect(this.master!);
+    osc.connect(g).connect(this.sfxBus!);
     osc.start(at);
     osc.stop(at + dur + 0.02);
   }
@@ -103,7 +138,7 @@ export class Sfx {
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain, at);
     g.gain.exponentialRampToValueAtTime(0.001, at + dur);
-    src.connect(f).connect(g).connect(this.master!);
+    src.connect(f).connect(g).connect(this.sfxBus!);
     src.start(at);
     src.stop(at + dur + 0.02);
   }
@@ -122,13 +157,15 @@ export class Sfx {
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(gain, at + dur * 0.3);
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    src.connect(f).connect(g).connect(this.master!);
+    src.connect(f).connect(g).connect(this.sfxBus!);
     src.start(at);
     src.stop(at + dur + 0.05);
   }
 
   dispose(): void {
+    this.music?.stop();
     void this.ctx?.close();
     this.ctx = null;
   }
 }
+

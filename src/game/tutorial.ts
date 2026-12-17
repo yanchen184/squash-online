@@ -23,13 +23,18 @@ export const MOVE_HITS = 3;
 export interface Lesson {
   readonly title: string;
   readonly instruction: string;
+  /** The same instruction worded for the on-screen stick and buttons. */
+  readonly touchInstruction: string;
   readonly mode: Mode;
 }
 
+/** Which controls the wording refers to. */
+export type ControlScheme = 'keys' | 'touch';
+
 export const LESSONS: readonly Lesson[] = [
-  { title: '移動與擊球', instruction: '用方向鍵走到綠圈，再按空白鍵把發球機的球打回前牆 3 次', mode: 'practice' },
-  { title: '四種球路', instruction: '擊球瞬間按住方向：不按＝直線、左右＝斜線、前＝短球、後＝高球。四種各打一次', mode: 'practice' },
-  { title: '計分與 Let', instruction: '對手擋在你身後，你揮拍會打到他。按空白鍵揮拍，看裁判怎麼判；再打完一分', mode: 'match' },
+  { title: '移動與擊球', instruction: '用方向鍵走到綠圈，再按空白鍵把發球機的球打回前牆 3 次', touchInstruction: '拖曳左下搖桿走到綠圈，再按揮拍把發球機的球打回前牆 3 次', mode: 'practice' },
+  { title: '四種球路', instruction: '擊球瞬間按住方向：不按＝直線、左右＝斜線、前＝短球、後＝高球。四種各打一次', touchInstruction: '按揮拍＝直線，或直接按斜線、短球、高球鍵。四種各打一次', mode: 'practice' },
+  { title: '計分與 Let', instruction: '對手擋在你身後，你揮拍會打到他。按空白鍵揮拍，看裁判怎麼判；再打完一分', touchInstruction: '對手擋在你身後，你揮拍會打到他。按揮拍，看裁判怎麼判；再打完一分', mode: 'match' },
 ];
 
 export interface Progress {
@@ -69,10 +74,10 @@ export function lessonDone(lesson: number, p: Progress): boolean {
   return p.letSeen && p.pointPlayed;
 }
 
-export function progressText(lesson: number, p: Progress): string {
+export function progressText(lesson: number, p: Progress, scheme: ControlScheme = 'keys'): string {
   if (lesson === 0) return p.reached ? `回擊 ${Math.min(p.hits, MOVE_HITS)}／${MOVE_HITS}` : '走到綠圈';
   if (lesson === 1) return SHOT_GROUPS.map((g) => `${p.groups.includes(g) ? '✓' : '○'} ${GROUP_TEXT[g]}`).join('　');
-  if (!p.letSeen) return '按空白鍵揮拍';
+  if (!p.letSeen) return scheme === 'touch' ? '按揮拍' : '按空白鍵揮拍';
   return p.pointPlayed ? '完成' : '11 分先到者贏一局，三局兩勝。打完這一分';
 }
 
@@ -197,14 +202,14 @@ export class TutorialRun {
     return f;
   }
 
-  view(): TutorialView {
+  view(scheme: ControlScheme = 'keys'): TutorialView {
     const i = Math.min(this.lesson, LESSONS.length - 1);
     const lesson = LESSONS[i]!;
     return {
       lesson: i,
       title: lesson.title,
-      instruction: lesson.instruction,
-      progress: progressText(i, this.progress),
+      instruction: scheme === 'touch' ? lesson.touchInstruction : lesson.instruction,
+      progress: progressText(i, this.progress, scheme),
       complete: this.gapMs >= 0,
       finished: this.finished,
       target: i === 0 && !this.progress.reached ? TARGET : null,

@@ -1,12 +1,14 @@
 import { Sfx } from './audio/sfx';
 import { HIT_STOP_MS, TIMING_TEXT, timingOf } from './game/feel';
+import { CombinedInput } from './game/input';
 import { Keyboard } from './game/keys';
 import { LocalSession } from './game/local';
 import { callCard } from './game/referee';
 import type { Frame } from './game/session';
 import { defaultSettings, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
-import { TutorialRun } from './game/tutorial';
+import { type ControlScheme, TutorialRun } from './game/tutorial';
+import { TouchControls } from './game/touch';
 import { OnlineController } from './online/controller';
 import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
@@ -28,6 +30,8 @@ const SHOT_TEXT = [['drive', '直線'], ['cross', '斜線'], ['drop', '短球'],
 const params = new URLSearchParams(location.search);
 const speed = Number(params.get('speed') ?? '1') || 1;
 const autopilot = params.has('autopilot');
+/** Test hook: the human-proxy AI's choice is published on `window.__wallrallyHint` while touch input plays. */
+const touchpilot = params.has('touchpilot');
 
 const canvas = $<HTMLCanvasElement>('#court');
 const hud = $('#hud');
@@ -38,8 +42,9 @@ const timingEl = $('#timing');
 const pingEl = $('#ping');
 const pauseBtn = $('#pause-btn');
 const scene = new CourtScene(canvas, PALETTES[0]!, SHIRTS[0]!.color);
-const keys = new Keyboard();
 const sfx = new Sfx();
+const touchEl = $('#touch');
+const input = new CombinedInput([new Keyboard(), new TouchControls(touchEl, () => sfx.unlock())]);
 
 type Run =
   | { kind: 'match'; difficulty: Difficulty; session: LocalSession }
@@ -54,6 +59,22 @@ let shownState: MatchState | null = null;
 let stopUntil = 0;
 let callTimer = 0;
 let timingTimer = 0;
+let scheme: ControlScheme = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+
+/** Bottom band kept clear of the court in portrait touch play: the stick and the shot pad sit there. */
+const TOUCH_BAND_PX = 190;
+
+function layoutTouch(): void {
+  touchEl.hidden = hud.hidden || scheme !== 'touch';
+  const portrait = window.innerHeight > window.innerWidth;
+  scene.setBottomInset(!touchEl.hidden && portrait ? TOUCH_BAND_PX : 0);
+}
+
+function setScheme(next: ControlScheme): void {
+  scheme = next;
+  document.documentElement.dataset.scheme = next;
+  layoutTouch();
+}
 
 function storage(): Storage | null {
   try {
@@ -69,9 +90,10 @@ let settings: Settings = parseSettings(storage()?.getItem(SETTINGS_KEY) ?? null,
 function applySettings(next: Settings): void {
   settings = next;
   scene.reduceMotion = next.reduceMotion;
-  sfx.setVolume(next.volume, next.muted);
+  sfx.setVolume(next.volume, next.sfx, next.music);
   $<HTMLInputElement>('#set-volume').value = String(Math.round(next.volume * 100));
-  $<HTMLInputElement>('#set-muted').checked = next.muted;
+  $<HTMLInputElement>('#set-sfx').checked = next.sfx;
+  $<HTMLInputElement>('#set-music').checked = next.music;
   $<HTMLInputElement>('#set-motion').checked = next.reduceMotion;
   storage()?.setItem(SETTINGS_KEY, JSON.stringify(next));
 }
@@ -90,8 +112,9 @@ function setPlaying(on: boolean): void {
   const isOnline = run?.kind === 'online';
   pingEl.hidden = !isOnline;
   pauseBtn.hidden = isOnline;
-  if (on) keys.attach();
-  else keys.detach();
+  layoutTouch();
+  if (on) input.attach();
+  else input.detach();
   if (!on) {
     coach.hidden = true;
     callEl.hidden = true;
@@ -114,11 +137,11 @@ function start(next: Run): void {
 const seed = (): number => (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
 
 function startMatch(difficulty: Difficulty): void {
-  start({ kind: 'match', difficulty, session: new LocalSession({ mode: 'match', bestOf: 3, difficulty, seed: seed(), speed, autopilot }) });
+  start({ kind: 'match', difficulty, session: new LocalSession({ mode: 'match', bestOf: 3, difficulty, seed: seed(), speed, autopilot, pilotHint: touchpilot }) });
 }
 
 function startPractice(): void {
-  start({ kind: 'practice', session: new LocalSession({ mode: 'practice', bestOf: 1, difficulty: 'easy', seed: seed(), speed, autopilot }) });
+  start({ kind: 'practice', session: new LocalSession({ mode: 'practice', bestOf: 1, difficulty: 'easy', seed: seed(), speed, autopilot, pilotHint: touchpilot }) });
 }
 
 function startTutorial(): void {
@@ -145,8 +168,8 @@ function setPaused(on: boolean): void {
   if (!run || hud.hidden || run.kind === 'online') return;
   paused = on;
   show(on ? 'pause' : null);
-  if (on) keys.detach();
-  else keys.attach();
+  if (on) input.detach();
+  else input.attach();
 }
 
 function scoreText(s: MatchState): string {
@@ -273,13 +296,13 @@ function rematch(): void {
 }
 
 function frameOf(r: Run, dt: number): Frame | null {
-  if (r.kind === 'tutorial') return r.tutorial.frame(dt, () => keys.read());
-  if (r.kind === 'online') return r.session.frame(dt, () => online.read(() => keys.read()));
-  return r.session.frame(dt, () => keys.read());
+  if (r.kind === 'tutorial') return r.tutorial.frame(dt, () => input.read());
+  if (r.kind === 'online') return r.session.frame(dt, () => online.read(() => input.read()));
+  return r.session.frame(dt, () => input.read());
 }
 
 function updateCoach(r: Extract<Run, { kind: 'tutorial' }>): void {
-  const v = r.tutorial.view();
+  const v = r.tutorial.view(scheme);
   $('#coach-step').textContent = `教學 ${v.lesson + 1}／3`;
   $('#coach-title').textContent = v.title;
   $('#coach-text').textContent = v.instruction;
@@ -313,7 +336,14 @@ $<HTMLInputElement>('#set-volume').addEventListener('input', (e) => {
   applySettings({ ...settings, volume: Number((e.target as HTMLInputElement).value) / 100 });
   sfx.play('hit');
 });
-$<HTMLInputElement>('#set-muted').addEventListener('change', (e) => applySettings({ ...settings, muted: (e.target as HTMLInputElement).checked }));
+$<HTMLInputElement>('#set-sfx').addEventListener('change', (e) => {
+  applySettings({ ...settings, sfx: (e.target as HTMLInputElement).checked });
+  sfx.play('hit');
+});
+$<HTMLInputElement>('#set-music').addEventListener('change', (e) => {
+  sfx.unlock();
+  applySettings({ ...settings, music: (e.target as HTMLInputElement).checked });
+});
 $<HTMLInputElement>('#set-motion').addEventListener('change', (e) => applySettings({ ...settings, reduceMotion: (e.target as HTMLInputElement).checked }));
 const online = new OnlineController(
   {
@@ -334,14 +364,26 @@ const online = new OnlineController(
 $('#online-btn').addEventListener('click', () => void online.open());
 (window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop() };
 
+window.addEventListener('pointerdown', (e) => {
+  sfx.unlock();
+  if (e.pointerType === 'touch' && scheme !== 'touch') setScheme('touch');
+}, { capture: true });
 window.addEventListener('keydown', (e) => {
+  if (scheme !== 'keys' && !(e.target instanceof HTMLInputElement) && e.code !== 'Escape') setScheme('keys');
   if (e.code !== 'Escape' || !run || !$('#result').hidden || !$('#tutorial-done').hidden) return;
   setPaused(!paused);
 });
 window.addEventListener('blur', () => { if (run && !paused && !hud.hidden) setPaused(true); });
-window.addEventListener('resize', () => scene.resize(window.innerWidth, window.innerHeight));
+window.addEventListener('resize', () => {
+  scene.resize(window.innerWidth, window.innerHeight);
+  layoutTouch();
+});
 scene.resize(window.innerWidth, window.innerHeight);
 applySettings(settings);
+setScheme(scheme);
+if (touchpilot) {
+  (window as unknown as { __wallrallyHint: () => number }).__wallrallyHint = () => (run?.kind === 'match' || run?.kind === 'practice' ? run.session.hint : 0);
+}
 
 let last = performance.now();
 function loop(now: number): void {

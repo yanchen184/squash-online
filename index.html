@@ -24,6 +24,16 @@
   </section>
 
   <div id="net-banner" class="net-banner" data-testid="net-banner" role="status" hidden></div>
+  <div id="touch" class="touch" data-testid="touch" hidden>
+    <div class="stick-zone" data-testid="stick-zone"><div class="stick-base"><div class="stick-knob"></div></div></div>
+    <div class="shot-pad">
+      <button type="button" data-shot="lob" aria-label="高球">高球</button>
+      <button type="button" data-shot="drop" aria-label="短球">短球</button>
+      <button type="button" data-shot="cross" aria-label="斜線">斜線</button>
+      <button type="button" data-shot="swing" class="swing" aria-label="揮拍">揮拍</button>
+    </div>
+  </div>
+
   <div id="callcard" class="callcard" data-testid="call" role="status" hidden><strong id="call-title"></strong><span id="call-detail"></span></div>
   <div id="timing" class="timing" data-testid="timing" aria-hidden="true" hidden></div>
 
@@ -35,7 +45,8 @@
     <button type="button" data-start="practice">發球機練習</button>
     <button type="button" data-start="tutorial">教學</button>
     <button type="button" data-go="settings">設定</button>
-    <p class="keys">方向鍵／WASD 移動，空白鍵／J 揮拍，Esc 暫停<br />擊球瞬間：不按＝直線、左右＝斜線、前＝短球、後＝高球</p>
+    <p class="keys" data-scheme="keys">方向鍵／WASD 移動，空白鍵／J 揮拍，Esc 暫停<br />擊球瞬間：不按＝直線、左右＝斜線、前＝短球、後＝高球</p>
+    <p class="keys" data-scheme="touch">左手拖曳搖桿移動，右手按揮拍<br />或直接按高球／短球／斜線鍵；靠側牆按短球＝反角</p>
   </section>
 
   <section id="difficulty" class="sheet" data-testid="difficulty" hidden>
@@ -50,7 +61,8 @@
   <section id="settings" class="sheet" data-testid="settings" hidden>
     <h2>設定</h2>
     <label class="row"><span>音量</span><input id="set-volume" type="range" min="0" max="100" step="5" /></label>
-    <label class="row"><span>靜音</span><input id="set-muted" type="checkbox" role="switch" /></label>
+    <label class="row"><span>音效</span><input id="set-sfx" type="checkbox" role="switch" /></label>
+    <label class="row"><span>音樂</span><input id="set-music" type="checkbox" role="switch" /></label>
     <label class="row"><span>減少動態<small>關閉擊球停頓與鏡頭晃動</small></span><input id="set-motion" type="checkbox" role="switch" /></label>
     <button class="ghost" type="button" data-go="menu">返回</button>
   </section>
