@@ -1,16 +1,25 @@
-import { SWING_TICKS } from '../sim/constants';
-import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT, IN_SWING } from '../sim/input';
+import { ACTION_BITS, IN_DIVE, IN_FORWARD, IN_BACK, IN_LEFT, IN_LUNGE, IN_RIGHT, IN_VARIANT } from '../sim/input';
 import type { InputSource } from './input';
+import { lungeTap } from './keys';
 
 /** Stick travel below this share of the radius reads as no direction. */
 export const STICK_DEAD = 0.25;
 /** An axis counts once its share of the radius passes this; 0.38 lets a 45° push press two directions. */
 export const STICK_AXIS = 0.38;
 
-export type ShotButton = 'swing' | 'lob' | 'drop' | 'cross';
+/** `data-shot` values of the press buttons: the six shot keys and lunge (a second tap within the dive window dives). */
+export type ShotButton = 'drive' | 'drop' | 'lob' | 'kill' | 'boast' | 'rboast' | 'lunge';
 
-/** Direction a shot button holds for the whole swing, so the shot type is set at contact. */
-export const SHOT_BUTTON_BITS: Record<ShotButton, number> = { swing: -1, lob: IN_BACK, drop: IN_FORWARD, cross: IN_LEFT };
+/** Input bit each press button sends for one tick. */
+export const SHOT_BUTTON_BITS: Record<ShotButton, number> = {
+  drive: ACTION_BITS.drive,
+  drop: ACTION_BITS.drop,
+  lob: ACTION_BITS.lob,
+  kill: ACTION_BITS.kill,
+  boast: ACTION_BITS.boast,
+  rboast: ACTION_BITS.rboast,
+  lunge: IN_LUNGE,
+};
 
 /** Direction bits for a stick offset in screen pixels; screen up is towards the front wall. */
 export function stickBits(dx: number, dy: number, radius: number): number {
@@ -26,41 +35,45 @@ export function stickBits(dx: number, dy: number, radius: number): number {
 }
 
 /**
- * Touch input state without the DOM. A swing press is latched until the next read, like the keyboard.
- * A shot button replaces the stick direction for one swing length.
+ * Touch input state without the DOM. A press is latched until the next read, like the keyboard; the stick gives
+ * the direction (straight or cross, high or low) and the variant button counts while held.
  */
 export class TouchPad {
   private stick = 0;
-  private swingLatched = false;
-  private shotBits = 0;
-  private shotTicks = 0;
+  private latched = 0;
+  private variant = false;
+  private lastLungeTap = -Infinity;
 
   setStick(bits: number): void {
     this.stick = bits;
   }
 
-  press(button: ShotButton): void {
-    this.swingLatched = true;
-    const bits = SHOT_BUTTON_BITS[button];
-    if (bits >= 0) {
-      this.shotBits = bits;
-      this.shotTicks = SWING_TICKS;
+  /** `now` in milliseconds; only the lunge button uses it, to detect the double tap that dives. */
+  press(button: ShotButton, now = 0): void {
+    const bit = SHOT_BUTTON_BITS[button];
+    if (bit === IN_LUNGE) {
+      const sent = lungeTap(now, this.lastLungeTap);
+      this.lastLungeTap = sent === IN_DIVE ? -Infinity : now;
+      this.latched |= sent;
+      return;
     }
+    this.latched |= bit;
+  }
+
+  holdVariant(down: boolean): void {
+    this.variant = down;
   }
 
   reset(): void {
     this.stick = 0;
-    this.swingLatched = false;
-    this.shotTicks = 0;
+    this.latched = 0;
+    this.variant = false;
+    this.lastLungeTap = -Infinity;
   }
 
   read(): number {
-    let bits = this.shotTicks > 0 ? this.shotBits : this.stick;
-    if (this.shotTicks > 0) this.shotTicks -= 1;
-    if (this.swingLatched) {
-      bits |= IN_SWING;
-      this.swingLatched = false;
-    }
+    const bits = this.stick | this.latched | (this.variant ? IN_VARIANT : 0);
+    this.latched = 0;
     return bits;
   }
 }
@@ -89,7 +102,7 @@ export class TouchControls implements InputSource {
         e.preventDefault();
         if (!this.attached) return;
         this.onPress();
-        this.pad.press(b.dataset.shot as ShotButton);
+        this.pad.press(b.dataset.shot as ShotButton, e.timeStamp);
         b.classList.add('down');
         navigator.vibrate?.(8);
       });
@@ -98,6 +111,22 @@ export class TouchControls implements InputSource {
       b.addEventListener('pointercancel', up);
       b.addEventListener('pointerleave', up);
     });
+    const variant = root.querySelector<HTMLButtonElement>('[data-hold="variant"]');
+    if (variant) {
+      variant.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (!this.attached) return;
+        this.onPress();
+        variant.setPointerCapture?.(e.pointerId);
+        this.pad.holdVariant(true);
+        variant.classList.add('down');
+      });
+      const release = (): void => {
+        this.pad.holdVariant(false);
+        variant.classList.remove('down');
+      };
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) variant.addEventListener(type, release);
+    }
     root.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 

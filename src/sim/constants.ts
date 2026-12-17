@@ -8,16 +8,18 @@ export const COURT_W = 6.4;
 /** z: 0 = front wall, COURT_L = back wall. */
 export const COURT_L = 9.75;
 export const CENTER_X = COURT_W / 2;
-/** Front wall out line height. */
+/** Lower edge of the front wall out line. */
 export const FRONT_OUT = 4.57;
-/** Back wall out line height; the side wall out line runs straight from FRONT_OUT to BACK_OUT. */
+/** Lower edge of the back wall out line; the side wall out line's lower edge runs straight from FRONT_OUT at the front wall to BACK_OUT at the back wall. */
 export const BACK_OUT = 2.13;
-/** Top of the tin; a ball hitting the front wall below this is down. */
+/** Top edge of the tin; a ball touching the front wall at or below this is down. */
 export const TIN = 0.48;
-/** Service line on the front wall. */
+/** Top edge of the service line on the front wall. */
 export const SERVICE_LINE = 1.78;
 /** Short line distance from the front wall. */
-export const SHORT_LINE = 5.49;
+export const SHORT_LINE = 5.44;
+/** Width of every court line. */
+export const LINE_W = 0.05;
 /** Service boxes are BOX x BOX squares behind the short line against each side wall. */
 export const BOX = 1.6;
 /** Anything above this height is out. */
@@ -101,3 +103,56 @@ export const SHUFFLE_SPEED = 0.15;
 
 /** Fastest launch a sweet-spot shot can get (m/s); mistimed shots are capped at this × their power. */
 export const SHOT_MAX_SPEED = 21;
+
+/** Sideways top speed as a fraction of PLAYER_SPEED; forward and back run at full speed. */
+export const LATERAL_SPEED_FACTOR = 0.84;
+
+/** Lunge / dive keys arm the extended reach for this many ticks. */
+export const LUNGE_ARM_TICKS = 16;
+export const DIVE_ARM_TICKS = 16;
+/** Lunge key on the opponent's turn: move straight away from the striker for this many ticks at this speed. */
+export const CLEAR_TICKS = 18;
+export const CLEAR_MOVE_SPEED = 3.4;
+
+/** Split step: a player who has been still for SETTLE_MIN ticks gets a first-step boost when the opponent strikes. */
+export const SETTLE_SPEED = 0.5;
+export const SETTLE_MIN = 6;
+export const SETTLE_FULL = 24;
+export const SPLIT_TICKS = 14;
+/** Acceleration multiplier at full settle (linear from 1 at SETTLE_MIN). */
+export const SPLIT_MAX_BOOST = 1.9;
+
+/** Stamina (0..100). */
+export const STAMINA_MAX = 100;
+/** Drain per tick while moving faster than STAMINA_SPRINT × top speed. */
+export const STAMINA_RUN_DRAIN = 0.045;
+export const STAMINA_SPRINT = 0.8;
+/** Gain per tick while walking or standing during a rally, and per tick between rallies. */
+export const STAMINA_RALLY_REGEN = 0.02;
+export const STAMINA_REST_REGEN = 0.12;
+export const STAMINA_LUNGE_COST = 5;
+export const STAMINA_DIVE_COST = 12;
+export const STAMINA_CLEAR_COST = 2;
+export const STAMINA_COLLIDE_COST = 2;
+/** Below this, speed and the perfect timing zone shrink linearly down to the *_AT_ZERO factors. */
+export const STAMINA_LOW = 40;
+export const STAMINA_SPEED_AT_ZERO = 0.78;
+export const STAMINA_WINDOW_AT_ZERO = 0.6;
+/** Below this the return is one quality level looser. */
+export const STAMINA_SPENT = 15;
+
+/** Momentum (0..100) spent on variants. */
+export const MOMENTUM_MAX = 100;
+export const MOMENTUM_PERFECT = 8;
+export const MOMENTUM_GOOD = 3;
+/** Each shot after LONG_RALLY_FROM in a rally adds MOMENTUM_RALLY to its striker. */
+export const LONG_RALLY_FROM = 8;
+export const MOMENTUM_RALLY = 2;
+/** Winning a rally of at least LONG_RALLY_WIN shots. */
+export const LONG_RALLY_WIN = 10;
+export const MOMENTUM_RALLY_WIN = 12;
+
+/** Player collision: closing speed (m/s) above which it is a hard collision. */
+export const COLLIDE_HARD_SPEED = 1.6;
+export const COLLIDE_HARD_FACTOR = 0.4;
+export const COLLIDE_BRUSH_FACTOR = 0.92;

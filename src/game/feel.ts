@@ -1,5 +1,6 @@
 import { integrateBall } from '../sim/physics';
-import type { Ball } from '../sim/types';
+import { GOOD_FACTOR } from '../sim/shots';
+import type { Ball, Reach, ShotType, Variant } from '../sim/types';
 
 export type Timing = 'early' | 'perfect' | 'late';
 
@@ -8,9 +9,9 @@ export const PERFECT_WINDOW = 0.25;
 
 export const TIMING_TEXT: Record<Timing, string> = { early: '太早', perfect: '完美！', late: '太晚' };
 
-/** Timing of a hit from the sim's swing offset (-1 earliest .. 1 latest, 0 = sweet spot). */
-export function timingOf(offset: number): Timing {
-  if (Math.abs(offset) <= PERFECT_WINDOW) return 'perfect';
+/** Timing of a hit from the sim's swing offset (-1 earliest .. 1 latest, 0 = sweet spot) and the contact's perfect half-width. */
+export function timingOf(offset: number, window = PERFECT_WINDOW): Timing {
+  if (Math.abs(offset) <= window) return 'perfect';
   return offset < 0 ? 'early' : 'late';
 }
 
@@ -25,3 +26,51 @@ export function predictLanding(ball: Ball, maxTicks = 300): { x: number; z: numb
 
 /** Hit-stop length for a local hit, in wall-clock milliseconds. */
 export const HIT_STOP_MS = 70;
+
+export const SHOT_NAME: Record<ShotType, string> = {
+  serve: '發球', drive: '直線', cross: '斜線', drop: '短球', lob: '高球', kill: '殺球', boast: '反角', rboast: '逆反角', retrieve: '救球',
+};
+export const VARIANT_NAME: Record<Variant, string> = { slice: '切削', disguise: '假動作短球', smash: '跳殺', deception: '欺敵' };
+const REACH_NAME: Partial<Record<Reach, string>> = { lunge: '弓步', dive: '飛撲' };
+
+export interface HitTags {
+  readonly shot: ShotType;
+  readonly reach: Reach;
+  readonly variant: Variant | null;
+  readonly denied: boolean;
+  readonly volley: boolean;
+  readonly overhead: boolean;
+}
+
+/** Short description of a hit for the timing ring: shot, then volley / overhead / reach / variant tags. */
+export function hitDetail(h: HitTags): string {
+  const parts: string[] = [h.variant ? VARIANT_NAME[h.variant] : SHOT_NAME[h.shot]];
+  if (h.overhead) parts.push('高壓');
+  else if (h.volley) parts.push('截擊');
+  const reach = REACH_NAME[h.reach];
+  if (reach) parts.push(reach);
+  if (h.denied) parts.push('氣勢不足，打出一般球');
+  return parts.join('・');
+}
+
+/** Timing ring geometry: offsets -1..1 map onto a half circle from the left end over the top to the right end. */
+export const RING = { cx: 60, cy: 60, r: 48 } as const;
+
+const clampUnit = (v: number): number => Math.max(-1, Math.min(1, v));
+
+export function ringPoint(offset: number): { x: number; y: number } {
+  const a = Math.PI * (1 - (clampUnit(offset) + 1) / 2);
+  return { x: +(RING.cx + RING.r * Math.cos(a)).toFixed(2), y: +(RING.cy - RING.r * Math.sin(a)).toFixed(2) };
+}
+
+/** SVG path of the ring between two offsets. */
+export function ringArc(from: number, to: number): string {
+  const a = ringPoint(Math.min(from, to));
+  const b = ringPoint(Math.max(from, to));
+  return `M ${a.x} ${a.y} A ${RING.r} ${RING.r} 0 0 1 ${b.x} ${b.y}`;
+}
+
+/** The perfect and good zones of a contact as ring paths. */
+export function ringZones(window: number): { perfect: string; good: string } {
+  return { perfect: ringArc(-window, window), good: ringArc(-window * GOOD_FACTOR, window * GOOD_FACTOR) };
+}

@@ -1,9 +1,19 @@
 import * as THREE from 'three';
-import { BOX, CENTER_X, COURT_L, COURT_W, FRONT_OUT, BACK_OUT, SERVICE_LINE, SHORT_LINE, TIN } from '../sim/constants';
+import { BACK_OUT, BOX, CENTER_X, COURT_L, COURT_W, FRONT_OUT, LINE_W, SERVICE_LINE, SHORT_LINE, TIN } from '../sim/constants';
 import type { Palette } from './palettes';
 
-const LINE_W = 0.05;
 const WALL_H = 5.6;
+/** Height of the back glass wall. */
+export const GLASS_H = 2.8;
+const FRAME_W = 0.035;
+/** Opacity of the back-wall out line while the ball is far from the back wall. */
+export const BACK_LINE_DIM = 0.3;
+
+/** Back-wall out line opacity for a ball at depth `z`: dim mid-court, full within 1 m of the back wall. */
+export function backLineOpacity(z: number): number {
+  const t = Math.min(1, Math.max(0, (z - (COURT_L - 3)) / 2));
+  return BACK_LINE_DIM + (1 - BACK_LINE_DIM) * t;
+}
 
 function mat(color: number, opts: Partial<THREE.MeshLambertMaterialParameters> = {}): THREE.MeshLambertMaterial {
   return new THREE.MeshLambertMaterial({ color, ...opts });
@@ -18,18 +28,29 @@ function floorLine(group: THREE.Group, color: number, x0: number, z0: number, x1
   group.add(m);
 }
 
-function frontLine(group: THREE.Group, color: number, y: number): void {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(COURT_W, LINE_W * 1.4), new THREE.MeshBasicMaterial({ color }));
-  m.position.set(CENTER_X, y, 0.006);
+/** A horizontal line across the front (z = 0) or back (z = COURT_L) wall whose lower edge is at `bottom`. */
+function wallLine(group: THREE.Group, name: string, color: number, bottom: number, z: number): void {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(COURT_W, LINE_W), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  m.name = name;
+  m.renderOrder = 3;
+  m.position.set(CENTER_X, bottom + LINE_W / 2, z === 0 ? 0.006 : z - 0.006);
   group.add(m);
 }
 
-function sideOutLine(group: THREE.Group, color: number, x: number, facing: 1 | -1): void {
-  const len = Math.hypot(COURT_L, FRONT_OUT - BACK_OUT);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(len, LINE_W * 1.4), new THREE.MeshBasicMaterial({ color }));
-  m.position.set(x + facing * 0.006, (FRONT_OUT + BACK_OUT) / 2, COURT_L / 2);
-  m.rotation.y = facing * Math.PI / 2;
-  m.rotation.z = -facing * Math.atan2(FRONT_OUT - BACK_OUT, COURT_L);
+/** Side wall out line at x: its lower edge runs from FRONT_OUT at the front wall to BACK_OUT at the back wall. */
+function sideOutLine(group: THREE.Group, name: string, color: number, x: number): void {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    x, FRONT_OUT, 0,
+    x, BACK_OUT, COURT_L,
+    x, BACK_OUT + LINE_W, COURT_L,
+    x, FRONT_OUT + LINE_W, 0,
+  ], 3));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+  m.name = name;
+  m.renderOrder = 3;
+  m.position.x = x === 0 ? 0.006 : -0.006;
   group.add(m);
 }
 
@@ -65,11 +86,12 @@ export function buildCourt(p: Palette): THREE.Group {
   const tin = new THREE.Mesh(new THREE.BoxGeometry(COURT_W, TIN, 0.08), mat(p.tin));
   tin.position.set(CENTER_X, TIN / 2, 0.04);
   g.add(tin);
-  const tinTop = new THREE.Mesh(new THREE.BoxGeometry(COURT_W, LINE_W * 1.4, 0.1), new THREE.MeshBasicMaterial({ color: p.line }));
-  tinTop.position.set(CENTER_X, TIN, 0.05);
+  const tinTop = new THREE.Mesh(new THREE.BoxGeometry(COURT_W, LINE_W, 0.1), new THREE.MeshBasicMaterial({ color: p.line }));
+  tinTop.name = 'line:tin';
+  tinTop.position.set(CENTER_X, TIN - LINE_W / 2, 0.05);
   g.add(tinTop);
-  frontLine(g, p.line, SERVICE_LINE);
-  frontLine(g, p.line, FRONT_OUT);
+  wallLine(g, 'line:service', p.line, SERVICE_LINE - LINE_W, 0);
+  wallLine(g, 'line:front-out', p.line, FRONT_OUT, 0);
 
   const sideMat = mat(p.sideWall, { transparent: p.sideOpacity < 1, opacity: p.sideOpacity, side: THREE.DoubleSide, depthWrite: p.sideOpacity >= 1 });
   for (const [x, facing] of [[0, 1], [COURT_W, -1]] as const) {
@@ -78,20 +100,34 @@ export function buildCourt(p: Palette): THREE.Group {
     wall.position.set(x, WALL_H / 2, COURT_L / 2);
     wall.renderOrder = 1;
     g.add(wall);
-    sideOutLine(g, p.line, x, facing);
+    sideOutLine(g, facing === 1 ? 'line:left-out' : 'line:right-out', p.line, x);
   }
 
   const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(COURT_W, 2.8),
-    new THREE.MeshLambertMaterial({ color: p.backGlass, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }),
+    new THREE.PlaneGeometry(COURT_W, GLASS_H),
+    new THREE.MeshLambertMaterial({ color: p.backGlass, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
   );
-  glass.position.set(CENTER_X, 1.4, COURT_L);
+  glass.name = 'back-glass';
+  glass.position.set(CENTER_X, GLASS_H / 2, COURT_L);
   glass.renderOrder = 2;
   g.add(glass);
-  const backOut = new THREE.Mesh(new THREE.PlaneGeometry(COURT_W, LINE_W * 1.4), new THREE.MeshBasicMaterial({ color: p.line }));
-  backOut.position.set(CENTER_X, BACK_OUT, COURT_L - 0.006);
-  backOut.rotation.y = Math.PI;
-  g.add(backOut);
+  const frameMat = new THREE.MeshBasicMaterial({ color: p.glassFrame });
+  for (const x of [FRAME_W / 2, COURT_W - FRAME_W / 2]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(FRAME_W, GLASS_H, FRAME_W), frameMat);
+    post.name = 'glass-frame';
+    post.position.set(x, GLASS_H / 2, COURT_L);
+    g.add(post);
+  }
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(COURT_W, FRAME_W, FRAME_W), frameMat);
+  rail.name = 'glass-frame';
+  rail.position.set(CENTER_X, GLASS_H - FRAME_W / 2, COURT_L);
+  g.add(rail);
+  wallLine(g, 'line:back-out', p.line, BACK_OUT, COURT_L);
+  const backLine = g.getObjectByName('line:back-out') as THREE.Mesh;
+  const backMat = backLine.material as THREE.MeshBasicMaterial;
+  backMat.transparent = true;
+  backMat.opacity = BACK_LINE_DIM;
+  backMat.depthWrite = false;
 
   return g;
 }

@@ -1,6 +1,7 @@
+import { INPUT_MASK } from '../sim/input';
 import type { MatchState, Side } from '../sim/types';
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** The server sends a snapshot every this many ticks. */
 export const SNAPSHOT_EVERY = 2;
 /** Inputs the server keeps queued per player before dropping the oldest. */
@@ -74,7 +75,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'input': {
       if (!Number.isSafeInteger(o.seq) || (o.seq as number) < 0) return null;
       if (!Array.isArray(o.bits) || o.bits.length === 0 || o.bits.length > MAX_INPUT_BATCH) return null;
-      if (!o.bits.every((b) => Number.isInteger(b) && b >= 0 && b <= 31)) return null;
+      if (!o.bits.every((b) => Number.isInteger(b) && b >= 0 && b <= INPUT_MASK)) return null;
       return { t: 'input', seq: o.seq as number, bits: o.bits as number[] };
     }
     case 'rematch':

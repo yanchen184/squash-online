@@ -1,15 +1,33 @@
 import * as THREE from 'three';
-import { BALL_RADIUS, CENTER_X, COURT_L, REACH } from '../sim/constants';
+import { BALL_RADIUS, BACK_OUT, CENTER_X, COURT_L, COURT_W, FRONT_OUT, LINE_W, REACH, TIN } from '../sim/constants';
+import { outHeight } from '../sim/court';
 import { animationOf } from '../sim/anim';
 import { canHit, inReach } from '../sim/match';
 import type { MatchState, Side, SimEvent } from '../sim/types';
-import { buildCourt, disposeTree } from './court';
-import { type Palette } from './palettes';
-import { PlayerModel, type PlayerFactory, type PlayerRenderer } from './player';
+import type { PlayerId } from '../art/assets';
+import type { CourtThemeId } from '../art/court/themes';
+import { ArtCourtLayer } from './artCourt';
+import { backLineOpacity, buildCourt, disposeTree } from './court';
+import { type Palette, paletteById } from './palettes';
+import { type PlayerFactory, type PlayerRenderer } from './player';
+import { SpritePlayer } from './spritePlayer';
 import { predictLanding } from '../game/feel';
+import { AdaptiveResolution } from './resolution';
 
 const BALL_VISUAL_R = 0.095;
 const TRAIL = 6;
+/** 美術球場自帶燈光；掛上後把灰盒用的燈調暗，避免過曝 */
+const ART_LIGHT_SCALE = 0.25;
+const GREYBOX_PALETTE: Record<CourtThemeId, Palette['id']> = { club: 'maple', glass: 'glass' };
+
+export interface ArtLook {
+  court: CourtThemeId;
+  character: PlayerId;
+}
+
+function reportArtError(error: unknown): void {
+  console.error('美術素材載入失敗，改用灰盒畫面', error);
+}
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -18,6 +36,52 @@ function lerp(a: number, b: number, t: number): number {
 interface Flash {
   mesh: THREE.Mesh;
   life: number;
+}
+
+/** How long a line-call marker stays on screen (s). */
+const MARK_LIFE = 1.8;
+const MARK_COLOR = 0xff2d2d;
+const SIDE_SLOPE = Math.atan2(FRONT_OUT - BACK_OUT, COURT_L);
+
+type LineEvent = Extract<SimEvent, { type: 'out' }> | Extract<SimEvent, { type: 'tin' }>;
+
+/**
+ * Marker for a line call: a ring where the ball touched and a highlight on the touched line.
+ * Exported for tests; positions are in court coordinates.
+ */
+export function lineMarker(e: LineEvent): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'line-mark';
+  const mat = (): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: MARK_COLOR, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide });
+  const wall = e.type === 'tin' ? 'front' : e.wall;
+  const z = e.type === 'tin' ? 0 : e.z;
+  const spot = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.15, 24), mat());
+  spot.name = 'mark:spot';
+  spot.renderOrder = 4;
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, LINE_W * 1.6), mat());
+  bar.name = 'mark:line';
+  bar.renderOrder = 4;
+  const inset = 0.02;
+  if (wall === 'front' || wall === 'back') {
+    const wz = wall === 'front' ? inset : COURT_L - inset;
+    spot.position.set(e.x, e.y, wz);
+    const lineY = e.type === 'tin' ? TIN - LINE_W / 2 : outHeight(wall) + LINE_W / 2;
+    bar.position.set(Math.min(COURT_W - 0.55, Math.max(0.55, e.x)), lineY, wz);
+  } else if (wall === 'left' || wall === 'right') {
+    const facing = wall === 'left' ? 1 : -1;
+    const wx = wall === 'left' ? inset : COURT_W - inset;
+    spot.position.set(wx, e.y, z);
+    spot.rotation.y = Math.PI / 2;
+    bar.position.set(wx, outHeight(wall, z) + LINE_W / 2, z);
+    bar.rotation.set(0, facing * Math.PI / 2, facing * SIDE_SLOPE);
+  } else {
+    spot.position.set(e.x, e.y, z);
+    spot.rotation.x = Math.PI / 2;
+    bar.visible = false;
+  }
+  g.userData.wall = wall;
+  g.add(spot, bar);
+  return g;
 }
 
 /** The 3D view of a match. Reads states only; never changes them. */
@@ -33,6 +97,7 @@ export class CourtScene {
   private shakeT = 0;
   /** When true, camera shake is off. */
   reduceMotion = false;
+  private readonly resolution: AdaptiveResolution;
   private size = { w: 1, h: 1 };
   private bottomInset = 0;
   private readonly ball: THREE.Mesh;
@@ -47,13 +112,18 @@ export class CourtScene {
   private readonly hemi: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
   private readonly flashes: Flash[] = [];
+  private readonly marks: { obj: THREE.Group; life: number }[] = [];
   private palette: Palette;
   private camX = CENTER_X;
   private readonly shown = { x: [0, 0], z: [0, 0] };
+  private readonly art = new ArtCourtLayer();
+  private readonly ballWorld = new THREE.Vector3();
+  private lastPhase: MatchState['phase'] | null = null;
 
-  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new PlayerModel(c)) {
+  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new SpritePlayer('kai', c, reportArtError)) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.resolution = new AdaptiveResolution(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.resolution.current);
     this.palette = palette;
     this.hemi = new THREE.HemisphereLight(palette.light, palette.ambient, 1.6);
     this.sun = new THREE.DirectionalLight(palette.light, 1.4);
@@ -107,7 +177,45 @@ export class CourtScene {
     this.feeder.position.set(CENTER_X, 0.35, 0.5);
     this.scene.add(this.feeder);
 
+    this.art.onError = reportArtError;
+    this.art.onReady = () => this.applyArtCourt();
+    this.scene.add(this.art.root);
+
     this.setPalette(palette);
+  }
+
+  /** 換球場主題與玩家角色；對手用另一位角色。美術載好前畫灰盒。 */
+  setArt(look: ArtLook, viewer: Side): void {
+    this.setPalette(paletteById(GREYBOX_PALETTE[look.court]));
+    this.art.setTheme(look.court);
+    const other: PlayerId = look.character === 'kai' ? 'mira' : 'kai';
+    this.players.forEach((p, side) => {
+      if (p instanceof SpritePlayer) p.setCharacter(side === viewer ? look.character : other);
+    });
+    this.applyArtCourt();
+  }
+
+  /** 美術球場目前是否已顯示 */
+  get artReady(): boolean {
+    return this.art.ready;
+  }
+
+  /** 每位球員實際播放的美術狀態（灰盒時為 null），供測試與除錯 */
+  get shownStates(): (string | null)[] {
+    return this.players.map((p) => (p instanceof SpritePlayer ? p.shownState : null));
+  }
+
+  private applyArtCourt(): void {
+    const ready = this.art.ready;
+    if (this.court) this.court.visible = !ready;
+    this.art.root.visible = ready;
+    if (ready) this.art.applyFog(this.scene);
+    else {
+      this.scene.background = new THREE.Color(this.palette.sky);
+      this.scene.fog = new THREE.Fog(this.palette.sky, 22, 45);
+    }
+    this.hemi.intensity = ready ? 1.6 * ART_LIGHT_SCALE : 1.6;
+    this.sun.intensity = ready ? 1.4 * ART_LIGHT_SCALE : 1.4;
   }
 
   setPalette(p: Palette): void {
@@ -118,8 +226,7 @@ export class CourtScene {
     }
     this.court = buildCourt(p);
     this.scene.add(this.court);
-    this.scene.background = new THREE.Color(p.sky);
-    this.scene.fog = new THREE.Fog(p.sky, 22, 45);
+    this.applyArtCourt();
     this.hemi.color.setHex(p.light);
     this.hemi.groundColor.setHex(p.ambient);
     this.sun.color.setHex(p.light);
@@ -161,6 +268,8 @@ export class CourtScene {
 
   /** Draws `curr`, blended from `prev` by alpha in [0,1]; `events` are the simulation events since the last frame. */
   render(prev: MatchState, curr: MatchState, alpha: number, viewer: Side, dt: number, events: readonly SimEvent[]): void {
+    const ratio = this.resolution.sample(dt * 1000);
+    if (ratio !== null) this.renderer.setPixelRatio(ratio);
     const t = Math.max(0, Math.min(1, alpha));
     for (const side of [0, 1] as const) {
       const a = prev.players[side];
@@ -179,7 +288,8 @@ export class CourtScene {
     const by = teleport ? curr.ball.p.y : lerp(prev.ball.p.y, curr.ball.p.y, t);
     const bz = teleport ? curr.ball.p.z : lerp(prev.ball.p.z, curr.ball.p.z, t);
     const ballVisible = curr.phase !== 'feed' && curr.phase !== 'matchover';
-    this.ball.visible = ballVisible;
+    const artReady = this.art.ready;
+    this.ball.visible = ballVisible && !artReady;
     this.ball.position.set(bx, Math.max(BALL_VISUAL_R, by + (BALL_VISUAL_R - BALL_RADIUS)), bz);
     this.shadow.visible = ballVisible;
     this.shadow.position.set(bx, 0.01, bz);
@@ -190,7 +300,7 @@ export class CourtScene {
     for (let i = TRAIL - 1; i > 0; i--) this.trailPos[i]!.copy(this.trailPos[i - 1]!);
     this.trailPos[0]!.copy(this.ball.position);
     this.trail.forEach((m, i) => {
-      m.visible = ballVisible && curr.phase === 'rally';
+      m.visible = ballVisible && curr.phase === 'rally' && !artReady;
       m.position.copy(this.trailPos[Math.min(TRAIL - 1, i + 1)]!);
     });
 
@@ -214,8 +324,26 @@ export class CourtScene {
     for (const e of events) {
       if (e.type === 'hit') this.flash(bx, by, bz, 0xffffff);
       else if (e.type === 'wall' && e.wall === 'front') this.flash(bx, by, 0.03, this.palette.line);
+      else if (e.type === 'out' || e.type === 'tin') this.mark(e);
     }
     this.tickFlashes(dt);
+    this.tickMarks(dt);
+    this.setBackLine(ballVisible ? bz : 0);
+
+    const ballSpeed = Math.hypot(curr.ball.v.x, curr.ball.v.y, curr.ball.v.z);
+    this.art.update(
+      dt,
+      {
+        ball: this.ballWorld.copy(this.ball.position),
+        ballVisible,
+        ballSpeed,
+        trail: curr.phase === 'rally',
+        resetTrail: teleport || curr.phase !== this.lastPhase,
+        players: [0, 1].map((i) => ({ x: this.shown.x[i]!, z: this.shown.z[i]! })),
+      },
+      events,
+    );
+    this.lastPhase = curr.phase;
 
     const px = this.shown.x[viewer]!;
     this.camX += (CENTER_X + (px - CENTER_X) * 0.45 - this.camX) * Math.min(1, dt * 4);
@@ -246,6 +374,40 @@ export class CourtScene {
     else mesh.lookAt(this.camera.position);
     this.scene.add(mesh);
     this.flashes.push({ mesh, life: 0.3 });
+  }
+
+  private setBackLine(ballZ: number): void {
+    const court = this.art.ready ? this.art.current?.backWall : this.court;
+    const line = court?.getObjectByName('line:back-out');
+    if (!(line instanceof THREE.Mesh)) return;
+    const backMark = this.marks.some((m) => m.obj.userData.wall === 'back');
+    (line.material as THREE.MeshBasicMaterial).opacity = backMark ? 1 : backLineOpacity(ballZ);
+  }
+
+  private mark(e: LineEvent): void {
+    const g = lineMarker(e);
+    const ring = g.getObjectByName('mark:spot');
+    if (ring && e.type === 'out' && e.wall === 'ceiling') ring.lookAt(this.camera.position);
+    this.scene.add(g);
+    this.marks.push({ obj: g, life: MARK_LIFE });
+  }
+
+  private tickMarks(dt: number): void {
+    for (let i = this.marks.length - 1; i >= 0; i--) {
+      const m = this.marks[i]!;
+      m.life -= dt;
+      const age = MARK_LIFE - m.life;
+      const pulse = 0.65 + 0.35 * Math.cos(age * 14);
+      const fade = Math.min(1, m.life / 0.4);
+      m.obj.traverse((o) => {
+        if (o instanceof THREE.Mesh) (o.material as THREE.MeshBasicMaterial).opacity = Math.max(0, pulse * fade);
+      });
+      if (m.life <= 0) {
+        this.scene.remove(m.obj);
+        disposeTree(m.obj);
+        this.marks.splice(i, 1);
+      }
+    }
   }
 
   private tickFlashes(dt: number): void {

@@ -6,3 +6,6 @@ playwright-report/
 .dev.vars
 artifacts/
 tmp/
+art-src/raw/
+art-src/logs/
+__pycache__/

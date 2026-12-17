@@ -1,9 +1,29 @@
-import type { Decision, Side } from '../sim/types';
+import type { Decision, Side, SimEvent } from '../sim/types';
 
 export interface CallCard {
   readonly title: string;
   readonly detail: string;
-  readonly tone: 'let' | 'stroke' | 'noLet';
+  readonly tone: 'let' | 'stroke' | 'noLet' | 'out';
+}
+
+const WALL_TEXT: Record<Extract<SimEvent, { type: 'out' }>['wall'], string> = {
+  front: '前牆出界線',
+  left: '左側牆出界線',
+  right: '右側牆出界線',
+  back: '後牆出界線',
+  ceiling: '天花板',
+};
+
+/** Referee card for a ball that touched an out line, worded from the viewer's side. */
+export function outCard(e: Extract<SimEvent, { type: 'out' }>, viewer: Side): CallCard {
+  const hitter = who(e.side, viewer);
+  return { tone: 'out', title: 'Out 出界', detail: `${hitter}的球碰到${WALL_TEXT[e.wall]}，${hitter}失分` };
+}
+
+/** Referee card for a ball that touched the tin; `loser` hit it. */
+export function tinCard(loser: Side, viewer: Side): CallCard {
+  const hitter = who(loser, viewer);
+  return { tone: 'out', title: 'Down 打到 tin', detail: `${hitter}的球碰到前牆下方的 tin，${hitter}失分` };
 }
 
 function who(side: Side, viewer: Side): string {

@@ -1,4 +1,5 @@
 import { aiInput, createAi, HUMAN_PROXY, type AiMemory, type Difficulty, viewFor } from '../sim/ai';
+import { EDGE_BITS } from '../sim/input';
 import { createMatch, step } from '../sim/match';
 import type { MatchState, Mode, Side, SimEvent } from '../sim/types';
 import { TickClock, type Frame, type Session } from './session';
@@ -31,6 +32,8 @@ export class LocalSession implements Session {
   inputFilter: InputFilter | null = null;
   /** Input bits the human-proxy AI chose for the last tick when `pilotHint` is on; 0 otherwise. */
   hint = 0;
+  /** Press bits (`EDGE_BITS`) of the hint since the last `takeHint`. */
+  private hintPresses = 0;
 
   constructor(private readonly opts: LocalOptions) {
     this.curr = createMatch({ mode: opts.mode, bestOf: opts.bestOf, seed: opts.seed, firstServer: 0 });
@@ -54,12 +57,22 @@ export class LocalSession implements Session {
     this.prev = state;
   }
 
+  /** The last hint plus every press it held since the previous call, so a one-tick press is not missed by a slower reader. */
+  takeHint(): number {
+    const bits = this.hint | this.hintPresses;
+    this.hintPresses = 0;
+    return bits;
+  }
+
   frame(dtMs: number, read: () => number): Frame {
     const n = this.clock.advance(dtMs);
     const events: SimEvent[] = [];
     for (let i = 0; i < n; i++) {
       const piloted = this.opts.autopilot && this.pilot !== null;
-      if (this.opts.pilotHint && this.pilot) this.hint = aiInput(viewFor(this.curr, 0), 0, this.pilot);
+      if (this.opts.pilotHint && this.pilot) {
+        this.hint = aiInput(viewFor(this.curr, 0), 0, this.pilot);
+        this.hintPresses |= this.hint & EDGE_BITS;
+      }
       const raw = piloted ? aiInput(viewFor(this.curr, 0), 0, this.pilot!) : read();
       const mine = this.inputFilter ? this.inputFilter(raw, this.curr, piloted) : raw;
       const theirs = this.opts.mode === 'match' && this.opponentActive ? aiInput(viewFor(this.curr, 1), 1, this.ai) : 0;

@@ -5,7 +5,12 @@ const IN_FORWARD = 1;
 const IN_BACK = 2;
 const IN_LEFT = 4;
 const IN_RIGHT = 8;
-const IN_SWING = 16;
+/** Shot bit per `data-shot` button. */
+const SHOT_BUTTONS: [bit: number, shot: string][] = [
+  [16, 'drive'], [32, 'drop'], [64, 'lob'], [128, 'kill'], [256, 'boast'], [512, 'rboast'], [2048, 'lunge'],
+];
+const IN_VARIANT = 1024;
+const IN_DIVE = 4096;
 
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -56,27 +61,45 @@ async function playByTouch(page: Page, until: (swings: number) => Promise<boolea
   const fingers = new Fingers(cdp);
   const vp = page.viewportSize()!;
   const stick = { x: Math.round(vp.width * 0.2), y: Math.round(vp.height * 0.82) };
-  const swing = await center(page, '[data-shot="swing"]');
+  const buttons = await Promise.all(SHOT_BUTTONS.map(async ([bit, shot]) => [bit, await center(page, `[data-shot="${shot}"]`)] as const));
+  const lunge = buttons.find(([bit]) => bit === 2048)![1];
+  const variant = await center(page, '[data-hold="variant"]');
   const reach = 40;
   await fingers.down(0, stick.x, stick.y);
   let swings = 0;
-  let swingHeld = false;
+  let tapHeld = false;
+  let variantHeld = false;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline && !(await until(swings))) {
     const bits = await hint(page);
     const dx = (bits & IN_RIGHT ? reach : 0) - (bits & IN_LEFT ? reach : 0);
     const dy = (bits & IN_BACK ? reach : 0) - (bits & IN_FORWARD ? reach : 0);
     await fingers.move(0, stick.x + dx, stick.y + dy);
-    if (swingHeld) {
+    const wantVariant = (bits & IN_VARIANT) !== 0;
+    if (wantVariant && !variantHeld) await fingers.down(2, variant.x, variant.y);
+    if (!wantVariant && variantHeld) await fingers.up(2);
+    variantHeld = wantVariant;
+    if (tapHeld) {
       await fingers.up(1);
-      swingHeld = false;
-    } else if (bits & IN_SWING) {
-      await fingers.down(1, swing.x, swing.y);
-      swingHeld = true;
-      swings += 1;
+      tapHeld = false;
+      continue;
+    }
+    if (bits & IN_DIVE) {
+      await fingers.down(1, lunge.x, lunge.y);
+      await fingers.up(1);
+      await fingers.down(1, lunge.x, lunge.y);
+      tapHeld = true;
+      continue;
+    }
+    const hit = buttons.find(([bit]) => bits & bit);
+    if (hit) {
+      await fingers.down(1, hit[1].x, hit[1].y);
+      tapHeld = true;
+      if (hit[0] !== 2048) swings += 1;
     }
   }
-  if (swingHeld) await fingers.up(1);
+  if (tapHeld) await fingers.up(1);
+  if (variantHeld) await fingers.up(2);
   await fingers.up(0);
   return { swings };
 }
@@ -98,7 +121,7 @@ for (const phone of PHONES) {
     const { defaultBrowserType: _browser, ...device } = phone.device;
     test.use(device);
 
-    test('menu to a point played with the stick and swing button', async ({ page }) => {
+    test('menu to a point played with the stick and shot buttons', async ({ page }) => {
       const errors = trackErrors(page);
       await page.goto('/?touchpilot');
       await expect(page.getByTestId('menu')).toBeVisible();
@@ -109,7 +132,7 @@ for (const phone of PHONES) {
       await page.getByRole('button', { name: /^簡單/ }).tap();
       await expect(page.getByTestId('touch')).toBeVisible();
       await expect(page.getByTestId('score')).toContainText('你 0 : 0');
-      for (const shot of ['揮拍', '高球', '短球', '斜線']) {
+      for (const shot of ['抽球', '高球', '殺球', '短球', '反角', '逆反角', '變化（按住）', '弓步（連按兩下飛撲）']) {
         const b = (await page.getByRole('button', { name: shot, exact: true }).boundingBox())!;
         const vp = page.viewportSize()!;
         expect(b.x).toBeGreaterThanOrEqual(0);
@@ -180,7 +203,7 @@ test.describe('iPhone 13 tutorial and settings', () => {
     await expect(page.getByTestId('touch')).toBeVisible();
     await page.waitForTimeout(800);
     await page.screenshot({ path: 'docs/images/touch-iphone-tutorial.png' });
-    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '跳過這段' }).tap();
+    for (let i = 0; i < 7; i++) await page.getByRole('button', { name: '跳過這段' }).tap();
     await expect(page.getByTestId('tutorial-done')).toBeVisible({ timeout: 10_000 });
     expect(errors).toEqual([]);
   });

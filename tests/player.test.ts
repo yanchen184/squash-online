@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { animationOf, deriveAnim } from '../src/sim/anim';
-import { LUNGE_RECOVER_SPEED, PLAYER_RADIUS, PLAYER_SPEED, TICK_RATE } from '../src/sim/constants';
+import { LATERAL_SPEED_FACTOR, LUNGE_RECOVER_SPEED, PLAYER_RADIUS, PLAYER_SPEED, TICK_RATE } from '../src/sim/constants';
 import { IN_BACK, IN_LEFT, IN_RIGHT, IN_SWING } from '../src/sim/input';
 import { createMatch, step } from '../src/sim/match';
 import { commitReach, idlePlayer, movePlayer, reachFor, separatePlayers, speedOf } from '../src/sim/player';
@@ -14,11 +14,19 @@ function run(pl: Player, bits: number, ticks: number): void {
 }
 
 describe('footwork', () => {
+  test('sideways top speed is slower than forward/back', () => {
+    const side = idlePlayer(1, 5, true);
+    const back = idlePlayer(3, 2, true);
+    run(side, IN_RIGHT, 40);
+    run(back, IN_BACK, 40);
+    expect(speedOf(side)).toBeLessThan(speedOf(back));
+  });
+
   test('reaches 90% of top speed within about 0.3 s', () => {
     const pl = idlePlayer(1, 5, true);
     let ticks = 0;
     while (speedOf(pl) < 0.9 * PLAYER_SPEED && ticks < 60) {
-      run(pl, IN_RIGHT, 1);
+      run(pl, IN_BACK, 1);
       ticks += 1;
     }
     expect(ticks / TICK_RATE).toBeLessThanOrEqual(0.3);
@@ -65,7 +73,7 @@ describe('reach', () => {
     }
     expect(pl.recover).toBe(0);
     run(pl, IN_LEFT, 30);
-    expect(speedOf(pl)).toBeGreaterThan(0.9 * PLAYER_SPEED);
+    expect(speedOf(pl)).toBeGreaterThan(0.9 * PLAYER_SPEED * LATERAL_SPEED_FACTOR);
   });
 
   test('a low ball 1.6 m away is a dive with 60 ticks on the floor', () => {

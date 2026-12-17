@@ -1,87 +1,134 @@
 import { moveBits } from '../sim/ai';
-import { IN_BACK, IN_FORWARD, IN_LEFT, IN_SWING } from '../sim/input';
-import type { MatchState, Mode, ShotType, SimEvent } from '../sim/types';
+import { MOMENTUM_MAX } from '../sim/constants';
+import { IN_DIRS, IN_LUNGE, IN_SWING, IN_VARIANT, SHOT_KEY_BITS, SHOT_KEYS, type ShotKey } from '../sim/input';
+import type { MatchState, Mode, ServeKind, ShotType, SimEvent } from '../sim/types';
 import { LocalSession } from './local';
 import type { Frame } from './session';
-
-export type ShotGroup = 'drive' | 'cross' | 'short' | 'lob';
-export const SHOT_GROUPS: readonly ShotGroup[] = ['drive', 'cross', 'short', 'lob'];
-export const GROUP_TEXT: Record<ShotGroup, string> = { drive: '直線', cross: '斜線', short: '短球', lob: '高球' };
-const GROUP_BITS: Record<ShotGroup, number> = { drive: 0, cross: IN_LEFT, short: IN_FORWARD, lob: IN_BACK };
-
-export function groupOf(shot: ShotType): ShotGroup | null {
-  if (shot === 'drive' || shot === 'cross' || shot === 'lob') return shot;
-  if (shot === 'drop' || shot === 'boast') return 'short';
-  return null;
-}
 
 /** Lesson 1: the spot to walk to before returning balls. */
 export const TARGET = { x: 1.9, z: 7.0 };
 export const TARGET_RADIUS = 0.45;
 export const MOVE_HITS = 3;
 
+export type LessonKind = 'move' | 'shots' | 'variant' | 'footwork' | 'serves' | 'clear' | 'let';
+
 export interface Lesson {
+  readonly kind: LessonKind;
   readonly title: string;
   readonly instruction: string;
   /** The same instruction worded for the on-screen stick and buttons. */
   readonly touchInstruction: string;
   readonly mode: Mode;
+  /** Checklist items the lesson needs, each ticked by one matching play. */
+  readonly items: readonly string[];
 }
 
-/** Which controls the wording refers to. */
-export type ControlScheme = 'keys' | 'touch';
+const SHOT_ITEMS: readonly ShotKey[] = ['drive', 'drop', 'lob', 'kill', 'boast', 'rboast'];
+const SERVE_ITEMS: readonly ServeKind[] = ['lob', 'hard', 'slice', 'body', 'angle'];
+
+export const ITEM_TEXT: Record<string, string> = {
+  drive: '抽球', drop: '短球', lob: '高球', kill: '殺球', boast: '反角', rboast: '逆反角',
+  variant: '變化球', lunge: '弓步', dive: '飛撲', clear: '讓位',
+  'serve:lob': '高吊', 'serve:hard': '重發', 'serve:slice': '切削', 'serve:body': '追身', 'serve:angle': '角度',
+};
+
+/** Shot key that serves each serve kind (see serveKindFor). */
+const SERVE_KEY: Record<ServeKind, ShotKey> = { lob: 'lob', hard: 'drive', slice: 'drop', body: 'kill', angle: 'boast' };
 
 export const LESSONS: readonly Lesson[] = [
-  { title: '移動與擊球', instruction: '用方向鍵走到綠圈，再按空白鍵把發球機的球打回前牆 3 次', touchInstruction: '拖曳左下搖桿走到綠圈，再按揮拍把發球機的球打回前牆 3 次', mode: 'practice' },
-  { title: '四種球路', instruction: '擊球瞬間按住方向：不按＝直線、左右＝斜線、前＝短球、後＝高球。四種各打一次', touchInstruction: '按揮拍＝直線，或直接按斜線、短球、高球鍵。四種各打一次', mode: 'practice' },
-  { title: '計分與 Let', instruction: '對手擋在你身後，你揮拍會打到他。按空白鍵揮拍，看裁判怎麼判；再打完一分', touchInstruction: '對手擋在你身後，你揮拍會打到他。按揮拍，看裁判怎麼判；再打完一分', mode: 'match' },
+  { kind: 'move', title: '移動與擊球', mode: 'practice', items: [],
+    instruction: '用方向鍵走到綠圈，再按 J 把發球機的球打回前牆 3 次',
+    touchInstruction: '拖曳左下搖桿走到綠圈，再按抽球把發球機的球打回前牆 3 次' },
+  { kind: 'shots', title: '六種球路', mode: 'practice', items: SHOT_ITEMS,
+    instruction: 'J 抽球、K 短球、L 高球、I 殺球、U 反角、O 逆反角，各打一次。擊球時按左右選直線或斜線',
+    touchInstruction: '抽球、短球、高球、殺球、反角、逆反角鍵各打一次。擊球時推搖桿左右選直線或斜線' },
+  { kind: 'variant', title: '變化球', mode: 'practice', items: ['variant'],
+    instruction: '氣勢條已滿。按住 Shift 再按任一球路鍵，打出一次變化球（切削、假動作短球、跳殺或欺敵）',
+    touchInstruction: '氣勢條已滿。按住「變化」再按任一球路鍵，打出一次變化球' },
+  { kind: 'footwork', title: '弓步與飛撲', mode: 'practice', items: ['lunge', 'dive'],
+    instruction: '球離你一步多時，按空白鍵弓步去接；更遠的低球連按兩下空白鍵飛撲。各接到一次',
+    touchInstruction: '球離你一步多時按弓步去接；更遠的低球連按兩下弓步飛撲。各接到一次' },
+  { kind: 'serves', title: '五種發球', mode: 'match', items: SERVE_ITEMS.map((k) => `serve:${k}`),
+    instruction: '發球時 J 重發、K 切削、L 高吊、I 追身、U 角度，各發一次。方向鍵可微調',
+    touchInstruction: '發球時抽球＝重發、短球＝切削、高球＝高吊、殺球＝追身、反角＝角度，各發一次' },
+  { kind: 'clear', title: '讓位', mode: 'match', items: ['clear'],
+    instruction: '對手擊球時按空白鍵，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke',
+    touchInstruction: '對手擊球時按弓步，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke' },
+  { kind: 'let', title: '計分與 Let', mode: 'match', items: [],
+    instruction: '對手擋在你身後，你揮拍會打到他。按 J 揮拍，看裁判怎麼判；再打完一分',
+    touchInstruction: '對手擋在你身後，你揮拍會打到他。按抽球，看裁判怎麼判；再打完一分' },
 ];
 
 export interface Progress {
   readonly reached: boolean;
   readonly hits: number;
-  readonly groups: readonly ShotGroup[];
+  /** Ticked checklist items of the current lesson. */
+  readonly done: readonly string[];
   readonly letSeen: boolean;
   readonly pointPlayed: boolean;
 }
 
-export const NO_PROGRESS: Progress = { reached: false, hits: 0, groups: [], letSeen: false, pointPlayed: false };
+export const NO_PROGRESS: Progress = { reached: false, hits: 0, done: [], letSeen: false, pointPlayed: false };
+
+/** Shot key group a played shot counts for; a cross is a drive played across, a retrieve counts for nothing. */
+export function shotItem(shot: ShotType): ShotKey | null {
+  if (shot === 'cross') return 'drive';
+  if (shot === 'serve' || shot === 'retrieve') return null;
+  return shot;
+}
+
+/** Checklist item an event ticks in a lesson, or null. */
+function itemOf(kind: LessonKind, e: SimEvent): string | null {
+  if (kind === 'clear') return e.type === 'clear' && e.side === 0 ? 'clear' : null;
+  if (e.type !== 'hit' || e.side !== 0) return null;
+  switch (kind) {
+    case 'shots': return shotItem(e.shot);
+    case 'variant': return e.variant ? 'variant' : null;
+    case 'footwork': return e.reach === 'normal' ? null : e.reach;
+    case 'serves': return e.serveKind ? `serve:${e.serveKind}` : null;
+    default: return null;
+  }
+}
 
 /** Applies one frame of play to a lesson's progress. Returns a new object. */
 export function advance(lesson: number, p: Progress, s: MatchState, events: readonly SimEvent[]): Progress {
+  const kind = LESSONS[lesson]!.kind;
   let next = p;
-  if (lesson === 0 && !next.reached) {
+  if (kind === 'move' && !next.reached) {
     const me = s.players[0];
     if (Math.hypot(me.x - TARGET.x, me.z - TARGET.z) <= TARGET_RADIUS) next = { ...next, reached: true };
   }
   for (const e of events) {
-    if (e.type === 'hit' && e.side === 0) {
-      if (lesson === 0 && next.reached) next = { ...next, hits: next.hits + 1 };
-      const g = groupOf(e.shot);
-      if (lesson === 1 && g && !next.groups.includes(g)) next = { ...next, groups: [...next.groups, g] };
-    } else if (lesson === 2 && e.type === 'decision' && e.call === 'let') {
-      next = { ...next, letSeen: true };
-    } else if (lesson === 2 && e.type === 'rallyEnd' && next.letSeen) {
-      next = { ...next, pointPlayed: true };
-    }
+    if (kind === 'move' && e.type === 'hit' && e.side === 0 && next.reached) next = { ...next, hits: next.hits + 1 };
+    else if (kind === 'let' && e.type === 'decision' && e.call === 'let') next = { ...next, letSeen: true };
+    else if (kind === 'let' && e.type === 'rallyEnd' && next.letSeen) next = { ...next, pointPlayed: true };
+    const item = itemOf(kind, e);
+    if (item && !next.done.includes(item)) next = { ...next, done: [...next.done, item] };
   }
   return next;
 }
 
 export function lessonDone(lesson: number, p: Progress): boolean {
-  if (lesson === 0) return p.reached && p.hits >= MOVE_HITS;
-  if (lesson === 1) return SHOT_GROUPS.every((g) => p.groups.includes(g));
-  return p.letSeen && p.pointPlayed;
+  const l = LESSONS[lesson]!;
+  if (l.kind === 'move') return p.reached && p.hits >= MOVE_HITS;
+  if (l.kind === 'let') return p.letSeen && p.pointPlayed;
+  return l.items.every((i) => p.done.includes(i));
 }
 
 export function progressText(lesson: number, p: Progress, scheme: ControlScheme = 'keys'): string {
-  if (lesson === 0) return p.reached ? `回擊 ${Math.min(p.hits, MOVE_HITS)}／${MOVE_HITS}` : '走到綠圈';
-  if (lesson === 1) return SHOT_GROUPS.map((g) => `${p.groups.includes(g) ? '✓' : '○'} ${GROUP_TEXT[g]}`).join('　');
-  if (!p.letSeen) return scheme === 'touch' ? '按揮拍' : '按空白鍵揮拍';
-  return p.pointPlayed ? '完成' : '11 分先到者贏一局，三局兩勝。打完這一分';
+  const l = LESSONS[lesson]!;
+  if (l.kind === 'move') return p.reached ? `回擊 ${Math.min(p.hits, MOVE_HITS)}／${MOVE_HITS}` : '走到綠圈';
+  if (l.kind === 'let') {
+    if (!p.letSeen) return scheme === 'touch' ? '按抽球' : '按 J 揮拍';
+    return p.pointPlayed ? '完成' : '11 分先到者贏一局，三局兩勝。打完這一分';
+  }
+  return l.items.map((i) => `${p.done.includes(i) ? '✓' : '○'} ${ITEM_TEXT[i]}`).join('　');
 }
 
-/** Lesson 3 scene: the opponent's ball comes back down the right; the opponent stands inside the player's swing space. */
+/** Which controls the wording refers to. */
+export type ControlScheme = 'keys' | 'touch';
+
+/** Let lesson scene: the opponent's ball comes back down the right; the opponent stands inside the player's swing space. */
 export function stagedLet(base: MatchState): MatchState {
   return {
     ...base,
@@ -110,13 +157,21 @@ export function stagedLet(base: MatchState): MatchState {
   };
 }
 
+/** Variant lesson: the player starts with a full momentum bar. */
+function withFullMomentum(s: MatchState): MatchState {
+  return { ...s, players: [{ ...s.players[0], momentum: MOMENTUM_MAX }, s.players[1]] };
+}
+
 /** Wall-clock pause after a lesson is complete before the next one opens. */
 export const LESSON_GAP_MS = 1400;
-/** The autopilot swings this long after the lesson 3 scene appears. */
+/** The autopilot swings this long after the let scene appears. */
 const PILOT_STAGE_MS = 1200;
+/** Footwork autopilot stops walking this far from the ball so the swing must lunge or dive. */
+const PILOT_STOP: Record<'lunge' | 'dive', number> = { lunge: 1.25, dive: 1.62 };
 
 export interface TutorialView {
   readonly lesson: number;
+  readonly count: number;
   readonly title: string;
   readonly instruction: string;
   readonly progress: string;
@@ -125,7 +180,7 @@ export interface TutorialView {
   readonly target: { x: number; z: number } | null;
 }
 
-/** Runs the three lessons in order; each lesson is a fresh local session. */
+/** Runs the lessons in order; each lesson is a fresh local session. */
 export class TutorialRun {
   private lesson = 0;
   private progress: Progress = NO_PROGRESS;
@@ -147,6 +202,10 @@ export class TutorialRun {
     return this.staged ?? this.session.state;
   }
 
+  private get kind(): LessonKind {
+    return LESSONS[this.lesson]!.kind;
+  }
+
   private open(i: number): LocalSession {
     const lesson = LESSONS[i]!;
     const session = new LocalSession({ mode: lesson.mode, bestOf: 1, difficulty: 'easy', seed: this.seed + i, speed: this.speed, autopilot: this.autopilot });
@@ -154,8 +213,9 @@ export class TutorialRun {
     this.gapMs = -1;
     this.swingQueued = false;
     this.stageMs = 0;
-    this.staged = i === 2 ? stagedLet(session.state) : null;
-    session.opponentActive = i !== 2;
+    this.staged = lesson.kind === 'let' ? stagedLet(session.state) : null;
+    if (lesson.kind === 'variant') session.reset(withFullMomentum(session.state));
+    session.opponentActive = lesson.kind !== 'let' && lesson.kind !== 'serves';
     session.inputFilter = (bits, s, piloted) => this.filter(bits, s, piloted);
     return session;
   }
@@ -169,12 +229,28 @@ export class TutorialRun {
     }
     if (!piloted) return out;
     const me = s.players[0];
-    if (this.lesson === 0 && !this.progress.reached) return moveBits(me, TARGET, 0.05);
-    if (this.lesson === 1 && (me.swingT >= 0 || (out & IN_SWING) !== 0)) {
-      const missing = SHOT_GROUPS.find((g) => !this.progress.groups.includes(g));
-      if (missing) return (out & IN_SWING) | GROUP_BITS[missing];
+    const missing = LESSONS[this.lesson]!.items.find((i) => !this.progress.done.includes(i));
+    switch (this.kind) {
+      case 'move':
+        return this.progress.reached ? out : moveBits(me, TARGET, 0.05);
+      case 'shots':
+        return missing ? withShotKey(out, missing as ShotKey) : out;
+      case 'serves':
+        return missing ? withShotKey(out, SERVE_KEY[missing.slice('serve:'.length) as ServeKind]) : out;
+      case 'variant':
+        return out | IN_VARIANT;
+      case 'footwork': {
+        if (missing !== 'lunge' && missing !== 'dive') return out;
+        const d = Math.hypot(s.ball.p.x - me.x, s.ball.p.z - me.z);
+        return s.phase === 'rally' && d <= PILOT_STOP[missing] ? out & ~IN_DIRS : out;
+      }
+      case 'clear': {
+        const theirTurn = s.phase === 'rally' && s.ball.lastHitter === 0;
+        return theirTurn && s.tick % 2 === 0 ? out | IN_LUNGE : out;
+      }
+      default:
+        return out;
     }
-    return out;
   }
 
   skip(): void {
@@ -185,7 +261,7 @@ export class TutorialRun {
   frame(dtMs: number, read: () => number): Frame {
     if (this.staged) {
       this.stageMs += dtMs * this.speed;
-      const swing = this.autopilot ? this.stageMs >= PILOT_STAGE_MS : (read() & IN_SWING) !== 0;
+      const swing = this.autopilot ? this.stageMs >= PILOT_STAGE_MS : (read() & SHOT_KEYS) !== 0;
       if (!swing) return { prev: this.staged, curr: this.staged, alpha: 0, events: [] };
       this.session.reset(this.staged);
       this.staged = null;
@@ -193,7 +269,7 @@ export class TutorialRun {
     }
     const f = this.session.frame(dtMs, read);
     this.progress = advance(this.lesson, this.progress, f.curr, f.events);
-    if (this.lesson === 2 && this.progress.letSeen) this.session.opponentActive = true;
+    if (this.kind === 'let' && this.progress.letSeen) this.session.opponentActive = true;
     if (this.gapMs < 0 && lessonDone(this.lesson, this.progress)) this.gapMs = 0;
     else if (this.gapMs >= 0) {
       this.gapMs += dtMs;
@@ -207,12 +283,18 @@ export class TutorialRun {
     const lesson = LESSONS[i]!;
     return {
       lesson: i,
+      count: LESSONS.length,
       title: lesson.title,
       instruction: scheme === 'touch' ? lesson.touchInstruction : lesson.instruction,
       progress: progressText(i, this.progress, scheme),
       complete: this.gapMs >= 0,
       finished: this.finished,
-      target: i === 0 && !this.progress.reached ? TARGET : null,
+      target: lesson.kind === 'move' && !this.progress.reached ? TARGET : null,
     };
   }
+}
+
+/** Replaces a pressed shot key with `key`, keeping every other bit. */
+function withShotKey(bits: number, key: ShotKey): number {
+  return bits & SHOT_KEYS ? (bits & ~SHOT_KEYS) | SHOT_KEY_BITS[key] : bits;
 }

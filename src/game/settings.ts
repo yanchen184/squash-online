@@ -1,3 +1,8 @@
+export const COURT_CHOICES = ['club', 'glass'] as const;
+export type CourtChoice = (typeof COURT_CHOICES)[number];
+export const CHARACTER_CHOICES = ['kai', 'mira'] as const;
+export type CharacterChoice = (typeof CHARACTER_CHOICES)[number];
+
 export interface Settings {
   /** Master volume, 0..1. */
   readonly volume: number;
@@ -7,12 +12,16 @@ export interface Settings {
   readonly music: boolean;
   /** Turns off hit-stop and camera shake. */
   readonly reduceMotion: boolean;
+  /** 球場主題 */
+  readonly court: CourtChoice;
+  /** 玩家角色；對手用另一位 */
+  readonly character: CharacterChoice;
 }
 
 export const SETTINGS_KEY = 'wallrally.settings.v1';
 
 export function defaultSettings(prefersReducedMotion: boolean): Settings {
-  return { volume: 0.7, sfx: true, music: true, reduceMotion: prefersReducedMotion };
+  return { volume: 0.7, sfx: true, music: true, reduceMotion: prefersReducedMotion, court: 'club', character: 'kai' };
 }
 
 const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
@@ -38,5 +47,12 @@ export function parseSettings(raw: string | null, fallback: Settings): Settings 
     sfx: flag(o.sfx, legacyOn ?? fallback.sfx),
     music: flag(o.music, legacyOn ?? fallback.music),
     reduceMotion: flag(o.reduceMotion, fallback.reduceMotion),
+    court: oneOf(COURT_CHOICES, o.court) ?? fallback.court,
+    character: oneOf(CHARACTER_CHOICES, o.character) ?? fallback.character,
   };
+}
+
+/** value 在 choices 內就回傳它，否則 null */
+export function oneOf<T extends string>(choices: readonly T[], value: unknown): T | null {
+  return typeof value === 'string' && (choices as readonly string[]).includes(value) ? (value as T) : null;
 }

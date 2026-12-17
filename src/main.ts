@@ -1,11 +1,12 @@
 import { Sfx } from './audio/sfx';
-import { HIT_STOP_MS, TIMING_TEXT, timingOf } from './game/feel';
+import { HIT_STOP_MS, hitDetail, ringPoint, ringZones, SHOT_NAME, TIMING_TEXT, timingOf } from './game/feel';
 import { CombinedInput } from './game/input';
 import { Keyboard } from './game/keys';
 import { LocalSession } from './game/local';
-import { callCard } from './game/referee';
+import { callCard, outCard, tinCard, type CallCard } from './game/referee';
+import { LINE_TARGETS, stageLineTest, type LineTarget } from './game/linetest';
 import type { Frame } from './game/session';
-import { defaultSettings, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
+import { CHARACTER_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
@@ -14,6 +15,8 @@ import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
 import { CourtScene } from './render/scene';
 import type { Difficulty } from './sim/ai';
+import { STAMINA_LOW, STAMINA_MAX, MOMENTUM_MAX } from './sim/constants';
+import { VARIANT_COST } from './sim/shots';
 import type { MatchState, Side, SimEvent } from './sim/types';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
@@ -22,10 +25,12 @@ const $ = <T extends HTMLElement>(sel: string): T => {
   return el;
 };
 
-const SHEETS = ['menu', 'difficulty', 'settings', 'pause', 'result', 'tutorial-done', 'online', 'room'] as const;
+const SHEETS = ['menu', 'difficulty', 'settings', 'help', 'pause', 'result', 'tutorial-done', 'online', 'room'] as const;
 type Sheet = (typeof SHEETS)[number];
 const DIFFICULTY_TEXT: Record<Difficulty, string> = { easy: '簡單', normal: '普通', hard: '困難' };
-const SHOT_TEXT = [['drive', '直線'], ['cross', '斜線'], ['drop', '短球'], ['boast', '反角'], ['lob', '高球']] as const;
+const SHOT_STATS = ['drive', 'cross', 'drop', 'lob', 'kill', 'boast', 'rboast', 'retrieve'] as const;
+/** Cheapest variant: the momentum bar turns gold once a variant is affordable. */
+const VARIANT_MIN = Math.min(...Object.values(VARIANT_COST));
 
 const params = new URLSearchParams(location.search);
 const speed = Number(params.get('speed') ?? '1') || 1;
@@ -39,9 +44,17 @@ const score = $('[data-testid="score"]');
 const coach = $('#coach');
 const callEl = $('#callcard');
 const timingEl = $('#timing');
+const staminaMeter = $('[data-meter="stamina"]');
+const momentumMeter = $('[data-meter="momentum"]');
+const staminaBar = $('#stamina-bar');
+const momentumBar = $('#momentum-bar');
 const pingEl = $('#ping');
 const pauseBtn = $('#pause-btn');
 const scene = new CourtScene(canvas, PALETTES[0]!, SHIRTS[0]!.color);
+/** 給 e2e 讀的美術狀態：球場是否已換成美術版、兩位球員實際播放的動畫狀態 */
+Object.defineProperty(window, '__wallrallyArt', {
+  get: () => ({ ready: scene.artReady, states: scene.shownStates, court: settings.court, character: settings.character }),
+});
 const sfx = new Sfx();
 const touchEl = $('#touch');
 const input = new CombinedInput([new Keyboard(), new TouchControls(touchEl, () => sfx.unlock())]);
@@ -62,7 +75,7 @@ let timingTimer = 0;
 let scheme: ControlScheme = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
 
 /** Bottom band kept clear of the court in portrait touch play: the stick and the shot pad sit there. */
-const TOUCH_BAND_PX = 190;
+const TOUCH_BAND_PX = 270;
 
 function layoutTouch(): void {
   touchEl.hidden = hud.hidden || scheme !== 'touch';
@@ -85,7 +98,12 @@ function storage(): Storage | null {
 }
 
 const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let settings: Settings = parseSettings(storage()?.getItem(SETTINGS_KEY) ?? null, defaultSettings(prefersReduced));
+const stored = parseSettings(storage()?.getItem(SETTINGS_KEY) ?? null, defaultSettings(prefersReduced));
+let settings: Settings = {
+  ...stored,
+  court: oneOf(COURT_CHOICES, params.get('court')) ?? stored.court,
+  character: oneOf(CHARACTER_CHOICES, params.get('player')) ?? stored.character,
+};
 
 function applySettings(next: Settings): void {
   settings = next;
@@ -95,6 +113,9 @@ function applySettings(next: Settings): void {
   $<HTMLInputElement>('#set-sfx').checked = next.sfx;
   $<HTMLInputElement>('#set-music').checked = next.music;
   $<HTMLInputElement>('#set-motion').checked = next.reduceMotion;
+  $<HTMLSelectElement>('#set-court').value = next.court;
+  $<HTMLSelectElement>('#set-character').value = next.character;
+  scene.setArt({ court: next.court, character: next.character }, 0);
   storage()?.setItem(SETTINGS_KEY, JSON.stringify(next));
 }
 
@@ -182,8 +203,7 @@ function scoreText(s: MatchState): string {
   return `你 ${points[me]} : ${points[opp]} ${label}　局 ${games[me]}–${games[opp]}`;
 }
 
-function showCall(e: Extract<SimEvent, { type: 'decision' }>): void {
-  const card = callCard(e, viewer());
+function showCall(card: CallCard): void {
   $('#call-title').textContent = card.title;
   $('#call-detail').textContent = card.detail;
   callEl.dataset.tone = card.tone;
@@ -192,16 +212,25 @@ function showCall(e: Extract<SimEvent, { type: 'decision' }>): void {
   callTimer = window.setTimeout(() => { callEl.hidden = true; }, 2600);
 }
 
-function showTiming(offset: number): void {
-  const t = timingOf(offset);
-  timingEl.textContent = TIMING_TEXT[t];
+function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
+  const t = timingOf(e.offset, e.window);
+  const zones = ringZones(e.window);
+  const mark = ringPoint(e.offset);
+  $('#ring-perfect').setAttribute('d', zones.perfect);
+  $('#ring-good').setAttribute('d', zones.good);
+  $('#ring-mark').setAttribute('cx', String(mark.x));
+  $('#ring-mark').setAttribute('cy', String(mark.y));
+  $('#timing-text').textContent = e.quality === 'loose' && t === 'perfect' ? '鬆球' : TIMING_TEXT[t];
+  $('#timing-detail').textContent = hitDetail(e);
   timingEl.dataset.timing = t;
+  timingEl.dataset.quality = e.quality;
+  timingEl.dataset.denied = String(e.denied);
   timingEl.hidden = false;
   timingEl.classList.remove('pop');
   void timingEl.offsetWidth;
   timingEl.classList.add('pop');
   window.clearTimeout(timingTimer);
-  timingTimer = window.setTimeout(() => { timingEl.hidden = true; }, 700);
+  timingTimer = window.setTimeout(() => { timingEl.hidden = true; }, 900);
 }
 
 function react(events: readonly SimEvent[], now: number): void {
@@ -211,7 +240,7 @@ function react(events: readonly SimEvent[], now: number): void {
       case 'hit':
         sfx.play('hit', e.side === me ? 1 : 0.7);
         if (e.side === me && e.shot !== 'serve') {
-          showTiming(e.offset);
+          showTiming(e);
           if (!settings.reduceMotion && run?.kind !== 'online') stopUntil = now + HIT_STOP_MS;
           scene.shake(0.035);
         }
@@ -226,13 +255,18 @@ function react(events: readonly SimEvent[], now: number): void {
         sfx.play('tin');
         scene.shake(0.06);
         break;
+      case 'out':
+        sfx.play('call');
+        showCall(outCard(e, me));
+        break;
       case 'rallyEnd':
         sfx.play('point');
+        if (e.reason === 'tin') showCall(tinCard(e.winner === 0 ? 1 : 0, me));
         if (stats.current >= 6) sfx.play('crowd', Math.min(1, stats.current / 14));
         break;
       case 'decision':
         sfx.play('call');
-        showCall(e);
+        showCall(callCard(e, viewer()));
         break;
       case 'game':
       case 'match':
@@ -253,7 +287,7 @@ function finish(s: MatchState): void {
   const rows: [string, string][] = [
     ['回合數', String(stats.rallies)],
     ['最長回合', `${stats.longest} 拍`],
-    ...SHOT_TEXT.map(([k, label]): [string, string] => [label, String(mine[k])]),
+    ...SHOT_STATS.map((k): [string, string] => [SHOT_NAME[k], String(mine[k])]),
     ['Let／Stroke', `${stats.lets}／${stats.strokes}`],
   ];
   $('#rematch').textContent = '再來一場';
@@ -303,7 +337,7 @@ function frameOf(r: Run, dt: number): Frame | null {
 
 function updateCoach(r: Extract<Run, { kind: 'tutorial' }>): void {
   const v = r.tutorial.view(scheme);
-  $('#coach-step').textContent = `教學 ${v.lesson + 1}／3`;
+  $('#coach-step').textContent = `教學 ${v.lesson + 1}／${v.count}`;
   $('#coach-title').textContent = v.title;
   $('#coach-text').textContent = v.instruction;
   $('#coach-progress').textContent = v.complete ? '完成！' : v.progress;
@@ -345,6 +379,12 @@ $<HTMLInputElement>('#set-music').addEventListener('change', (e) => {
   applySettings({ ...settings, music: (e.target as HTMLInputElement).checked });
 });
 $<HTMLInputElement>('#set-motion').addEventListener('change', (e) => applySettings({ ...settings, reduceMotion: (e.target as HTMLInputElement).checked }));
+$<HTMLSelectElement>('#set-court').addEventListener('change', (e) =>
+  applySettings({ ...settings, court: oneOf(COURT_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.court }),
+);
+$<HTMLSelectElement>('#set-character').addEventListener('change', (e) =>
+  applySettings({ ...settings, character: oneOf(CHARACTER_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.character }),
+);
 const online = new OnlineController(
   {
     show: (sheet) => show(sheet),
@@ -362,7 +402,15 @@ const online = new OnlineController(
   autopilot,
 );
 $('#online-btn').addEventListener('click', () => void online.open());
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop() };
+/** Test hook: stages a ball at a wall's out line in the running local game and reports the expected call. */
+function lineTest(target: LineTarget): { expected: string | null; contactY: number; waitMs: number } {
+  if (!run || (run.kind !== 'practice' && run.kind !== 'match')) throw new Error('lineTest needs a practice or match run');
+  if (!LINE_TARGETS.includes(target)) throw new Error(`unknown line target: ${target}`);
+  const t = stageLineTest(run.session.state, target);
+  run.session.reset(t.state);
+  return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
+}
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest };
 
 window.addEventListener('pointerdown', (e) => {
   sfx.unlock();
@@ -382,7 +430,19 @@ scene.resize(window.innerWidth, window.innerHeight);
 applySettings(settings);
 setScheme(scheme);
 if (touchpilot) {
-  (window as unknown as { __wallrallyHint: () => number }).__wallrallyHint = () => (run?.kind === 'match' || run?.kind === 'practice' ? run.session.hint : 0);
+  (window as unknown as { __wallrallyHint: () => number }).__wallrallyHint = () => (run?.kind === 'match' || run?.kind === 'practice' ? run.session.takeHint() : 0);
+}
+
+let shownMeters = '';
+function updateMeters(s: MatchState): void {
+  const me = s.players[viewer()];
+  const key = `${Math.round(me.stamina)}|${Math.round(me.momentum)}`;
+  if (key === shownMeters) return;
+  shownMeters = key;
+  staminaBar.style.transform = `scaleX(${me.stamina / STAMINA_MAX})`;
+  momentumBar.style.transform = `scaleX(${me.momentum / MOMENTUM_MAX})`;
+  staminaMeter.dataset.low = String(me.stamina < STAMINA_LOW);
+  momentumMeter.dataset.ready = String(me.momentum >= VARIANT_MIN);
 }
 
 let last = performance.now();
@@ -396,6 +456,7 @@ function loop(now: number): void {
     stats = addEvents(stats, f.events);
     scene.render(f.prev, f.curr, f.alpha, viewer(), wall / 1000, f.events);
     shownState = f.curr;
+    updateMeters(f.curr);
     if (run.kind === 'tutorial') {
       updateCoach(run);
       score.textContent = f.curr.mode === 'match' ? scoreText(f.curr) : '教學';

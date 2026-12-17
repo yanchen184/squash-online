@@ -1,26 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { COURT_W, CENTER_X } from '../src/sim/constants';
-import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT, IN_SWING } from '../src/sim/input';
+import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT } from '../src/sim/input';
 import { firstBounceDepth, planShot, shotTypeFor } from '../src/sim/shots';
-import type { ShotType } from '../src/sim/types';
+import type { ShotKeyName, ShotType } from '../src/sim/types';
 import { rallyWith, runToRallyEnd } from './helpers';
 
-describe('direction held at the swing picks the shot', () => {
-  const mid = CENTER_X;
+describe('shot key plus direction picks the shot', () => {
+  const ball = { x: 1.2, y: 0.8, z: 6 };
   it.each([
-    [0, mid, 'drive'],
-    [IN_SWING, mid, 'drive'],
-    [IN_LEFT, mid, 'cross'],
-    [IN_RIGHT, mid, 'cross'],
-    [IN_FORWARD, mid, 'drop'],
-    [IN_BACK, mid, 'lob'],
-    [IN_FORWARD | IN_LEFT, mid, 'drop'],
-    [IN_BACK | IN_RIGHT, mid, 'lob'],
-    [IN_FORWARD | IN_BACK, mid, 'drive'],
-    [IN_FORWARD, 0.6, 'boast'],
-    [IN_FORWARD, COURT_W - 0.6, 'boast'],
-  ] as [number, number, ShotType][])('bits %i at x=%f → %s', (bits, x, shot) => {
-    expect(shotTypeFor(bits, x)).toBe(shot);
+    ['drive', 0, 'drive'],
+    ['drive', IN_LEFT, 'drive'],
+    ['drive', IN_RIGHT, 'cross'],
+    ['drive', IN_FORWARD, 'drive'],
+    ['drop', 0, 'drop'],
+    ['lob', IN_BACK, 'lob'],
+    ['kill', 0, 'kill'],
+    ['boast', 0, 'boast'],
+    ['rboast', 0, 'rboast'],
+  ] as [ShotKeyName, number, ShotType][])('%s key with bits %i → %s', (key, bits, shot) => {
+    expect(shotTypeFor(key, bits, ball, 6.3)).toBe(shot);
+  });
+
+  it('a ball already behind the player allows only a retrieval', () => {
+    expect(shotTypeFor('kill', 0, { x: 1, y: 0.6, z: 9.2 }, 8.5)).toBe('retrieve');
   });
 });
 
