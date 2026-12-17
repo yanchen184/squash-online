@@ -6,7 +6,7 @@ import type { Player, SimEvent } from '../src/sim/types';
 import {
   hitstopFrames, type LastHit, type MotionInput, motionOf, NEUTRAL, STROKES, type StrokeKind, strokeOf, swingProgress,
 } from '../src/render/motion';
-import { CHARACTERS, STYLE_SCALES, styleOfSprite } from '../src/game/characters';
+import { CHARACTER_IDS, CHARACTERS, isCharacterId, randomOpponent, STYLE_SCALES, styleOf } from '../src/game/characters';
 import { EFFECTS, type EffectName, resolveEffect } from '../src/effects/catalog';
 import { handOf, isNick, NICK_HEIGHT } from '../src/render/scene';
 
@@ -184,14 +184,28 @@ describe('effects', () => {
 });
 
 describe('characters', () => {
-  it('四位新角色各有風格參數、還沒有美術', () => {
+  it('名冊是四位像素角色，各有打法', () => {
     const byId = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
+    expect(CHARACTERS.map((c) => c.id)).toEqual([...CHARACTER_IDS]);
+    expect(byId.baobo.style).toBe('speed');
     expect(byId.dada.style).toBe('allround');
-    expect(byId.xiaobai.style).toBe('power');
-    expect(byId.bob.style).toBe('speed');
     expect(byId.jimmy.style).toBe('control');
-    for (const id of ['bob', 'dada', 'jimmy', 'xiaobai']) expect(byId[id].sprite).toBeNull();
+    expect(byId.xiaobai.style).toBe('power');
     expect(STYLE_SCALES.power.power).toBeGreaterThan(STYLE_SCALES.allround.power);
-    expect(styleOfSprite('kai')).toBe('allround');
+  });
+
+  it('kai／mira 不在名冊，打法退回全能', () => {
+    expect(isCharacterId('kai')).toBe(false);
+    expect(isCharacterId('mira')).toBe(false);
+    expect(styleOf('kai')).toBe('allround');
+  });
+
+  it('AI 對手從另外三位挑，不會撞同一位', () => {
+    for (const mine of CHARACTER_IDS) {
+      const seen = new Set<string>();
+      for (let i = 0; i < 4; i++) seen.add(randomOpponent(mine, () => i / 4));
+      expect(seen.has(mine)).toBe(false);
+      expect(seen.size).toBe(3);
+    }
   });
 });

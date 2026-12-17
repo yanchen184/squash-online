@@ -69,8 +69,8 @@ describe('settings', () => {
   });
 
   it('keeps a valid court and character and rejects unknown ones', () => {
-    expect(parseSettings('{"court":"glass","character":"mira"}', fb)).toMatchObject({ court: 'glass', character: 'mira' });
-    expect(parseSettings('{"court":"moon","character":"bob"}', fb)).toMatchObject({ court: fb.court, character: fb.character });
+    expect(parseSettings('{"court":"glass","character":"jimmy"}', fb)).toMatchObject({ court: 'glass', character: 'jimmy' });
+    expect(parseSettings('{"court":"moon","character":"kai"}', fb)).toMatchObject({ court: fb.court, character: fb.character });
   });
 });
 

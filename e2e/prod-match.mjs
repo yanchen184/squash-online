@@ -16,6 +16,9 @@ const stamp = Date.now();
 
 const log = (msg) => console.log(`${new Date().toISOString()}  ${msg}`);
 const info = (page) => page.evaluate(() => window.__wallrally?.online());
+const lineup = (page) => page.evaluate(() => ({ characters: window.__wallrallyArt?.characters, players: window.__wallrally?.players() }));
+const PICKS = ['baobo', 'dada'];
+const STYLES = ['speed', 'allround'];
 const mask = (page) => [page.locator('#online-status'), page.locator('#account'), page.locator('input[name=email]'), page.locator('input[name=password]')];
 const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, mask: mask(page) });
 
@@ -78,6 +81,11 @@ try {
   await guestTab.getByTestId('join-code').fill(code);
   await guestTab.getByTestId('join-room').click();
   await until(() => hostTab.getByTestId('seat-1').textContent(), (t) => t?.includes('正式測試訪客'), 15_000, 'guest on host seat list');
+  await hostTab.getByTestId(`room-pick-${PICKS[0]}`).click();
+  await guestTab.getByTestId(`room-pick-${PICKS[1]}`).click();
+  await until(() => hostTab.getByTestId('seat-1').getAttribute('data-character'), (c) => c === PICKS[1], 10_000, 'host sees guest pick');
+  await until(() => guestTab.getByTestId('seat-0').getAttribute('data-character'), (c) => c === PICKS[0], 10_000, 'guest sees host pick');
+  log(`picks synced: host ${PICKS[0]}, guest ${PICKS[1]}`);
   await shot(hostTab, 'room');
 
   await hostTab.getByTestId('ready').click();
@@ -95,6 +103,11 @@ try {
   }
   log(`match started; host ${await hostTab.getByTestId('ping').textContent()}, guest ${await guestTab.getByTestId('ping').textContent()}`);
   await hostTab.waitForTimeout(3000);
+  for (const [tag, p] of [['host', hostTab], ['guest', guestTab]]) {
+    const v = await lineup(p);
+    if (JSON.stringify(v.characters) !== JSON.stringify(PICKS) || JSON.stringify(v.players?.map((q) => q.style)) !== JSON.stringify(STYLES)) throw new Error(`${tag} lineup: ${JSON.stringify(v)}`);
+    log(`${tag} sees ${JSON.stringify(v.characters)} styles ${JSON.stringify(v.players.map((q) => q.style))} stamina ${JSON.stringify(v.players.map((q) => Math.round(q.stamina) + '/' + q.staminaMax))}`);
+  }
   await shot(hostTab, 'play-host');
   await shot(guestTab, 'play-guest');
 
@@ -127,6 +140,10 @@ try {
   }
   const [a, b] = [await info(hostTab), await info(guestTab)];
   if (JSON.stringify(a.result) !== JSON.stringify(b.result)) throw new Error(`results differ: ${JSON.stringify([a.result, b.result])}`);
+  const [ha, gb] = [await lineup(hostTab), await lineup(guestTab)];
+  const legs = (v) => JSON.stringify(v.players.map((q) => [q.style, q.stamina.toFixed(2), q.staminaMax]));
+  if (legs(ha) !== legs(gb)) throw new Error(`final stamina differs: ${legs(ha)} vs ${legs(gb)}`);
+  log(`final stamina same on both: ${legs(ha)}`);
   const view = async (p) => `${await p.locator('#result-title').textContent()} ${await p.locator('#result-score').textContent()}`;
   log(`host: ${await view(hostTab)} | guest: ${await view(guestTab)} | ${JSON.stringify(a.result)}`);
   await shot(hostTab, 'result-host');

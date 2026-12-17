@@ -1,12 +1,12 @@
 # 迴牆對決 WallRally
 
-原創 3D 壁球：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let；登入大廳帳號後可用房號線上 1v1。兩座美術球場（木地板俱樂部、玻璃展示場）、兩位角色（Kai、Mira）。線上：https://squash.yanchen.app（wallrally.yanchen.app 同一個 Worker）
+原創 3D 壁球：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let；登入大廳帳號後可用房號線上 1v1。兩座美術球場（木地板俱樂部、玻璃展示場）、四位角色（包柏、達達、吉米、小白），開打前選角。線上：https://squash.yanchen.app（wallrally.yanchen.app 同一個 Worker）
 
 鍵盤 → `src/game/keys.ts` → `step()`（`src/sim`，60 Hz 純 TS）→ `animationOf()` → three.js 美術球場＋sprite 球員（`src/render`，貼圖載入前顯示灰盒）
 
 | 木地板俱樂部 | 玻璃展示場 |
 |---|---|
-| ![俱樂部球場](docs/images/art-club-mira.png) | ![玻璃球場](docs/images/art-glass-kai.png) |
+| ![俱樂部球場](docs/images/art-club-xiaobai.png) | ![玻璃球場](docs/images/art-glass-jimmy.png) |
 
 | 選單 | 裁判判 Let | 結算 |
 |---|---|---|
@@ -33,7 +33,7 @@
 5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 squash.yanchen.app 與 wallrally.yanchen.app）
 6. `node e2e/prod-match.mjs`（正式環境：註冊兩個大廳帳號、從大廳卡片進遊戲、線上三局兩勝含一次斷線重連；截圖寫到 `docs/images/prod/`）
 
-網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入，`?court=club|glass&player=kai|mira` 指定球場與角色（單機），`?touchpilot` 在 `window.__wallrallyHint()` 公開代打 AI 的輸入給觸控／鍵盤 e2e 照著按。
+網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入，`?court=club|glass&player=<角色>&opponent=<角色>` 指定球場、自己與對手的角色（單機；角色為 `baobo`、`dada`、`jimmy`、`xiaobai`），`?touchpilot` 在 `window.__wallrallyHint()` 公開代打 AI 的輸入給觸控／鍵盤 e2e 照著按。
 
 ## 操作
 
@@ -163,7 +163,11 @@
 | 一場比賽全部素材（21 張 WebP，背景載入其餘狀態） | 5.84 MB |
 | JS（gzip 前） | 650 KB |
 
-設定頁可選球場與角色，對手由另一位上場（網址參數見上方）。
+設定頁選球場；「對戰 AI」先進選角畫面，對手從另外三位隨機挑一位（網址參數見上方）。線上大廳兩人各自選角，開打時同步。
+
+| 選角（桌機） | 選角（手機直式） |
+|---|---|
+| ![選角桌機](docs/images/pick-1280.png) | ![選角手機](docs/images/pick-pixel7-portrait.png) |
 
 幀率低於 50 fps 時自動調降繪製解析度（每次 0.25，最低 0.5 倍），連續 3 秒高於 58 fps 再升回（`src/render/resolution.ts`）。
 

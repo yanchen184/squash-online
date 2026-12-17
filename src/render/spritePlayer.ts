@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { type Facing, type PlayerState, playbackRate } from '../art/animation';
-import { PLAYER_TABLES, type PlayerId } from '../art/assets';
-import { PLAYER_KITS } from '../art/kits';
+import { PLAYER_TABLES, spriteFor } from '../art/assets';
+import { shownSheet } from '../art/fallback';
+import { kitSpecOf } from '../art/kits';
 import { PlayerSprite } from '../art/playerSprite';
 import type { PlayerAnimation } from '../sim/anim';
 import { DIVE_RECOVER_TICKS, LUNGE_RECOVER_TICKS, SWING_SWEET, SWING_TICKS } from '../sim/constants';
@@ -75,9 +76,14 @@ export class SpritePlayer implements PlayerRenderer {
   private readonly ghosts: THREE.Sprite[] = [];
   private readonly trace: { x: number; y: number; tilt: number; sx: number; sy: number }[] = [];
 
-  constructor(player: PlayerId, shirt: number, onError: (error: unknown) => void) {
+  private characterId: string;
+
+  /** character 是名冊 id；還沒交幀表的角色先用替代幀表（見 assets.spriteFor） */
+  constructor(character: string, shirt: number, onError: (error: unknown) => void) {
     this.greybox = new PlayerModel(shirt);
-    this.sprite = new PlayerSprite(player, PLAYER_KITS[player].kits[0]!.id);
+    this.characterId = character;
+    const sheet = spriteFor(character);
+    this.sprite = new PlayerSprite(sheet, kitSpecOf(sheet).kits[0]!.id);
     this.sprite.onError = onError;
     this.sprite.sprite.visible = false;
     this.shadow = new THREE.Mesh(
@@ -96,12 +102,14 @@ export class SpritePlayer implements PlayerRenderer {
       this.ghosts.push(ghost);
       this.root.add(ghost);
     }
-    this.setCharacter(player);
+    this.setCharacter(character);
   }
 
   /** 換角色：先載首批狀態，其餘背景載入 */
-  setCharacter(player: PlayerId): void {
-    const kit = PLAYER_KITS[player].kits[0]!.id;
+  setCharacter(character: string): void {
+    this.characterId = character;
+    const player = spriteFor(character);
+    const kit = kitSpecOf(player).kits[0]!.id;
     const { player: current, kitId } = this.sprite.look;
     if (this.sprite.last && current === player && kitId === kit) return;
     this.sprite
@@ -110,8 +118,9 @@ export class SpritePlayer implements PlayerRenderer {
       .catch((error: unknown) => this.sprite.onError(error));
   }
 
-  get character(): PlayerId {
-    return this.sprite.look.player;
+  /** 名冊角色 id */
+  get character(): string {
+    return this.characterId;
   }
 
   setShirt(color: number): void {
@@ -130,7 +139,11 @@ export class SpritePlayer implements PlayerRenderer {
     }
     this.facing = facingFromAngle(anim.facing, this.facing);
     const table = PLAYER_TABLES[this.sprite.look.player];
-    const sheet = table.states[state];
+    const sheet = shownSheet(table, state, this.facing)?.sheet;
+    if (!sheet) {
+      this.showGreybox();
+      return;
+    }
     let progress: number | null;
     if (ticks < 0) progress = 0.04 + 0.08 * transform.ready;
     else if (motion && (state === 'swing_fore' || state === 'swing_back')) progress = swingProgress(motion.stroke, ticks, sheet.frames, CONTACT_FRAME);
@@ -152,6 +165,14 @@ export class SpritePlayer implements PlayerRenderer {
     this.shadow.position.x = transform.dx * 0.5;
     this.greybox.root.visible = !ready;
     this.updateGhosts(ready ? transform.ghost : 0, x, transform);
+  }
+
+  /** 整份幀表都畫不出來時，場上改顯示灰盒球員 */
+  private showGreybox(): void {
+    this.sprite.sprite.visible = false;
+    this.shadow.visible = false;
+    this.greybox.root.visible = true;
+    this.updateGhosts(0, this.root.position.x, NEUTRAL);
   }
 
   private updateGhosts(strength: number, x: number, t: { dy: number; tilt: number; sx: number; sy: number; dx: number }): void {
@@ -179,6 +200,11 @@ export class SpritePlayer implements PlayerRenderer {
   /** 目前畫面上實際播放的狀態（可能是退回後的替代狀態） */
   get shownState(): PlayerState | null {
     return this.sprite.last?.state ?? null;
+  }
+
+  /** 動畫邏輯要求的狀態（退回前） */
+  get requestedState(): PlayerState | null {
+    return this.sprite.last?.requested ?? null;
   }
 
   dispose(): void {

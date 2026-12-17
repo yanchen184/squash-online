@@ -19,39 +19,52 @@ export const STYLE_SCALES: Record<MotionStyle, StyleScales> = {
   control: { power: 0.85, speed: 1, control: 1 },
 };
 
-/**
- * 角色參數。sprite 為 null 的角色美術尚未完成，不能上場；有幀表後把 sprite 填上 assets 的 PlayerId。
- */
+/** 名冊順序就是選角畫面的排列順序 */
+export const CHARACTER_IDS = ['baobo', 'dada', 'jimmy', 'xiaobai'] as const;
+export type CharacterId = (typeof CHARACTER_IDS)[number];
+
 export interface CharacterParams {
-  id: string;
+  id: CharacterId;
   name: string;
   style: MotionStyle;
-  /** 對應的 sprite 幀表（assets.PLAYER_TABLES 的 key）；null = 尚無美術 */
-  sprite: 'kai' | 'mira' | null;
+  /** 打法標籤，例如「速度型」 */
+  styleLabel: string;
+  /** 代表色（docs/characters/README.md 色票） */
+  color: string;
   /** 一句話說明打法 */
   blurb: string;
 }
 
 export const CHARACTERS: readonly CharacterParams[] = [
-  { id: 'kai', name: 'Kai', style: 'allround', sprite: 'kai', blurb: '現役角色' },
-  { id: 'mira', name: 'Mira', style: 'speed', sprite: 'mira', blurb: '現役角色' },
-  { id: 'dada', name: '達達', style: 'allround', sprite: null, blurb: '全能型：各球路手感平均' },
-  { id: 'xiaobai', name: '小白', style: 'power', sprite: null, blurb: '力量型：殺球、重扣引拍大、停格長' },
-  { id: 'bob', name: '包柏', style: 'speed', sprite: null, blurb: '速度型：步伐、跨步撲救、魚躍幅度大' },
-  { id: 'jimmy', name: '吉米', style: 'control', sprite: null, blurb: '控球型：放短、反彈球準，失準晃動小' },
+  { id: 'baobo', name: '包柏', style: 'speed', styleLabel: '速度型', color: '#B6F23A', blurb: '步伐快、跨步撲救幅度大' },
+  { id: 'dada', name: '達達', style: 'allround', styleLabel: '全能型', color: '#F5C21B', blurb: '各種球路手感平均' },
+  { id: 'jimmy', name: '吉米', style: 'control', styleLabel: '控球型', color: '#3FC4E8', blurb: '放短、反彈球準，失準晃動小' },
+  { id: 'xiaobai', name: '小白', style: 'power', styleLabel: '力量型', color: '#FF5A1F', blurb: '殺球引拍大、重擊停格長' },
 ];
 
-/** sprite 幀表 id 對應的風格；沒有登記的用 allround */
-export function styleOfSprite(sprite: string): MotionStyle {
-  return CHARACTERS.find((c) => c.sprite === sprite)?.style ?? 'allround';
+export const DEFAULT_CHARACTER: CharacterId = 'dada';
+
+export function isCharacterId(value: unknown): value is CharacterId {
+  return typeof value === 'string' && (CHARACTER_IDS as readonly string[]).includes(value);
 }
 
-/** 本機對戰的對手：選 Kai 就對 Mira，反之亦然 */
-export function opponentSprite(sprite: 'kai' | 'mira'): 'kai' | 'mira' {
-  return sprite === 'kai' ? 'mira' : 'kai';
+export function characterOf(id: CharacterId): CharacterParams {
+  const found = CHARACTERS.find((c) => c.id === id);
+  if (!found) throw new Error(`未知角色：${id}`);
+  return found;
 }
 
-/** 本機對戰雙方的打法：[玩家, 對手] */
-export function localStyles(sprite: 'kai' | 'mira'): readonly [PlayStyle, PlayStyle] {
-  return [styleOfSprite(sprite), styleOfSprite(opponentSprite(sprite))];
+export function styleOf(id: string): MotionStyle {
+  return isCharacterId(id) ? characterOf(id).style : 'allround';
+}
+
+/** AI 對手：從其他三位隨機挑一位。random 回傳 [0,1) */
+export function randomOpponent(mine: CharacterId, random: () => number = Math.random): CharacterId {
+  const others = CHARACTER_IDS.filter((id) => id !== mine);
+  return others[Math.min(others.length - 1, Math.floor(random() * others.length))];
+}
+
+/** 場上兩邊的打法，依 side 排列，給 createMatch 的 styles */
+export function lineupStyles(lineup: readonly [CharacterId, CharacterId]): readonly [PlayStyle, PlayStyle] {
+  return [characterOf(lineup[0]).style, characterOf(lineup[1]).style];
 }

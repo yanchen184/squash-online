@@ -13,3 +13,6 @@ export const COURT = {
 
 /** 球員 sprite 每公尺對應的像素數（原圖站姿約 410 px × 0.55 ≈ 225 px ≈ 1.78 m） */
 export const SPRITE_PIXELS_PER_METER = 126;
+
+/** 像素角色的每公尺像素數：站姿約 296 px，對齊舊幀表站姿約 245 px 在 126 px/m 下的身高 */
+export const PIXEL_SPRITE_PIXELS_PER_METER = 152;

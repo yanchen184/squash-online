@@ -85,5 +85,5 @@ sim 狀態 ──► deriveAnim（src/sim/anim.ts）──► 狀態名稱 ─�
 
 1. 十個狀態各 8 幀、四個朝向，格子 352 × 320，錨點 (176, 310)。
 2. `swing_fore`、`swing_back` 第 5～6 幀之間是球拍碰球。
-3. 幀表放 `assets/art/players/<id>.json`，在 src/art/assets.ts 的 `PLAYER_TABLES` 登記，再到 src/game/characters.ts 把該角色的 `sprite` 填上 id。
-4. 跑 `npx vitest run tests/art` 與 `npx playwright test e2e/art.spec.ts` 驗證幀表與實機畫面。
+3. 幀表放 `assets/art/players/<id>.json`（`<id>` 與 src/game/characters.ts 的角色 id 相同），src/art/assets.ts 用 `import.meta.glob` 自動登記，不用改程式。缺的狀態依 `src/art/fallback.ts` 退回同角色最接近的狀態。
+4. 跑 `npx vitest run tests/art` 與 `npx playwright test e2e/art.spec.ts e2e/pick.spec.ts` 驗證幀表、選角卡片與實機畫面。

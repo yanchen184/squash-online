@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RoomCore } from '../src/net/room';
-import { RECONNECT_GRACE_MS } from '../src/net/protocol';
+import { parseClientMessage, RECONNECT_GRACE_MS } from '../src/net/protocol';
 import { IN_SWING } from '../src/sim/input';
 
 function readyRoom(bestOf: 1 | 3 = 1): RoomCore {
@@ -31,6 +31,29 @@ describe('online room', () => {
     expect(r.join('c', 'Cy')).toEqual({ error: 'started' });
   });
 
+  it('each seat picks its own character, locked once ready, and both reach the start message', () => {
+    const r = new RoomCore('ABCD');
+    r.join('a', 'Ann');
+    r.join('b', 'Bo');
+    const out = r.pick('a', 'xiaobai');
+    const lobby = out.find((o) => o.msg.t === 'lobby')?.msg;
+    expect(lobby).toMatchObject({ seats: [{ character: 'xiaobai' }, { character: 'dada' }] });
+    expect(r.pick('a', 'xiaobai')).toEqual([]);
+    r.pick('b', 'jimmy');
+    r.setReady('a', true, 3);
+    expect(r.pick('a', 'baobo')).toEqual([]);
+    const start = r.setReady('b', true, 3).find((o) => o.msg.t === 'start')?.msg;
+    expect(start).toMatchObject({ characters: ['xiaobai', 'jimmy'] });
+    expect(r.stateMsg().msg).toMatchObject({ state: { players: [{ style: 'power' }, { style: 'control' }] } });
+    expect(r.pick('b', 'baobo')).toEqual([]);
+  });
+
+  it('rejects unknown characters at the protocol boundary', () => {
+    expect(parseClientMessage(JSON.stringify({ t: 'pick', character: 'jimmy' }))).toEqual({ t: 'pick', character: 'jimmy' });
+    expect(parseClientMessage(JSON.stringify({ t: 'pick', character: 'kai' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: 'pick' }))).toBeNull();
+  });
+
   it('leaving the lobby frees the seat and hands over host', () => {
     const r = new RoomCore('ABCD');
     r.join('a', 'Ann');
@@ -55,6 +78,16 @@ describe('online room', () => {
     r.tick(1000 + RECONNECT_GRACE_MS + 1);
     expect(r.phase).toBe('playing');
     expect(r.match!.tick).toBe(tick + 1);
+  });
+
+  it('tells both clients the match is paused when a player drops, and resumed when they return', () => {
+    const r = readyRoom();
+    for (let i = 0; i < 10; i++) r.tick(0);
+    const pausedState = r.leave('b', 1000).find((o) => o.msg.t === 'state');
+    expect(pausedState).toMatchObject({ to: 'all', msg: { paused: true } });
+    const back = r.join('b', 'Bo');
+    const resumed = 'out' in back ? back.out.find((o) => o.msg.t === 'state' && o.to === 0) : undefined;
+    expect(resumed).toMatchObject({ msg: { paused: false } });
   });
 
   it('a player away longer than the grace period forfeits', () => {

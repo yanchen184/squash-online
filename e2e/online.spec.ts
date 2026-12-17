@@ -15,7 +15,7 @@ interface OnlineInfo {
 
 declare global {
   interface Window {
-    __wallrally?: { online(): OnlineInfo; drop(): void; weather(): { weather: string } | null };
+    __wallrally?: { online(): OnlineInfo; drop(): void; weather(): { weather: string } | null; players(): { style: string; stamina: number; staminaMax: number }[] | null };
   }
 }
 
@@ -62,6 +62,10 @@ test('two signed-in players finish a best-of-three with mirrored results and sur
     await guest.page.getByTestId('join-room').click();
     await expect(guest.page.getByTestId('room-code')).toHaveText(code);
     await expect(host.page.getByTestId('seat-1')).toContainText('訪客小美');
+    await host.page.getByTestId('room-pick-xiaobai').click();
+    await guest.page.getByTestId('room-pick-jimmy').click();
+    await expect(host.page.getByTestId('seat-1')).toHaveAttribute('data-character', 'jimmy');
+    await expect(guest.page.getByTestId('seat-0')).toHaveAttribute('data-character', 'xiaobai');
     await host.page.screenshot({ path: `${SHOTS}/online-room.png` });
 
     await host.page.getByTestId('ready').click();
@@ -73,6 +77,9 @@ test('two signed-in players finish a best-of-three with mirrored results and sur
     expect((await info(host.page)).seat).toBe(0);
     expect((await info(guest.page)).seat).toBe(1);
     for (const p of [host.page, guest.page]) {
+      expect(await p.evaluate(() => (window as unknown as { __wallrallyArt: { characters: string[] } }).__wallrallyArt.characters)).toEqual(['xiaobai', 'jimmy']);
+      await expect.poll(() => p.evaluate(() => window.__wallrally!.players()?.map((q) => q.style))).toEqual(['power', 'control']);
+      expect(await p.evaluate(() => window.__wallrally!.players()?.[0]?.staminaMax)).toBe(115);
       expect(await p.evaluate(() => window.__wallrally!.weather()?.weather)).toBe('aurora');
       await expect(p.getByTestId('weather')).toHaveText('極光');
     }

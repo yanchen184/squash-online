@@ -1,9 +1,10 @@
+import { CHARACTER_IDS, type CharacterId, DEFAULT_CHARACTER } from './characters';
 import { isWeather, type WeatherChoice } from './weather';
 
 export const COURT_CHOICES = ['club', 'glass'] as const;
 export type CourtChoice = (typeof COURT_CHOICES)[number];
-export const CHARACTER_CHOICES = ['kai', 'mira'] as const;
-export type CharacterChoice = (typeof CHARACTER_CHOICES)[number];
+export const CHARACTER_CHOICES = CHARACTER_IDS;
+export type CharacterChoice = CharacterId;
 /** simple：點地板跑位、按住拉出去擊球；advanced：搖桿加 8 顆鍵 */
 export const CONTROLS_CHOICES = ['simple', 'advanced'] as const;
 export type ControlsChoice = (typeof CONTROLS_CHOICES)[number];
@@ -19,7 +20,7 @@ export interface Settings {
   readonly reduceMotion: boolean;
   /** 球場主題 */
   readonly court: CourtChoice;
-  /** 玩家角色；對手用另一位 */
+  /** 上次選的角色，選角畫面預設選它 */
   readonly character: CharacterChoice;
   /** 天氣；random 每場重抽 */
   readonly weather: WeatherChoice;
@@ -37,7 +38,7 @@ export function defaultSettings(prefersReducedMotion: boolean, coarsePointer = f
     music: true,
     reduceMotion: prefersReducedMotion,
     court: 'club',
-    character: 'kai',
+    character: DEFAULT_CHARACTER,
     weather: 'random',
     controls: coarsePointer ? 'simple' : 'advanced',
   };

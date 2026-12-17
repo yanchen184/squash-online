@@ -60,7 +60,7 @@
   <section id="menu" class="sheet" data-testid="menu">
     <h1>迴牆對決</h1>
     <p class="sub">原創 3D 壁球</p>
-    <button class="primary" type="button" data-go="difficulty">對戰 AI</button>
+    <button class="primary" type="button" data-go="pick" data-testid="vs-ai">對戰 AI</button>
     <button type="button" id="online-btn" data-testid="online">線上對戰</button>
     <button type="button" data-start="practice">發球機練習</button>
     <button type="button" data-start="tutorial">教學</button>
@@ -71,13 +71,23 @@
     <p class="keys" data-scheme="touch" data-controls="advanced">左手拖曳搖桿移動，右手按球路鍵<br />按住「變化」再擊球＝變化球；弓步連按兩下＝飛撲</p>
   </section>
 
+  <section id="pick" class="sheet wide" data-testid="pick" hidden>
+    <h2>選擇角色</h2>
+    <p class="sub">對手由另外三位隨機上場</p>
+    <div id="pick-cards" aria-label="角色"></div>
+    <div class="actions">
+      <button class="ghost" type="button" data-go="menu">返回</button>
+      <button class="primary" type="button" data-go="difficulty" data-testid="pick-next">下一步</button>
+    </div>
+  </section>
+
   <section id="difficulty" class="sheet" data-testid="difficulty" hidden>
     <h2>選擇難度</h2>
     <p class="sub">三局兩勝，每局 11 分</p>
     <button type="button" data-difficulty="easy"><span>簡單</span><small>反應慢、站位常偏、多打直線</small></button>
     <button class="primary" type="button" data-difficulty="normal"><span>普通</span><small>會回 T 點，看你站哪裡選球路</small></button>
     <button type="button" data-difficulty="hard"><span>困難</span><small>反應快、少失誤、專打你的空檔</small></button>
-    <button class="ghost" type="button" data-go="menu">返回</button>
+    <button class="ghost" type="button" data-go="pick">返回</button>
   </section>
 
   <section id="help" class="sheet help" data-testid="help" hidden>
@@ -128,7 +138,6 @@
     <label class="row"><span>減少動態<small>關閉擊球停頓與鏡頭晃動</small></span><input id="set-motion" type="checkbox" role="switch" /></label>
     <label class="row"><span>球場</span><select id="set-court"><option value="club">木地板俱樂部</option><option value="glass">玻璃展示場</option></select></label>
     <label class="row"><span>天氣</span><select id="set-weather"><option value="random">隨機</option><option value="clear">晴天</option><option value="dusk">黃昏</option><option value="night">夜晚・螢火蟲</option><option value="sakura">櫻花</option><option value="snow">下雪</option><option value="aurora">極光</option></select></label>
-    <label class="row"><span>角色<small>對手由另一位上場</small></span><select id="set-character"><option value="kai">Kai</option><option value="mira">Mira</option></select></label>
     <button class="ghost" type="button" data-go="menu">返回</button>
   </section>
 
@@ -147,7 +156,7 @@
     <button class="ghost" type="button" data-go="menu">返回</button>
   </section>
 
-  <section id="room" class="sheet" data-testid="room" hidden>
+  <section id="room" class="sheet wide" data-testid="room" hidden>
     <h2>房間</h2>
     <p class="sub">把房號給對手，雙方都按準備就開打．三局兩勝</p>
     <p id="room-code" class="code" data-testid="room-code"></p>
@@ -155,6 +164,7 @@
       <li data-testid="seat-0"></li>
       <li data-testid="seat-1"></li>
     </ul>
+    <div id="room-cards" aria-label="你的角色"></div>
     <button class="primary" type="button" id="ready" data-testid="ready">準備</button>
     <button class="ghost" type="button" id="leave-room" data-testid="leave-room">離開房間</button>
   </section>
@@ -177,7 +187,7 @@
   <section id="tutorial-done" class="sheet" data-testid="tutorial-done" hidden>
     <h1>教學完成</h1>
     <p class="sub">移動、六種球路、變化球、步法、發球與 Let 都會了</p>
-    <button class="primary" type="button" data-go="difficulty">開始對戰</button>
+    <button class="primary" type="button" data-go="pick">開始對戰</button>
     <button type="button" data-menu>回選單</button>
   </section>
 

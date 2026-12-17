@@ -1,4 +1,4 @@
-import { FACINGS, type Facing, type PlayerSheetTable, type PlayerState } from './animation';
+import { FACINGS, type Facing, type PlayerSheetTable, type PlayerState, type StateSheet } from './animation';
 
 /** 某狀態缺幀時依序嘗試的替代狀態（同一位球員自己的圖，最後一律退到 idle） */
 export const STATE_FALLBACKS: Record<PlayerState, readonly PlayerState[]> = {
@@ -57,4 +57,10 @@ export function resolveFrame(
     for (const f of FACINGS) if (usable(s, f)) return { state: s, facing: f, mirrored: false };
   }
   return null;
+}
+
+/** 這個狀態實際會畫的那張圖（不看貼圖載好沒）；整份幀表都畫不出來時回傳 null */
+export function shownSheet(table: PlayerSheetTable, state: PlayerState, facing: Facing): { state: PlayerState; sheet: StateSheet } | null {
+  const resolved = resolveFrame(table, state, facing);
+  return resolved ? { state: resolved.state, sheet: table.states[resolved.state] } : null;
 }

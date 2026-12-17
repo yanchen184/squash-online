@@ -1,6 +1,4 @@
 import type { PlayerSheetTable } from './animation';
-import kaiTable from '../../assets/art/players/kai.json';
-import miraTable from '../../assets/art/players/mira.json';
 import courtTable from '../../assets/art/court/court.json';
 
 const urls = import.meta.glob('../../assets/art/**/*.webp', { query: '?url', import: 'default', eager: true }) as Record<
@@ -8,13 +6,45 @@ const urls = import.meta.glob('../../assets/art/**/*.webp', { query: '?url', imp
   string
 >;
 
-export const PLAYER_IDS = ['kai', 'mira'] as const;
-export type PlayerId = (typeof PLAYER_IDS)[number];
+const tableModules = import.meta.glob('../../assets/art/players/*.json', { import: 'default', eager: true }) as Record<
+  string,
+  unknown
+>;
 
-export const PLAYER_TABLES: Record<PlayerId, PlayerSheetTable> = {
-  kai: kaiTable as unknown as PlayerSheetTable,
-  mira: miraTable as unknown as PlayerSheetTable,
-};
+/** sprite 幀表 id（assets/art/players/<id>.json 的檔名） */
+export type PlayerId = string;
+
+/** 自動登記 assets/art/players/ 底下所有幀表；新角色交檔後不用改這裡 */
+export const PLAYER_TABLES: Readonly<Record<PlayerId, PlayerSheetTable>> = Object.fromEntries(
+  Object.entries(tableModules).map(([path, table]) => [path.replace(/^.*\/(.+)\.json$/, '$1'), table as PlayerSheetTable]),
+);
+
+export const PLAYER_IDS: readonly PlayerId[] = Object.keys(PLAYER_TABLES).sort();
+
+/** 舊的寫實風幀表；像素角色缺圖時退回它 */
+export const FALLBACK_SPRITE: PlayerId = 'kai';
+const LEGACY_SPRITES: readonly PlayerId[] = ['kai', 'mira'];
+
+export function hasSprite(id: string): boolean {
+  return id in PLAYER_TABLES;
+}
+
+/** 像素角色用最近鄰取樣；舊幀表維持線性 */
+export function isPixelArt(id: PlayerId): boolean {
+  return !LEGACY_SPRITES.includes(id);
+}
+
+const warned = new Set<string>();
+
+/** 角色 id → 實際使用的幀表 id；缺圖退回 kai，開發模式警告一次 */
+export function spriteFor(characterId: string): PlayerId {
+  if (hasSprite(characterId)) return characterId;
+  if (import.meta.env.DEV && !warned.has(characterId)) {
+    warned.add(characterId);
+    console.warn(`[art] 角色 ${characterId} 還沒有幀表，先用 ${FALLBACK_SPRITE} 代替`);
+  }
+  return FALLBACK_SPRITE;
+}
 
 export interface GridSheet {
   file: string;

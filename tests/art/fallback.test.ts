@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FACINGS, PLAYER_STATES, type PlayerSheetTable, type PlayerState } from '../../src/art/animation';
 import { PLAYER_TABLES } from '../../src/art/assets';
-import { hasFrames, resolveFrame, STATE_FALLBACKS, statesWithFrames } from '../../src/art/fallback';
+import { hasFrames, resolveFrame, shownSheet, STATE_FALLBACKS, statesWithFrames } from '../../src/art/fallback';
 
 /** 從 kai 的幀表做一份只保留指定 (狀態, 朝向) 的假幀表 */
 function tableWith(keep: Partial<Record<PlayerState, readonly string[]>>): PlayerSheetTable {
@@ -58,5 +58,22 @@ describe('缺幀退回', () => {
         expect(hasFrames(mira, r!.state, r!.facing)).toBe(true);
       }
     expect(statesWithFrames(mira)).toEqual(expect.arrayContaining(['idle', 'run', 'shuffle', 'swing_fore']));
+  });
+
+  it('名冊每位角色的每個狀態、朝向都找得到要畫的圖', () => {
+    for (const id of ['baobo', 'dada', 'jimmy', 'xiaobai'])
+      for (const s of PLAYER_STATES)
+        for (const f of FACINGS) {
+          const shown = shownSheet(PLAYER_TABLES[id]!, s, f);
+          expect(shown, id + '/' + s + '/' + f).not.toBeNull();
+          expect(shown!.sheet.frames).toBeGreaterThan(0);
+        }
+  });
+
+  it('狀態鍵整個缺的幀表退回 idle 那張圖，什麼都沒有時回傳 null', () => {
+    const base = PLAYER_TABLES.kai;
+    const idleOnly = { ...base, states: { idle: base.states.idle } as PlayerSheetTable['states'] };
+    expect(shownSheet(idleOnly, 'dive', 'front')).toEqual({ state: 'idle', sheet: base.states.idle });
+    expect(shownSheet({ ...base, states: {} as PlayerSheetTable['states'] }, 'idle', 'back')).toBeNull();
   });
 });

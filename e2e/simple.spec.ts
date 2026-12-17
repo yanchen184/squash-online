@@ -180,6 +180,7 @@ for (const phone of PHONES) {
       await page.screenshot({ path: `docs/images/${phone.shot}-menu.png` });
 
       await page.getByRole('button', { name: '對戰 AI' }).tap();
+      await page.getByTestId('pick-next').tap();
       await page.getByRole('button', { name: /^簡單/ }).tap();
       await expect(page.getByTestId('score')).toContainText('你 0 : 0');
       await expect(page.getByTestId('touch')).toBeHidden();
@@ -221,6 +222,7 @@ test.describe('iPhone 13 portrait simple controls video', () => {
     const errors = trackErrors(page);
     await page.goto('/?touchpilot');
     await page.getByRole('button', { name: '對戰 AI' }).tap();
+    await page.getByTestId('pick-next').tap();
     await page.getByRole('button', { name: /^簡單/ }).tap();
     await expect(page.getByTestId('score')).toContainText('你 0 : 0');
 

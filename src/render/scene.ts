@@ -4,7 +4,6 @@ import { outHeight } from '../sim/court';
 import { animationOf } from '../sim/anim';
 import { canHit, inReach } from '../sim/match';
 import type { MatchState, Side, SimEvent } from '../sim/types';
-import type { PlayerId } from '../art/assets';
 import type { CourtThemeId } from '../art/court/themes';
 import { ArtCourtLayer } from './artCourt';
 import { backLineOpacity, buildCourt, disposeTree } from './court';
@@ -19,7 +18,7 @@ import type { WeatherId } from '../game/weather';
 import { WeatherLayer } from './weather';
 import { SweatLayer } from './sweat';
 import { type LastHit, motionOf, STROKES, strokeOf } from './motion';
-import { opponentSprite, styleOfSprite } from '../game/characters';
+import { DEFAULT_CHARACTER, styleOf } from '../game/characters';
 import { facingFromAngle } from './spritePlayer';
 
 const BALL_VISUAL_R = 0.095;
@@ -30,7 +29,8 @@ const GREYBOX_PALETTE: Record<CourtThemeId, Palette['id']> = { club: 'maple', gl
 
 export interface ArtLook {
   court: CourtThemeId;
-  character: PlayerId;
+  /** 依 side 排列的名冊角色 id */
+  characters: readonly [string, string];
 }
 
 function reportArtError(error: unknown): void {
@@ -169,7 +169,7 @@ export class CourtScene {
   private readonly ballVel = new THREE.Vector3();
   private time = 0;
 
-  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new SpritePlayer('kai', c, reportArtError)) {
+  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new SpritePlayer(DEFAULT_CHARACTER, c, reportArtError)) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.resolution = new AdaptiveResolution(Math.min(window.devicePixelRatio, 2));
     this.renderer.setPixelRatio(this.resolution.current);
@@ -253,13 +253,12 @@ export class CourtScene {
     this.setPalette(palette);
   }
 
-  /** 換球場主題與玩家角色；對手用另一位角色。美術載好前畫灰盒。 */
-  setArt(look: ArtLook, viewer: Side): void {
+  /** 換球場主題與兩邊球員的角色。美術載好前畫灰盒。 */
+  setArt(look: ArtLook): void {
     this.setPalette(paletteById(GREYBOX_PALETTE[look.court]));
     this.art.setTheme(look.court);
-    const other: PlayerId = opponentSprite(look.character);
     this.players.forEach((p, side) => {
-      if (p instanceof SpritePlayer) p.setCharacter(side === viewer ? look.character : other);
+      if (p instanceof SpritePlayer) p.setCharacter(look.characters[side]);
     });
     this.applyArtCourt();
   }
@@ -272,6 +271,10 @@ export class CourtScene {
   /** 每位球員實際播放的美術狀態（灰盒時為 null），供測試與除錯 */
   get shownStates(): (string | null)[] {
     return this.players.map((p) => (p instanceof SpritePlayer ? p.shownState : null));
+  }
+
+  get requestedStates(): (string | null)[] {
+    return this.players.map((p) => (p instanceof SpritePlayer ? p.requestedState : null));
   }
 
   private applyArtCourt(): void {
@@ -414,7 +417,7 @@ export class CourtScene {
       const anim = animationOf(curr, side);
       const hand = handOf(anim.facing, b.fore);
       const stroke = strokeOf(b.key, b.swingT >= 0 ? null : last && { volley: last.stroke === 'volley', overhead: last.stroke === 'overhead' });
-      const style = model instanceof SpritePlayer ? styleOfSprite(model.character) : 'allround';
+      const style = model instanceof SpritePlayer ? styleOf(model.character) : 'allround';
       const transform = motionOf({
         player: b,
         prevPlayer: a,

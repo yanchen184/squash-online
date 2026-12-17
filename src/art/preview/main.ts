@@ -4,7 +4,8 @@ import { PLAYER_IDS, PLAYER_TABLES, type PlayerId, loadedImages } from '../asset
 import { type CourtScene, buildCourt } from '../court/buildCourt';
 import { COURT } from '../court/dimensions';
 import { COURT_THEMES, type CourtThemeId } from '../court/themes';
-import { PLAYER_KITS } from '../kits';
+import { kitSpecOf } from '../kits';
+import { shownSheet } from '../fallback';
 import { PlayerSprite, loadSheet } from '../playerSprite';
 import { DemoRally } from './demoRally';
 import { drawInspector, renderAssetTable } from './inspector';
@@ -54,7 +55,7 @@ interface PreviewState {
 function readUrl(): PreviewState {
   const q = new URLSearchParams(location.search);
   const player = (PLAYER_IDS as readonly string[]).includes(q.get('player') ?? '') ? (q.get('player') as PlayerId) : 'kai';
-  const kits = PLAYER_KITS[player].kits;
+  const kits = kitSpecOf(player).kits;
   const kit = kits.some((k) => k.id === q.get('kit')) ? (q.get('kit') as string) : kits[0].id;
   const state = isPlayerState(q.get('state')) ? (q.get('state') as PlayerState) : 'idle';
   const facing = isFacing(q.get('facing')) ? (q.get('facing') as Facing) : 'back';
@@ -68,10 +69,11 @@ function readUrl(): PreviewState {
 }
 
 /** 讓 selectFrame 落在第 index 幀正中間的時間 */
-function frameTime(s: Pick<PreviewState, 'player' | 'state' | 'speed'>, index: number): number {
-  const sheet = PLAYER_TABLES[s.player].states[s.state];
-  const clamped = Math.min(index, sheet.frames - 1);
-  return (clamped + 0.5) / (sheet.fps * playbackRate(s.state, s.speed));
+function frameTime(s: Pick<PreviewState, 'player' | 'state' | 'facing' | 'speed'>, index: number): number {
+  const shown = shownSheet(PLAYER_TABLES[s.player], s.state, s.facing);
+  if (!shown) return 0;
+  const clamped = Math.min(index, shown.sheet.frames - 1);
+  return (clamped + 0.5) / (shown.sheet.fps * playbackRate(shown.state, s.speed));
 }
 
 async function main(): Promise<void> {
@@ -93,7 +95,7 @@ async function main(): Promise<void> {
   const hero = new PlayerSprite(view.player, view.kit);
   hero.sprite.position.set(0.25, 0, 7.2);
   const opponentId = (): PlayerId => (view.player === 'kai' ? 'mira' : 'kai');
-  const opponent = new PlayerSprite(opponentId(), PLAYER_KITS[opponentId()].kits[0].id);
+  const opponent = new PlayerSprite(opponentId(), kitSpecOf(opponentId()).kits[0].id);
   scene.add(hero.sprite, opponent.sprite);
 
   let court: CourtScene | null = null;
@@ -115,7 +117,7 @@ async function main(): Promise<void> {
   async function loadPlayers(): Promise<void> {
     await Promise.all([
       hero.setLook(view.player, view.kit, PLAYER_STATES),
-      opponent.setLook(opponentId(), PLAYER_KITS[opponentId()].kits[0].id, ['idle', 'run', 'shuffle']),
+      opponent.setLook(opponentId(), kitSpecOf(opponentId()).kits[0].id, ['idle', 'run', 'shuffle']),
     ]);
   }
 
@@ -126,8 +128,8 @@ async function main(): Promise<void> {
   }
 
   function syncControls(): void {
-    fillSelect(select('player'), PLAYER_IDS.map((id) => [id, PLAYER_LABELS[id]]), view.player);
-    fillSelect(select('kit'), PLAYER_KITS[view.player].kits.map((k) => [k.id, k.label]), view.kit);
+    fillSelect(select('player'), PLAYER_IDS.map((id) => [id, PLAYER_LABELS[id] ?? id]), view.player);
+    fillSelect(select('kit'), kitSpecOf(view.player).kits.map((k) => [k.id, k.label]), view.kit);
     fillSelect(select('state'), PLAYER_STATES.map((s) => [s, STATE_LABELS[s]]), view.state);
     fillSelect(select('facing'), FACINGS.map((f) => [f, FACING_LABELS[f]]), view.facing);
     fillSelect(select('court'), COURT_IDS.map((c) => [c, COURT_THEMES[c].label]), view.court);
@@ -148,14 +150,14 @@ async function main(): Promise<void> {
 
   function step(delta: number): void {
     const current = hero.last?.index ?? 0;
-    const frames = PLAYER_TABLES[view.player].states[view.state].frames;
+    const frames = shownSheet(PLAYER_TABLES[view.player], view.state, view.facing)?.sheet.frames ?? 1;
     const index = (current + delta + frames) % frames;
     update({ playing: false, t: frameTime(view, index) });
   }
 
   select('player').addEventListener('change', async (e) => {
     const player = (e.target as HTMLSelectElement).value as PlayerId;
-    update({ player, kit: PLAYER_KITS[player].kits[0].id });
+    update({ player, kit: kitSpecOf(player).kits[0].id });
     await loadPlayers();
   });
   select('kit').addEventListener('change', async (e) => {
@@ -213,11 +215,11 @@ async function main(): Promise<void> {
     sceneTime += dt;
     resize();
     if (view.playing) {
-      const sheet = PLAYER_TABLES[view.player].states[view.state];
+      const shown = shownSheet(PLAYER_TABLES[view.player], view.state, view.facing);
       view.t += dt;
       // 單次動作在預覽中停 0.5 秒後重播
-      const duration = sheet.frames / (sheet.fps * playbackRate(view.state, view.speed));
-      if (!sheet.loop && view.t > duration + 0.5) view.t = 0;
+      const duration = shown ? shown.sheet.frames / (shown.sheet.fps * playbackRate(shown.state, view.speed)) : 0;
+      if (shown && !shown.sheet.loop && view.t > duration + 0.5) view.t = 0;
     }
     const selection = hero.show({ state: view.state, facing: view.facing, speed: view.speed, t: view.t });
 
@@ -239,10 +241,11 @@ async function main(): Promise<void> {
     renderer.render(scene, camera);
 
     if (selection) {
-      const sheet = PLAYER_TABLES[view.player].states[view.state];
-      frameLabel.textContent = `${STATE_LABELS[view.state]} · ${FACING_LABELS[view.facing]} · 第 ${selection.index + 1}/${sheet.frames} 幀`;
+      const sheet = PLAYER_TABLES[view.player].states[selection.state];
+      const borrowed = selection.state === view.state ? '' : `（缺圖，暫用${STATE_LABELS[selection.state]}）`;
+      frameLabel.textContent = `${STATE_LABELS[view.state]}${borrowed} · ${FACING_LABELS[selection.facing]} · 第 ${selection.index + 1}/${sheet.frames} 幀`;
       frameMeta.textContent = `${sheet.fps} fps${sheet.loop ? ' 循環' : ' 單次'} · 幀 ${selection.rect.w}×${selection.rect.h}`;
-      void loadSheet(view.player, view.state, view.kit).then((s) =>
+      void loadSheet(view.player, selection.state, view.kit).then((s) =>
         drawInspector(canvas('frameView'), canvas('strip'), s.texture.image as HTMLCanvasElement, PLAYER_TABLES[view.player], selection),
       );
     }

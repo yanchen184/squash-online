@@ -129,6 +129,8 @@ export class RoomDO extends DurableObject<Env> {
         this.deliver(room.setReady(id, msg.ready, crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1));
         if (room.phase === 'playing') this.ensureLoop();
         return;
+      case 'pick':
+        return this.deliver(room.pick(id, msg.character));
       case 'config':
         return this.deliver(room.configure(id, msg.bestOf));
       case 'input':

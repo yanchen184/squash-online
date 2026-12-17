@@ -36,6 +36,13 @@ export const PLAYER_KITS: Record<string, PlayerKitSpec> = {
   },
 };
 
+/** 像素角色不換球衣色：只有一套原色 */
+const BASE_KIT: PlayerKitSpec = { sourceHue: 0, tolerance: 0, kits: [{ id: 'base', label: '原色', hue: 0 }] };
+
+export function kitSpecOf(player: string): PlayerKitSpec {
+  return PLAYER_KITS[player] ?? BASE_KIT;
+}
+
 const MIN_SATURATION = 0.28;
 const MIN_VALUE = 0.18;
 
