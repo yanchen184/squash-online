@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { type Facing, type PlayerState, playbackRate } from '../art/animation';
 import { PLAYER_TABLES, spriteFor } from '../art/assets';
-import { resolveFrame } from '../art/fallback';
+import { shownSheet } from '../art/fallback';
 import { kitSpecOf } from '../art/kits';
 import { PlayerSprite } from '../art/playerSprite';
 import type { PlayerAnimation } from '../sim/anim';
@@ -139,7 +139,11 @@ export class SpritePlayer implements PlayerRenderer {
     }
     this.facing = facingFromAngle(anim.facing, this.facing);
     const table = PLAYER_TABLES[this.sprite.look.player];
-    const sheet = table.states[resolveFrame(table, state, this.facing)?.state ?? state] ?? table.states.idle;
+    const sheet = shownSheet(table, state, this.facing)?.sheet;
+    if (!sheet) {
+      this.showGreybox();
+      return;
+    }
     let progress: number | null;
     if (ticks < 0) progress = 0.04 + 0.08 * transform.ready;
     else if (motion && (state === 'swing_fore' || state === 'swing_back')) progress = swingProgress(motion.stroke, ticks, sheet.frames, CONTACT_FRAME);
@@ -161,6 +165,14 @@ export class SpritePlayer implements PlayerRenderer {
     this.shadow.position.x = transform.dx * 0.5;
     this.greybox.root.visible = !ready;
     this.updateGhosts(ready ? transform.ghost : 0, x, transform);
+  }
+
+  /** 整份幀表都畫不出來時，場上改顯示灰盒球員 */
+  private showGreybox(): void {
+    this.sprite.sprite.visible = false;
+    this.shadow.visible = false;
+    this.greybox.root.visible = true;
+    this.updateGhosts(0, this.root.position.x, NEUTRAL);
   }
 
   private updateGhosts(strength: number, x: number, t: { dy: number; tilt: number; sx: number; sy: number; dx: number }): void {
