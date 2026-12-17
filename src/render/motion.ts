@@ -6,7 +6,7 @@ import { type MotionStyle, STYLE_SCALES } from '../game/characters';
 export type StrokeKind = ShotKeyName | 'volley' | 'overhead';
 
 /**
- * 一種揮拍的手感。windup / freeze / recovery 取自 PixelFX act 的 actTiming（秒），
+ * 一種揮拍的手感。windup / recovery 取自 PixelFX act 的 actTiming（秒），freeze 取第一個 hit 的 stop（球拍只碰球一次），
  * 其餘是把它換算成 sprite 變形的幅度；hitstop 是 freeze × 30 取整後夾在 2～6 幀。
  */
 export interface StrokeProfile {
@@ -42,14 +42,14 @@ function profile(p: Omit<StrokeProfile, 'hitstop'>): StrokeProfile {
 }
 
 export const STROKES: Record<StrokeKind, StrokeProfile> = {
-  kill: profile({ act: 'melee/heavy-cleave', windup: 0.42, freeze: 0.2, recovery: 0.3, coil: 1, release: 1.9, follow: 18, lift: 0, turn: 0.25, lean: 0.32, heavy: true }),
+  kill: profile({ act: 'melee/heavy-cleave', windup: 0.42, freeze: 0.2, recovery: 0, coil: 1, release: 1.9, follow: 18, lift: 0, turn: 0.25, lean: 0.32, heavy: true }),
   drive: profile({ act: 'melee/sword-slash', windup: 0.55, freeze: 0.14, recovery: 0.11, coil: 0.7, release: 1.4, follow: 12, lift: 0.02, turn: 0.2, lean: 0.18, heavy: false }),
-  drop: profile({ act: 'melee/claw-swipe', windup: 0.46, freeze: 0.03, recovery: 0.12, coil: 0.3, release: 0.8, follow: 6, lift: 0, turn: 0.08, lean: 0.1, heavy: false }),
-  lob: profile({ act: 'melee/spear-sweep', windup: 0.56, freeze: 0.12, recovery: 0.2, coil: 0.55, release: 1, follow: 14, lift: 0.16, turn: 0.1, lean: -0.12, heavy: false }),
+  drop: profile({ act: 'melee/claw-swipe', windup: 0.46, freeze: 0.03, recovery: 0, coil: 0.3, release: 0.8, follow: 6, lift: 0, turn: 0.08, lean: 0.1, heavy: false }),
+  lob: profile({ act: 'melee/spear-sweep', windup: 0.56, freeze: 0.12, recovery: 0, coil: 0.55, release: 1, follow: 14, lift: 0.16, turn: 0.1, lean: -0.12, heavy: false }),
   boast: profile({ act: 'melee/spin-slash', windup: 0.46, freeze: 0.12, recovery: 0.12, coil: 0.65, release: 1.2, follow: 14, lift: 0.03, turn: 0.55, lean: 0.12, heavy: false }),
   rboast: profile({ act: 'melee/spin-slash', windup: 0.46, freeze: 0.12, recovery: 0.12, coil: 0.65, release: 1.2, follow: 14, lift: 0.03, turn: 0.55, lean: 0.12, heavy: false }),
-  volley: profile({ act: 'melee/double-slash', windup: 0.42, freeze: 0.05, recovery: 0.08, coil: 0.25, release: 1, follow: 5, lift: 0, turn: 0.1, lean: 0.08, heavy: false }),
-  overhead: profile({ act: 'moves/dash-strike', windup: 0.5, freeze: 0.17, recovery: 0.25, coil: 0.9, release: 1.7, follow: 16, lift: 0.08, turn: 0.15, lean: 0.28, heavy: true }),
+  volley: profile({ act: 'melee/double-slash', windup: 0.42, freeze: 0.05, recovery: 0.12, coil: 0.25, release: 1, follow: 5, lift: 0, turn: 0.1, lean: 0.08, heavy: false }),
+  overhead: profile({ act: 'moves/dash-strike', windup: 0.5, freeze: 0.17, recovery: 0, coil: 0.9, release: 1.7, follow: 16, lift: 0.08, turn: 0.15, lean: 0.28, heavy: true }),
 };
 
 /** 擊球事件對應的揮拍型態：高壓、截擊優先於球路鍵；發球用 drive 的手感 */
