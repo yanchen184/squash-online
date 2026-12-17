@@ -107,7 +107,7 @@
 
 拉動途中 SHALL 即時顯示預覽：從按下點畫出箭頭，方向＝球的方向、長度＝高度、顏色＝球速（慢藍、中黃、快紅），旁邊寫出球路、高度、球速（例如「短球．低．慢」），並畫一條弧線示意高度。`#pull` 的 `data-active`、`data-shot`、`data-height`、`data-pace` 同步這些值；放開或取消後隱藏。
 
-拉動途中 SHALL 同時在地上畫落點圈：以模擬自己的物理把「現在放手」的球路跑到前牆後第一次落地。擊球點取玩家（有移動目標時取目標點）在揮拍範圍內第一次碰到球的 tick，扣掉預拉緩衝後算出時機偏差，擊球品質照模擬規則推（時機窗、弓步降一級、體力見底降一級、沒有移動目標且跑速超過 3.1 m/s 降一級；只有飛撲碰得到時一律鬆）。拉到更高一級球路與拉滿時，手機震動並播放刻度音（拉滿較強）。
+拉動途中 SHALL 同時在地上畫落點圈：`predictLanding`（`src/game/aim.ts`）從目前的模擬狀態，用跟真的放手同一套每 tick 按鍵邏輯（`pressTick`，`src/game/press.ts`：預拉緩衝、走向移動目標、弓步／飛撲鍵）一路呼叫 `step` 往前推，最多 90 tick，取自己擊中那一刻的球，算出前牆後第一次落地點；途中回合結束或沒擊中就不畫。同一個模擬狀態、球路、緩衝、移動目標只算一次。拉到更高一級球路與拉滿時，手機震動並播放刻度音（拉滿較強）。
 
 #### Scenario: 拉弓時看到箭頭
 
@@ -116,12 +116,21 @@
 
 ### Requirement: 手感調整面板與擊球紀錄
 
-網址帶 `?tune=1` 時 SHALL 在畫面掛上 `#tune-panel`（標題「手感調整」），每個 `PullTune` 欄位一條滑桿，拖動即存進 localStorage `wallrally.pulltune.v1`，重新整理後沿用；「重設」回到 `DEFAULT_TUNE`。每次簡單模式擊球 SHALL 記一筆到 localStorage `wallrally.pulllog.v1`（最多 500 筆，含拉的距離、速度、角度、預覽落點與實際結果），面板顯示筆數，「匯出紀錄 JSON」下載 `wallrally-pulls-<時間>.json`，「清除紀錄」清空。沒帶 `?tune=1` 時不掛面板。
+網址帶 `?tune=1` 時 SHALL 在畫面掛上 `#tune-panel`（標題「手感調整」；觸控裝置 `pointer: coarse` 預設收合，點標題展開，其他裝置預設展開），每個 `PullTune` 欄位一條滑桿，拖動即存進 localStorage `wallrally.pulltune.v1`，重新整理後沿用；「重設」回到 `DEFAULT_TUNE`。每次簡單模式擊球 SHALL 記一筆到 localStorage `wallrally.pulllog.v1`（最多 500 筆，含拉的距離、速度、角度、預覽落點與實際結果），面板顯示筆數，「匯出紀錄 JSON」下載 `wallrally-pulls-<時間>.json`，「清除紀錄」清空。沒帶 `?tune=1` 時不掛面板。
 
 #### Scenario: 調整後重新整理仍保留
 
 - **WHEN** 開 `/?tune=1`，把「死區 px」滑桿改成 20 後重新整理
 - **THEN** `#tune-panel` 仍在且死區顯示 20；按「匯出紀錄 JSON」會下載 `wallrally-pulls-*.json`（`e2e/simple.spec.ts`）
+
+### Requirement: 簡單模式手感驗收
+
+`npm run test:feel`（`tests/feel/simhuman.test.ts`）SHALL 讓模擬真人（`scripts/feel/simhuman.ts`）經由 `SimpleControls` 的點地與拉弓打簡單模式，每個情境 500 分，印出指標表並寫到 `tmp/feel/report.md` 與 `tmp/feel/landing.png`；任一門檻沒過時結束碼為 1。新手（反應 200–350 ms、角度 ±15°、速度與長度 ±20%）對簡單 AI SHALL 達到：回球率 ≥ 70%、每分平均拍數 ≥ 4、預覽落點與實際第一次落地點的誤差平均與 p90 都 < 0.3 m、玩家就緒時放開到第一次揮拍扣掉預拉緩衝 ≤ 1 tick，回合還在進行時就緒放開一定揮拍。老手（反應 150 ms、誤差減半）的回球率 SHALL 比新手高至少 5 個百分點。`npm test` 不跑 `tests/feel/`。
+
+#### Scenario: 新手對簡單 AI
+
+- **WHEN** 執行 `npm run test:feel`
+- **THEN** 新手對簡單 AI 的回球率 ≥ 70%、每分 ≥ 4 拍、預覽誤差 < 0.3 m、放開到揮拍 ≤ 1 tick，老手回球率高出新手 ≥ 5 個百分點，指令結束碼為 0（`tests/feel/simhuman.test.ts`）
 
 ### Requirement: 簡單模式自動動作
 

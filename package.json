@@ -9,11 +9,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && tsc -p worker/tsconfig.json && vite build",
     "preview": "vite preview --port 4417 --strictPort",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"tests/feel/**\"",
     "test:e2e": "playwright test",
     "selfplay": "vitest run tests/selfplay-report.test.ts",
     "typecheck": "tsc --noEmit && tsc -p worker/tsconfig.json",
-    "deploy": "npm run build && node scripts/write-version.mjs && wrangler deploy"
+    "deploy": "npm run build && node scripts/write-version.mjs && wrangler deploy",
+    "test:feel": "vitest run tests/feel"
   },
   "dependencies": {
     "pixelfx": "https://codeload.github.com/patch-gg/pixelfx/tar.gz/5294518ce7c72e48b6100a744596e0acf57f2826",

@@ -1,19 +1,16 @@
-import { MOMENTUM_MAX, SWING_SWEET, SWING_TICKS, TICK_RATE } from '../sim/constants';
+import { TICK_RATE } from '../sim/constants';
 import { HOLD_KEYS } from './keys';
-import { IN_DIRS, IN_LUNGE, IN_VARIANT, INPUT_MASK } from '../sim/input';
+import { IN_DIRS, IN_LUNGE } from '../sim/input';
 import type { MatchState, Side } from '../sim/types';
 import type { InputSource } from './input';
-import { landingOf, predictLanding, reachBits, ticksToContact } from './aim';
+import { landingOf, predictLanding } from './aim';
+import { myTurn, newPress, pressTick, type PressPlan } from './press';
 import { PullTracker, pullKeyBit, shotFromPull, type Pull, type PullShot } from './pull';
 import type { PullLog, PullRecord } from './pulllog';
 import type { PullTune } from './pulltune';
 import type { PullView } from './pullview';
 import { arrived, clampSpot, steerBits, type Spot } from './steer';
 
-/** Ticks a released pull waits for the player to be ready to swing before it is dropped. */
-const PRESS_WAIT_TICKS = 12;
-/** Ticks the pull's direction bits stay held after the press, covering the whole swing. */
-const HOLD_TICKS = SWING_TICKS + 2;
 /** On the opponent's turn the player steps out of the way by itself when standing this close to the opponent (m). */
 const AUTO_CLEAR_DIST = 1.6;
 
@@ -56,12 +53,7 @@ export interface SimpleOptions {
 }
 
 interface Press {
-  readonly key: number;
-  readonly bits: number;
-  waiting: boolean;
-  ticks: number;
-  /** Ticks the swing may still be held back so it meets the ball at its sweet tick. */
-  buffer: number;
+  readonly plan: PressPlan;
   readonly record: PullRecord;
 }
 
@@ -85,11 +77,6 @@ export interface SimpleInfo {
   readonly waited: number;
 }
 
-/** True on the ticks a lunge or dive may be armed without turning into a clear-away: same rule as the sim's turn check. */
-function myTurn(s: MatchState, me: Side): boolean {
-  return s.phase !== 'rally' || s.mode === 'practice' || s.ball.lastHitter !== me;
-}
-
 /**
  * Simple touch controls. A tap on the floor sets a spot the player runs to; a press dragged out and released
  * swings like a slingshot (`shotFromPull`). Everything becomes ordinary sim input bits, one value per tick:
@@ -105,6 +92,7 @@ export class SimpleControls implements InputSource {
   private shots = 0;
   private clearedShot = -1;
   private preview: Spot | null = null;
+  private previewCache: { s: MatchState; key: string; bits: number; buffer: number; target: Spot | null; spot: Spot | null } | null = null;
   /** Record of the last swing, until the sim says how it went. */
   private pending: { record: PullRecord; swung: boolean } | null = null;
   private seenEvents: unknown = null;
@@ -161,9 +149,7 @@ export class SimpleControls implements InputSource {
   /** Releases a pull, as lifting the finger does; the swing starts on the next tick the player is ready. */
   release(pull: Pull): PullShot {
     const shot = this.shotOf(pull);
-    const v = this.opts.view();
-    const preview = v ? predictLanding(v.s, v.me, shot, this.bufferTicks(), this.target) : null;
-    this.fire(shot, pull, preview);
+    this.fire(shot, pull, this.previewOf(shot));
     return shot;
   }
 
@@ -172,7 +158,7 @@ export class SimpleControls implements InputSource {
     if (!v) return 0;
     this.watch(v);
     const pl = v.s.players[v.me];
-    if (this.press) return this.readPress(v, pl.swingT < 0 && pl.cooldown === 0);
+    if (this.press) return this.readPress(v);
     if (this.shouldClear(v)) {
       this.clearedShot = v.s.shotsThisRally;
       return IN_LUNGE;
@@ -194,48 +180,23 @@ export class SimpleControls implements InputSource {
     return me.clearT === 0 && Math.hypot(me.x - them.x, me.z - them.z) <= AUTO_CLEAR_DIST;
   }
 
-  private readPress(v: SimpleView, ready: boolean): number {
+  private readPress(v: SimpleView): number {
     const p = this.press!;
-    const reach = myTurn(v.s, v.me) ? reachBits(v.s, v.me) : 0;
-    if (p.waiting) {
-      if (ready && p.buffer > 0 && this.early(v)) {
-        p.buffer -= 1;
-        p.record.waited += 1;
-        return this.steer(v);
-      }
-      if (ready) {
-        p.waiting = false;
-        p.ticks = HOLD_TICKS;
-        this.pending = { record: p.record, swung: true };
-        const variant = v.s.players[v.me].momentum >= MOMENTUM_MAX ? IN_VARIANT : 0;
-        return (p.key | p.bits | reach | variant) & INPUT_MASK;
-      }
-      p.ticks -= 1;
-      if (p.ticks <= 0) this.dropPress();
-      return 0;
-    }
-    p.ticks -= 1;
-    if (p.ticks <= 0) this.press = null;
-    return (p.bits | reach) & INPUT_MASK;
-  }
-
-  /** True while a released swing would meet the ball before its sweet tick, so the swing is held back. */
-  private early(v: SimpleView): boolean {
-    if (v.s.phase !== 'rally' || !myTurn(v.s, v.me)) return false;
-    const k = ticksToContact(v.s, v.me);
-    return k < 0 || k > SWING_SWEET;
-  }
-
-  private steer(v: SimpleView): number {
-    if (!this.target) return 0;
-    const pl = v.s.players[v.me];
-    return arrived(pl, this.target) ? 0 : steerBits(pl, this.target);
+    const tick = pressTick(v.s, v.me, p.plan, this.target);
+    this.press = tick.press ? { plan: tick.press, record: p.record } : null;
+    if (tick.event === 'buffered') p.record.waited += 1;
+    if (tick.event === 'fired') this.pending = { record: p.record, swung: true };
+    if (tick.event === 'dropped') this.markDropped(p);
+    return tick.bits;
   }
 
   private dropPress(): void {
     const p = this.press;
     this.press = null;
-    if (!p) return;
+    if (p) this.markDropped(p);
+  }
+
+  private markDropped(p: Press): void {
     p.record.result = 'dropped';
     this.opts.log?.save();
   }
@@ -300,8 +261,7 @@ export class SimpleControls implements InputSource {
     const rad = (shot.angle * Math.PI) / 180;
     this.arrow.show(f.tracker.x0, f.tracker.y0, len * Math.sin(rad), -len * Math.cos(rad), this.opts.radius(), shot);
     this.cue(f, shot);
-    const v = this.opts.view();
-    this.preview = v ? predictLanding(v.s, v.me, shot, this.bufferTicks(), this.target) : null;
+    this.preview = this.previewOf(shot);
     this.scene.setAimTarget(this.preview);
   };
 
@@ -310,6 +270,18 @@ export class SimpleControls implements InputSource {
     const level = shot.length >= 0.999 ? 3 : shot.height === 'high' ? 2 : shot.height === 'mid' ? 1 : 0;
     if (level > f.level) this.opts.onCue?.(level === 3 ? 'full' : 'step');
     f.level = level;
+  }
+
+  /** Landing preview of `shot`, computed once per sim state, shot and run target (it runs the sim forward). */
+  private previewOf(shot: PullShot): Spot | null {
+    const v = this.opts.view();
+    if (!v) return null;
+    const c = this.previewCache;
+    const buffer = this.bufferTicks();
+    if (c && c.s === v.s && c.key === shot.key && c.bits === shot.bits && c.buffer === buffer && c.target === this.target) return c.spot;
+    const spot = predictLanding(v.s, v.me, shot, buffer, this.target);
+    this.previewCache = { s: v.s, key: shot.key, bits: shot.bits, buffer, target: this.target, spot };
+    return spot;
   }
 
   private hideAim(fired: boolean): void {
@@ -356,17 +328,14 @@ export class SimpleControls implements InputSource {
   }
 
   private fire(shot: PullShot, pull: Pull, preview: Spot | null): void {
-    if (this.press?.waiting) this.dropPress();
+    if (this.press?.plan.waiting) this.dropPress();
     const record: PullRecord = {
       at: Date.now(), dx: Math.round(pull.dx), dy: Math.round(pull.dy), speed: Math.round(pull.speed), radius: this.opts.radius(),
       length: shot.length, power: shot.power, angle: shot.angle, snap: this.opts.snap(), key: shot.key, bits: shot.bits,
       waited: 0, result: 'pending', preview,
     };
     this.opts.log?.add(record);
-    this.press = {
-      key: pullKeyBit(shot), bits: shot.bits, waiting: true, ticks: PRESS_WAIT_TICKS,
-      buffer: this.bufferTicks(), record,
-    };
+    this.press = { plan: newPress(pullKeyBit(shot), shot.bits, this.bufferTicks()), record };
     this.lastShot = shot;
     this.shots += 1;
     this.hideAim(true);

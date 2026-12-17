@@ -1,13 +1,16 @@
 import { aiInput, createAi, predictIntercept, viewFor, type Difficulty } from '../../src/sim/ai';
-import { COURT_W, SWING_SWEET, TICK_RATE } from '../../src/sim/constants';
+import {
+  CENTER_X, DIVE_MAX_Y, DIVE_REACH, LUNGE_MAX_Y, LUNGE_REACH, REACH_MIN_Y, SWING_SWEET, TICK_RATE,
+} from '../../src/sim/constants';
 import { createMatch, step } from '../../src/sim/match';
 import { Rng } from '../../src/sim/rng';
+import type { ShotKey } from '../../src/sim/input';
 import type { MatchState, Side } from '../../src/sim/types';
 import { SimpleControls, type FloorScene, type SimpleView } from '../../src/game/simple';
-import { PullLog, type PullRecord } from '../../src/game/pulllog';
+import { PullLog } from '../../src/game/pulllog';
 import { ticksToContact } from '../../src/game/aim';
-import { DEFAULT_TUNE, type PullTune } from '../../src/game/pulltune';
-import type { Pull } from '../../src/game/pull';
+import { DEFAULT_TUNE, lengthCurve, type PullTune } from '../../src/game/pulltune';
+import { speedForPower, type Pull, type PullShot } from '../../src/game/pull';
 import type { PullView } from '../../src/game/pullview';
 
 /** Pull radius used by the simulated phone (px). */
@@ -15,13 +18,13 @@ const RADIUS = 120;
 
 /** How a simulated person plays simple mode: all times in ticks, angles in degrees. */
 export interface HumanModel {
-  /** Reaction to a new opponent shot, uniform in [min, max] ticks (200–350 ms). */
+  /** Reaction to a new opponent shot, uniform in [min, max] ticks. */
   reaction: [number, number];
   /** Pull direction error, uniform ±deg. */
   angleErr: number;
-  /** Pull speed jitter, ± share of the intended speed. */
+  /** Pull speed error, ± share of the intended speed. */
   speedJitter: number;
-  /** Pull length jitter, ± share of the full radius. */
+  /** Pull length error, ± share of the intended length on screen. */
   lengthJitter: number;
   /** Release timing error, uniform ±ticks around the moment the ball reaches the sweet spot. */
   timingErr: number;
@@ -29,12 +32,48 @@ export interface HumanModel {
   tapErr: number;
 }
 
-/** 200–350 ms reaction, ±15° aim, ±30 % speed, ±15 % length, ±150 ms release timing, ±0.3 m taps. */
-export const CASUAL_HUMAN: HumanModel = {
-  reaction: [12, 21], angleErr: 15, speedJitter: 0.3, lengthJitter: 0.15, timingErr: 9, tapErr: 0.3,
+/** Novice: 200–350 ms reaction, ±15° aim, ±20 % speed, ±20 % length, ±150 ms release timing, ±0.3 m taps. */
+export const NOVICE_HUMAN: HumanModel = {
+  reaction: [12, 21], angleErr: 15, speedJitter: 0.2, lengthJitter: 0.2, timingErr: 9, tapErr: 0.3,
 };
 
-export type MissReason = 'noSwing' | 'whiff' | 'dropped' | 'tin' | 'out' | 'notFront' | 'serveFault' | 'other';
+/** Expert: half the novice's errors and a 150 ms reaction. */
+export const EXPERT_HUMAN: HumanModel = {
+  reaction: [9, 9], angleErr: 7.5, speedJitter: 0.1, lengthJitter: 0.1, timingErr: 4.5, tapErr: 0.15,
+};
+
+export const CASUAL_HUMAN = NOVICE_HUMAN;
+
+/** A person with perfect timing and footwork: isolates the preview's own error from the player's. */
+export const STEADY_HUMAN: HumanModel = { reaction: [12, 12], angleErr: 0, speedJitter: 0, lengthJitter: 0, timingErr: 0, tapErr: 0 };
+
+/**
+ * Why the simulated player lost a point: never got within reach of the ball, swung before or after it passed,
+ * hit the tin, hit it out (or not to the front wall), served a fault, anything else (decisions).
+ */
+export type MissReason = 'unreached' | 'late' | 'early' | 'tin' | 'out' | 'serveFault' | 'other';
+
+export const MISS_REASONS: readonly MissReason[] = ['unreached', 'late', 'early', 'tin', 'out', 'serveFault', 'other'];
+
+export const SHOT_KEYS: readonly ShotKey[] = ['drive', 'lob', 'drop', 'kill', 'boast', 'rboast'];
+
+/** Released pulls of one intended shot: how many, how many the pull mapped to that shot, how many made contact, how many were legal returns. */
+export interface IntentStats {
+  released: number;
+  mapped: number;
+  contact: number;
+  legal: number;
+}
+
+export interface Landing {
+  readonly intent: ShotKey;
+  readonly x: number;
+  readonly z: number;
+  /** Preview shown at release; null when the preview had no landing. */
+  readonly preview: { x: number; z: number } | null;
+  /** Contact quality: perfect, good or loose. */
+  readonly result: string;
+}
 
 export interface HumanReport {
   points: number;
@@ -47,13 +86,18 @@ export interface HumanReport {
   pointsWon: number;
   /** Mean ticks a release was held back by the pre-pull buffer. */
   avgWaited: number;
-  /** Distance (m) between the landing preview at release and where the ball really bounced, one per returned shot that bounced. */
+  /** Release to the first swing after it, minus buffered ticks, for releases with the player ready: mean and max in ticks; unswung counts those releases that never swung while the rally went on. */
+  swingLag: { mean: number; max: number; n: number; unswung: number };
+  /** Per intended shot. */
+  intents: Record<ShotKey, IntentStats>;
+  /** Returned shots that bounced after the front wall. */
+  landings: Landing[];
+  /** Distance (m) between the landing preview at release and where the ball really bounced. */
   landingErrors: LandingError[];
 }
 
 export interface LandingError {
   readonly metres: number;
-  /** Contact quality: the preview plans a clean shot, so 'loose' (mistimed, lunged or dived) lands shorter by design. */
   readonly result: string;
 }
 
@@ -66,28 +110,117 @@ export interface HumanRunOptions {
   seed?: number;
 }
 
-const NO_MISSES: Record<MissReason, number> = {
-  noSwing: 0, whiff: 0, dropped: 0, tin: 0, out: 0, notFront: 0, serveFault: 0, other: 0,
-};
-
 const stubScene: FloorScene = { floorAt: () => null, setMoveTarget: () => {}, setAimTarget: () => {} };
 const stubArrow = { show: () => {}, hide: () => {} } as unknown as PullView;
 
-/** Screen pull for an intended court angle (deg, 0 = straight at the front wall), length share and speed in radii/s. */
-function pullOf(angleDeg: number, length: number, speedR: number): Pull {
+/** Screen pull for a court angle (deg, 0 = straight at the front wall), a length in px and a speed in radii/s. */
+function pullOf(angleDeg: number, lengthPx: number, speedR: number): Pull {
   const a = (angleDeg * Math.PI) / 180;
-  return { dx: Math.sin(a) * length * RADIUS, dy: -Math.cos(a) * length * RADIUS, speed: speedR * RADIUS };
+  return { dx: Math.sin(a) * lengthPx, dy: -Math.cos(a) * lengthPx, speed: speedR * RADIUS };
 }
 
-/** Intended shot: a straight drive or a cross court, mostly mid height and pace. */
-function intendedPull(rng: Rng, model: HumanModel, ballX: number): Pull {
-  const roll = rng.next();
-  const toOpenSide = ballX < COURT_W / 2 ? 35 : -35;
-  const aim = roll < 0.55 ? 0 : roll < 0.85 ? toOpenSide : -toOpenSide;
-  const angle = aim + rng.range(-model.angleErr, model.angleErr);
-  const length = Math.max(0.2, Math.min(1, rng.range(0.35, 0.85) + rng.range(-model.lengthJitter, model.lengthJitter)));
-  const speed = rng.range(3, 9) * (1 + rng.range(-model.speedJitter, model.speedJitter));
-  return pullOf(angle, length, Math.max(0, speed));
+/** Pull length in px that gives `length` (0..1) through the tune's length curve. */
+function pxForLength(length: number, tune: PullTune): number {
+  let lo = 0;
+  let hi = RADIUS;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (lengthCurve(mid, RADIUS, tune) < length) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+/** Intended length and power of each shot: the middle of its band under the default tune. */
+const INTENT_SHAPE: Record<ShotKey, { length: number; power: number }> = {
+  drive: { length: 0.58, power: 0.57 },
+  lob: { length: 0.92, power: 0.5 },
+  drop: { length: 0.2, power: 0.2 },
+  kill: { length: 0.2, power: 0.88 },
+  boast: { length: 0.58, power: 0.57 },
+  rboast: { length: 0.58, power: 0.57 },
+};
+
+/** Share of each intended shot; drives and lobs aim cross court about half the time. */
+const INTENT_MIX: readonly [ShotKey, number][] = [['drive', 0.4], ['lob', 0.15], ['drop', 0.15], ['kill', 0.1], ['boast', 0.1], ['rboast', 0.1]];
+
+function pickIntent(rng: Rng): ShotKey {
+  let r = rng.next();
+  for (const [key, share] of INTENT_MIX) {
+    if (r < share) return key;
+    r -= share;
+  }
+  return 'drive';
+}
+
+/** Court angle the person means for a shot with the ball at `ballX`. */
+function intentAngle(key: ShotKey, ballX: number, rng: Rng): number {
+  const towardFar = ballX < CENTER_X ? 1 : -1;
+  switch (key) {
+    case 'boast': return -towardFar * 80;
+    case 'rboast': return towardFar * 80;
+    case 'drive':
+    case 'lob': return rng.next() < 0.5 ? 0 : towardFar * 35;
+    default: return 0;
+  }
+}
+
+/**
+ * The pull a person makes for an intended shot: the canonical pull plus their aim, speed and length error.
+ * The canonical pull is fixed in px and px/s (the default tune's band middles), so runs under other tunes compare the same hand.
+ */
+export function intendedPull(key: ShotKey, ballX: number, model: HumanModel, rng: Rng): Pull {
+  const shape = INTENT_SHAPE[key];
+  const angle = intentAngle(key, ballX, rng) + rng.range(-model.angleErr, model.angleErr);
+  const px = pxForLength(shape.length, DEFAULT_TUNE) * (1 + rng.range(-model.lengthJitter, model.lengthJitter));
+  const speed = speedForPower(shape.power, DEFAULT_TUNE) * (1 + rng.range(-model.speedJitter, model.speedJitter));
+  return pullOf(angle, Math.min(RADIUS * 1.2, px), Math.max(0, speed));
+}
+
+/** True when the ball is somewhere a lunge or a dive could still meet it from the player. */
+function inRescueReach(s: MatchState, me: Side): boolean {
+  const pl = s.players[me];
+  const b = s.ball.p;
+  const d = Math.hypot(b.x - pl.x, b.z - pl.z);
+  return (d <= LUNGE_REACH && b.y >= REACH_MIN_Y && b.y <= LUNGE_MAX_Y) || (d <= DIVE_REACH && b.y <= DIVE_MAX_Y);
+}
+
+function emptyIntents(): Record<ShotKey, IntentStats> {
+  const out = {} as Record<ShotKey, IntentStats>;
+  for (const k of SHOT_KEYS) out[k] = { released: 0, mapped: 0, contact: 0, legal: 0 };
+  return out;
+}
+
+/** State of the simulated person over one of their turns. */
+interface Turn {
+  shot: number;
+  reactAt: number;
+  nextTap: number;
+  releaseErr: number;
+  released: boolean;
+  swungAt: number;
+  /** First and last ticks the ball was within lunge or dive reach. */
+  reachFrom: number;
+  reachTo: number;
+}
+
+interface Pending {
+  intent: ShotKey;
+  shot: PullShot;
+  at: number;
+  /** True when the player could swing at once on release. */
+  ready: boolean;
+  preview: { x: number; z: number } | null;
+  /** Set on the first swing after this release. */
+  swung: boolean;
+}
+
+/** A shot of the simulated player in flight. */
+interface Flight {
+  intent: ShotKey | null;
+  preview: { x: number; z: number } | null;
+  result: string;
+  front: boolean;
 }
 
 /**
@@ -95,7 +228,7 @@ function intendedPull(rng: Rng, model: HumanModel, ballX: number): Pull {
  * against the AI on side 1, through the same per-tick input path the browser uses.
  */
 export function playHuman(o: HumanRunOptions): HumanReport {
-  const model = o.model ?? CASUAL_HUMAN;
+  const model = o.model ?? NOVICE_HUMAN;
   const tune = o.tune ?? DEFAULT_TUNE;
   const seed = o.seed ?? 11;
   const me: Side = 0;
@@ -109,23 +242,38 @@ export function playHuman(o: HumanRunOptions): HumanReport {
     tune: () => tune, snap: () => o.snap ?? 1, log,
   });
 
-  const misses = { ...NO_MISSES };
+  const misses = Object.fromEntries(MISS_REASONS.map((r) => [r, 0])) as Record<MissReason, number>;
+  const intents = emptyIntents();
+  const landings: Landing[] = [];
+  const landingErrors: LandingError[] = [];
+  const lags: number[] = [];
+  let readyReleases = 0;
   let points = 0;
   let won = 0;
   let shots = 0;
-  let returned = 0;
-  let chances = 0;
-  // Per-turn state of the simulated person.
-  let turnHitter = -1;
-  let reactAt = 0;
-  let nextTap = 0;
-  let releaseErr = 0;
-  let released = false;
+  let legalReturns = 0;
+  let turnLosses = 0;
+  let turn: Turn | null = null;
   let serveAt = -1;
+  let serveReleased = false;
   let tick = 0;
   let guard = 0;
-  let flight: { preview: { x: number; z: number } | null; record: PullRecord | undefined; front: boolean } | null = null;
-  const landingErrors: LandingError[] = [];
+  /** The person's last release of a rally shot, until the sim says it made contact. */
+  const cur: { pending: Pending | null } = { pending: null };
+  let flight: Flight | null = null;
+
+  const release = (pull: Pull, intent: ShotKey | null): void => {
+    const pl = s.players[me];
+    const ready = pl.swingT < 0 && pl.cooldown === 0;
+    const shot = controls.release(pull);
+    const record = log.all()[log.all().length - 1];
+    if (intent) {
+      intents[intent].released += 1;
+      if (shot.key === intent) intents[intent].mapped += 1;
+      cur.pending = { intent, shot, at: tick, ready, preview: record?.preview ?? null, swung: false };
+      if (ready) readyReleases += 1;
+    }
+  };
 
   while (points < o.points && guard++ < o.points * 4000) {
     tick += 1;
@@ -133,101 +281,132 @@ export function playHuman(o: HumanRunOptions): HumanReport {
     const pl = s.players[me];
     if (s.phase === 'serve' && s.score.server === me) {
       if (serveAt < 0) serveAt = tick + Math.round(rng.range(30, 70));
-      if (tick === serveAt && !released) {
-        controls.release(pullOf(rng.range(-model.angleErr, model.angleErr), rng.range(0.4, 0.9), rng.range(3, 7)));
-        released = true;
+      if (tick === serveAt && !serveReleased) {
+        release(pullOf(rng.range(-model.angleErr, model.angleErr), rng.range(0.5, 1) * RADIUS, rng.range(3, 7)), null);
+        serveReleased = true;
       }
     } else if (s.phase === 'rally' && s.ball.lastHitter !== me) {
-      if (turnHitter !== s.shotsThisRally) {
-        turnHitter = s.shotsThisRally;
-        reactAt = tick + Math.round(rng.range(model.reaction[0], model.reaction[1]));
-        nextTap = reactAt;
-        releaseErr = Math.round(rng.range(-model.timingErr, model.timingErr));
-        released = false;
+      if (!turn || turn.shot !== s.shotsThisRally) {
+        const reactAt = tick + Math.round(rng.range(model.reaction[0], model.reaction[1]));
+        turn = {
+          shot: s.shotsThisRally, reactAt, nextTap: reactAt, releaseErr: Math.round(rng.range(-model.timingErr, model.timingErr)),
+          released: false, swungAt: -1, reachFrom: -1, reachTo: -1,
+        };
       }
-      if (tick >= reactAt) {
+      if (inRescueReach(s, me)) {
+        if (turn.reachFrom < 0) turn.reachFrom = tick;
+        turn.reachTo = tick;
+      }
+      if (tick >= turn.reactAt) {
         const target = predictIntercept(viewFor(s, me), pl);
-        if (target && tick >= nextTap) {
-          const side = target.ball.x < COURT_W / 2 ? 0.5 : -0.5;
+        if (target && tick >= turn.nextTap) {
+          const side = target.ball.x < CENTER_X ? 0.5 : -0.5;
           controls.moveTo({
             x: target.ball.x + side + rng.range(-model.tapErr, model.tapErr),
             z: target.ball.z + 0.3 + rng.range(-model.tapErr, model.tapErr),
           });
-          nextTap = tick + 24;
+          turn.nextTap = tick + 24;
         }
         const contact = ticksToContact(s, me);
         const arriving = contact >= 0 ? contact : target?.k ?? -1;
-        if (arriving >= 0 && !released && arriving - SWING_SWEET <= releaseErr) {
-          controls.release(intendedPull(rng, model, s.ball.p.x));
-          released = true;
+        if (arriving >= 0 && !turn.released && arriving - SWING_SWEET <= turn.releaseErr) {
+          const intent = pickIntent(rng);
+          release(intendedPull(intent, s.ball.p.x, model, rng), intent);
+          turn.released = true;
         }
       }
-    } else {
-      turnHitter = -1;
     }
-    if (s.phase !== 'serve') serveAt = -1;
-    if (s.phase === 'point') released = false;
+    if (s.phase !== 'serve') {
+      serveAt = -1;
+      serveReleased = false;
+    }
 
     const inputs: [number, number] = [controls.read(), aiInput(viewFor(s, 1), 1, ai)];
     const before = s;
     s = step(s, inputs);
+
+    const swingStarted = before.players[me].swingT < 0 && s.players[me].swingT >= 0;
+    if (swingStarted && turn && before.phase === 'rally') turn.swungAt = tick;
+    const p = cur.pending;
+    if (swingStarted && p && !p.swung) {
+      p.swung = true;
+      const record = log.all()[log.all().length - 1];
+      if (p.ready) lags.push(tick - p.at - (record?.waited ?? 0));
+    }
+
     for (const e of s.events) {
-      if (e.type === 'hit') {
-        const records = log.all();
-        const last = records[records.length - 1];
-        flight = e.side === me && !e.serveKind ? { preview: last?.preview ?? null, record: last, front: false } : null;
+      if (e.type === 'hit' && e.side === me && !e.serveKind) {
+        if (p) intents[p.intent].contact += 1;
+        flight = { intent: p?.intent ?? null, preview: p?.preview ?? null, result: e.quality, front: false };
+        cur.pending = null;
+      } else if (e.type === 'hit') {
+        if (flight && e.side !== me) legal(flight);
+        flight = null;
+        if (e.side === me) cur.pending = null;
       }
       if (flight && e.type === 'wall' && e.wall === 'front') flight.front = true;
       if (flight && e.type === 'floor' && flight.front) {
+        if (flight.intent) landings.push({ intent: flight.intent, x: e.x, z: e.z, preview: flight.preview, result: flight.result });
         if (flight.preview) {
-          landingErrors.push({ metres: Math.hypot(e.x - flight.preview.x, e.z - flight.preview.z), result: flight.record?.result ?? '' });
+          landingErrors.push({ metres: Math.hypot(e.x - flight.preview.x, e.z - flight.preview.z), result: flight.result });
         }
+        legal(flight);
         flight = null;
       }
-      if (e.type === 'hit' && e.side === me && !e.serveKind) returned += 1;
       if (e.type !== 'rallyEnd') continue;
       points += 1;
       shots += s.lastRally?.shots ?? 0;
+      const myFlight = flight;
+      flight = null;
+      if (cur.pending?.ready && !cur.pending.swung) readyReleases -= 1;
+      cur.pending = null;
+      const t = turn;
+      turn = null;
       if (e.winner === me) {
+        if (myFlight) legal(myFlight);
         won += 1;
         continue;
       }
       const lastByMe = before.ball.lastHitter === me;
-      if (e.reason === 'tin' || e.reason === 'out' || e.reason === 'notFront' || e.reason === 'serveFault') {
-        misses[e.reason] += 1;
-        if (lastByMe && e.reason !== 'serveFault' && s.lastRally && s.lastRally.shots > 1) {
-          returned -= 1;
-          chances += 1;
-        }
-      } else if (e.reason === 'double') {
-        chances += 1;
-        const records = log.all();
-        const last = records[records.length - 1];
-        if (!released || !last) misses.noSwing += 1;
-        else if (last.result === 'dropped') misses.dropped += 1;
-        else if (last.result === 'whiff' || last.result === 'pending') misses.whiff += 1;
-        else misses.other += 1;
-      } else {
-        misses.other += 1;
-      }
+      if (e.reason === 'serveFault') misses.serveFault += 1;
+      else if ((e.reason === 'tin' || e.reason === 'out' || e.reason === 'notFront') && lastByMe) {
+        misses[e.reason === 'tin' ? 'tin' : 'out'] += 1;
+        if ((s.lastRally?.shots ?? 0) > 1) turnLosses += 1;
+      } else if (e.reason === 'double' && t) {
+        turnLosses += 1;
+        misses[timingMiss(t)] += 1;
+      } else misses.other += 1;
     }
     if (s.phase === 'matchover') s = { ...createMatch({ mode: 'match', bestOf: 3, seed: s.rng }), rng: s.rng };
   }
-  chances += returned;
+
+  function legal(f: Flight): void {
+    if (f.intent) intents[f.intent].legal += 1;
+    legalReturns += 1;
+    f.intent = null;
+  }
+
   const swings = log.all().filter((r) => r.result !== 'pending');
   return {
     points,
-    returnRate: returned / Math.max(1, chances),
+    returnRate: legalReturns / Math.max(1, legalReturns + turnLosses),
     avgShots: shots / Math.max(1, points),
     misses,
     pointsWon: won,
     avgWaited: swings.reduce((n, r) => n + r.waited, 0) / Math.max(1, swings.length),
+    swingLag: { mean: lags.reduce((a, b) => a + b, 0) / Math.max(1, lags.length), max: lags.length ? Math.max(...lags) : 0, n: lags.length, unswung: readyReleases - lags.length },
+    intents,
+    landings,
     landingErrors,
   };
 }
 
-/** A person with perfect timing and footwork: isolates the preview's own error from the player's. */
-export const STEADY_HUMAN: HumanModel = { reaction: [12, 12], angleErr: 0, speedJitter: 0, lengthJitter: 0, timingErr: 0, tapErr: 0 };
+/** Cause of a ball that bounced twice on the player's turn: out of reach all along, or a swing before or after the ball was there. */
+function timingMiss(t: Turn): MissReason {
+  if (t.reachFrom < 0) return 'unreached';
+  if (t.swungAt < 0 || t.swungAt > t.reachTo) return 'late';
+  return 'early';
+}
 
 /** Mean and 90th percentile of a list of distances. */
 export function spread(xs: readonly number[]): { mean: number; p90: number; n: number } {

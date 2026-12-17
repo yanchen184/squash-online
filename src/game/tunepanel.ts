@@ -52,7 +52,7 @@ export function mountTunePanel(initial: PullTune, onChange: (t: PullTune) => voi
   let tune = initial;
   const root = document.createElement('details');
   root.id = 'tune-panel';
-  root.open = true;
+  root.open = !window.matchMedia('(pointer: coarse)').matches;
   const summary = document.createElement('summary');
   summary.textContent = '手感調整';
   root.append(summary);
