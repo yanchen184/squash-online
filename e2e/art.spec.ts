@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-interface ArtProbe { ready: boolean; states: string[]; court: string; character: string; characters: string[]; sprites: string[] }
+interface ArtProbe { ready: boolean; states: (string | null)[]; requested: (string | null)[]; court: string; character: string; characters: string[]; sprites: string[] }
 
 const probe = (page: Page): Promise<ArtProbe> =>
   page.evaluate(() => (window as unknown as { __wallrallyArt: ArtProbe }).__wallrallyArt);
@@ -22,7 +22,9 @@ for (const { court, character, opponent } of RUNS) {
     await page.getByRole('button', { name: /^普通/ }).click();
     await expect.poll(async () => (await probe(page)).ready, { timeout: 30_000 }).toBe(true);
     expect(await probe(page)).toMatchObject({ court, character, characters: [character, opponent] });
-    await expect.poll(async () => (await probe(page)).states.some((s) => s.startsWith('swing_')), { timeout: 60_000 }).toBe(true);
+    // 還沒交揮拍幀的角色畫面會退回同角色的其他狀態，所以看動畫邏輯要求的狀態
+    await expect.poll(async () => (await probe(page)).requested.some((s) => s?.startsWith('swing_')), { timeout: 60_000 }).toBe(true);
+    expect((await probe(page)).states.every((s) => s !== null)).toBe(true);
     await page.screenshot({ path: `docs/images/art-${court}-${character}.png` });
     expect(errors).toEqual([]);
   });

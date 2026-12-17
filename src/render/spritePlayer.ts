@@ -190,6 +190,11 @@ export class SpritePlayer implements PlayerRenderer {
     return this.sprite.last?.state ?? null;
   }
 
+  /** 動畫邏輯要求的狀態（退回前） */
+  get requestedState(): PlayerState | null {
+    return this.sprite.last?.requested ?? null;
+  }
+
   dispose(): void {
     this.sprite.dispose();
   }

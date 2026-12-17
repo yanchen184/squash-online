@@ -250,6 +250,10 @@ export class CourtScene {
     return this.players.map((p) => (p instanceof SpritePlayer ? p.shownState : null));
   }
 
+  get requestedStates(): (string | null)[] {
+    return this.players.map((p) => (p instanceof SpritePlayer ? p.requestedState : null));
+  }
+
   private applyArtCourt(): void {
     const ready = this.art.ready;
     if (this.court) this.court.visible = !ready;
