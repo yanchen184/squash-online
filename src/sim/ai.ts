@@ -1,5 +1,5 @@
 import {
-  COURT_W, DIVE_MAX_Y, DIVE_REACH, LUNGE_MAX_Y, LUNGE_REACH, PLAYER_SPEED, REACH, REACH_MAX_Y, REACH_MIN_Y,
+  COURT_W, DIVE_MAX_Y, DIVE_REACH, LUNGE_MAX_Y, LUNGE_REACH, REACH, REACH_MAX_Y, REACH_MIN_Y,
   SWING_ACTIVE_FROM, SWING_SWEET, TICK_RATE,
 } from './constants';
 import { T_SPOT } from './court';
@@ -10,6 +10,7 @@ import {
 import { integrateBall } from './physics';
 import { Rng } from './rng';
 import { VARIANT_COST } from './shots';
+import { staminaMaxOf, topSpeed } from './stamina';
 import type { MatchState, Phase, ServeKind, ShotType, Side, Spin, Variant, Vec3 } from './types';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -31,12 +32,23 @@ export interface AiProfile {
   read: number;
   /** 0..1, chance to play the clear-away key when standing in the striker's way. */
   clear: number;
+  /** 0..1, chance to aim at the court corner farthest from the opponent to make them run. */
+  corners: number;
 }
 
+/** Below this share of its own maximum stamina the AI may play a lob to buy time. */
+export const AI_TIRED_SHARE = 0.35;
+
 export const AI_PROFILES: Record<Difficulty, AiProfile> = {
-  easy: { reaction: 16, noise: 0.4, duty: 0.7, timingErr: 5.5, tactics: 0.25, variants: 0.05, read: 0.2, clear: 0.25 },
-  normal: { reaction: 12, noise: 0.25, duty: 0.8, timingErr: 3.6, tactics: 0.55, variants: 0.2, read: 0.5, clear: 0.55 },
-  hard: { reaction: 8, noise: 0.14, duty: 0.88, timingErr: 2.2, tactics: 0.85, variants: 0.55, read: 0.85, clear: 0.85 },
+  easy: {
+    reaction: 16, noise: 0.4, duty: 0.7, timingErr: 5.5, tactics: 0.25, variants: 0.05, read: 0.2, clear: 0.25, corners: 0,
+  },
+  normal: {
+    reaction: 12, noise: 0.25, duty: 0.8, timingErr: 3.6, tactics: 0.55, variants: 0.2, read: 0.5, clear: 0.55, corners: 0.5,
+  },
+  hard: {
+    reaction: 8, noise: 0.14, duty: 0.88, timingErr: 2.2, tactics: 0.85, variants: 0.55, read: 0.85, clear: 0.85, corners: 0.85,
+  },
 };
 
 /**
@@ -44,7 +56,7 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
  * average footwork and timing, mostly plain drives.
  */
 export const HUMAN_PROXY: AiProfile = {
-  reaction: 14, noise: 0.3, duty: 0.8, timingErr: 4.6, tactics: 0.3, variants: 0.1, read: 0.3, clear: 0.4,
+  reaction: 14, noise: 0.3, duty: 0.8, timingErr: 4.6, tactics: 0.3, variants: 0.1, read: 0.3, clear: 0.4, corners: 0.2,
 };
 
 /** Exactly what a person watching the court can see: positions, the ball's flight, who hit last, bounces. */
@@ -54,8 +66,9 @@ export interface CourtView {
     p: Vec3; v: Vec3; spin: Spin; heat: number; lastHitter: -1 | Side; needFront: boolean; floorBounces: number;
     shot: ShotType | null; loose: boolean; variant: Variant | null; serveKind: ServeKind | null;
   };
-  me: { x: number; z: number; swinging: boolean; momentum: number; stamina: number };
-  opp: { x: number; z: number; active: boolean };
+  /** `topSpeed` is the current top speed in m/s after stamina and play style. */
+  me: { x: number; z: number; swinging: boolean; momentum: number; stamina: number; staminaMax: number; topSpeed: number };
+  opp: { x: number; z: number; active: boolean; stamina: number; staminaMax: number };
   server: Side;
   practice: boolean;
 }
@@ -70,8 +83,11 @@ export function viewFor(s: MatchState, side: Side): CourtView {
       p: { ...b.p }, v: { ...b.v }, spin: { ...b.spin }, heat: b.heat, lastHitter: b.lastHitter, needFront: b.needFront,
       floorBounces: b.floorBounces, shot: b.shot, loose: b.loose, variant: b.variant, serveKind: b.serveKind,
     },
-    me: { x: me.x, z: me.z, swinging: me.swingT >= 0, momentum: me.momentum, stamina: me.stamina },
-    opp: { x: opp.x, z: opp.z, active: opp.active },
+    me: {
+      x: me.x, z: me.z, swinging: me.swingT >= 0, momentum: me.momentum, stamina: me.stamina,
+      staminaMax: staminaMaxOf(me.style), topSpeed: topSpeed(me.style, me.stamina),
+    },
+    opp: { x: opp.x, z: opp.z, active: opp.active, stamina: opp.stamina, staminaMax: staminaMaxOf(opp.style) },
     server: s.score.server,
     practice: s.mode === 'practice',
   };
@@ -146,7 +162,7 @@ export function predictIntercept(view: CourtView, from: { x: number; z: number }
     const dx = body.p.x - from.x;
     const dz = body.p.z - from.z;
     const run = Math.max(0, Math.sqrt(dx * dx + dz * dz) - REACH * 0.55);
-    const ticksNeeded = (run / PLAYER_SPEED) * TICK_RATE + 6;
+    const ticksNeeded = (run / view.me.topSpeed) * TICK_RATE + 6;
     const slack = k - ticksNeeded;
     // Prefer the earliest reachable point after the bounce; otherwise the one that is least late.
     const score = slack >= 0 ? k + (bounces === 0 ? 25 : 0) : 1000 - slack;
@@ -237,8 +253,27 @@ function pickWeighted(rng: Rng, options: readonly Pick[]): number {
   return options[options.length - 1][0];
 }
 
+/**
+ * Corner play: a short ball to the front corner away from a deep opponent, a deep drive or lob to the back corner
+ * away from a forward one. Returns -1 when the opponent is not on court.
+ */
+function cornerShot(view: CourtView, mem: AiMemory): number {
+  if (!view.opp.active) return -1;
+  const away = view.opp.x < COURT_W / 2 ? IN_RIGHT : IN_LEFT;
+  if (view.opp.z > T_SPOT.z) return mem.rng.next() < 0.7 ? IN_DROP | away : IN_BOAST;
+  return mem.rng.next() < 0.6 ? IN_SWING | IN_BACK | away : IN_LOB | away;
+}
+
 /** Shot key plus direction for this contact. Loose balls are attacked; deep opponents get short balls. */
 function chooseShot(view: CourtView, mem: AiMemory, contact: Vec3): number {
+  const tired = view.me.stamina < view.me.staminaMax * AI_TIRED_SHARE;
+  if (tired && !view.ball.loose && mem.rng.next() < mem.profile.tactics) {
+    return IN_LOB | (view.opp.x < COURT_W / 2 ? IN_RIGHT : IN_LEFT);
+  }
+  if (!view.ball.loose && mem.rng.next() < mem.profile.corners) {
+    const corner = cornerShot(view, mem);
+    if (corner >= 0) return corner;
+  }
   const crossDir = contact.x < COURT_W / 2 ? IN_RIGHT : IN_LEFT;
   const straightDir = contact.x < COURT_W / 2 ? IN_LEFT : IN_RIGHT;
   const tactical = mem.rng.next() < mem.profile.tactics;
@@ -364,7 +399,7 @@ function reachKeyFor(view: CourtView, target: Intercept, swingAt: number): { k: 
   const dx = target.ball.x - view.me.x;
   const dz = target.ball.z - view.me.z;
   const run = Math.max(0, Math.hypot(dx, dz) - REACH);
-  const ticksToRun = (run / PLAYER_SPEED) * TICK_RATE;
+  const ticksToRun = (run / view.me.topSpeed) * TICK_RATE;
   const kl = ticksUntilReach(view, view.me, 60, LUNGE_ZONE);
   if (kl >= 0) return kl <= swingAt && ticksToRun > kl ? { k: kl, key: IN_LUNGE } : null;
   const kd = ticksUntilReach(view, view.me, 60, DIVE_ZONE);
@@ -396,7 +431,7 @@ export function aiInput(view: CourtView, side: Side, mem: AiMemory): number {
     // Under pressure (little time to get there) the swing gets less accurate.
     const dx = target.ball.x - view.me.x;
     const dz = target.ball.z - view.me.z;
-    const need = (Math.sqrt(dx * dx + dz * dz) / PLAYER_SPEED) * TICK_RATE;
+    const need = (Math.sqrt(dx * dx + dz * dz) / view.me.topSpeed) * TICK_RATE;
     const pressure = Math.max(0, Math.min(1, (need - target.k * 0.5) / Math.max(1, target.k)));
     const extra = pressure * mem.profile.timingErr * 2.2;
     mem.swingErr += Math.round(mem.rng.range(-extra, extra));

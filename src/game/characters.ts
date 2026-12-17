@@ -1,5 +1,7 @@
-/** 角色風格：只影響表現層的動作幅度，不改 sim 的判定與數值 */
-export type MotionStyle = 'allround' | 'power' | 'speed' | 'control';
+import type { PlayStyle } from '../sim/types';
+
+/** 角色打法：表現層用它決定動作幅度，sim 用它決定體力與步速（src/sim/stamina.ts 的 STAMINA_STYLES） */
+export type MotionStyle = PlayStyle;
 
 export interface StyleScales {
   /** 引拍、收拍幅度與重擊感倍率 */
@@ -42,4 +44,14 @@ export const CHARACTERS: readonly CharacterParams[] = [
 /** sprite 幀表 id 對應的風格；沒有登記的用 allround */
 export function styleOfSprite(sprite: string): MotionStyle {
   return CHARACTERS.find((c) => c.sprite === sprite)?.style ?? 'allround';
+}
+
+/** 本機對戰的對手：選 Kai 就對 Mira，反之亦然 */
+export function opponentSprite(sprite: 'kai' | 'mira'): 'kai' | 'mira' {
+  return sprite === 'kai' ? 'mira' : 'kai';
+}
+
+/** 本機對戰雙方的打法：[玩家, 對手] */
+export function localStyles(sprite: 'kai' | 'mira'): readonly [PlayStyle, PlayStyle] {
+  return [styleOfSprite(sprite), styleOfSprite(opponentSprite(sprite))];
 }

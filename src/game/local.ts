@@ -1,7 +1,7 @@
 import { aiInput, createAi, HUMAN_PROXY, type AiMemory, type Difficulty, viewFor } from '../sim/ai';
 import { EDGE_BITS } from '../sim/input';
 import { createMatch, step } from '../sim/match';
-import type { MatchState, Mode, Side, SimEvent } from '../sim/types';
+import type { MatchState, Mode, PlayStyle, Side, SimEvent } from '../sim/types';
 import { TickClock, type Frame, type Session } from './session';
 
 export interface LocalOptions {
@@ -14,6 +14,8 @@ export interface LocalOptions {
   readonly autopilot: boolean;
   /** The human-proxy AI only suggests input (see `hint`); the player's own input still drives the match. Used by touch tests. */
   readonly pilotHint?: boolean;
+  /** Play styles of [local player, opponent]; both allround when omitted. */
+  readonly styles?: readonly [PlayStyle, PlayStyle];
 }
 
 /** Changes the local player's input for one tick; `piloted` is true when the bits came from the autopilot. */
@@ -36,7 +38,7 @@ export class LocalSession implements Session {
   private hintPresses = 0;
 
   constructor(private readonly opts: LocalOptions) {
-    this.curr = createMatch({ mode: opts.mode, bestOf: opts.bestOf, seed: opts.seed, firstServer: 0 });
+    this.curr = createMatch({ mode: opts.mode, bestOf: opts.bestOf, seed: opts.seed, firstServer: 0, styles: opts.styles });
     this.prev = this.curr;
     this.clock = new TickClock(opts.speed);
     this.ai = createAi(opts.seed ^ 0x5bd1e995, opts.difficulty);

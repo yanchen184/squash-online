@@ -26,7 +26,7 @@ function momentOf(f) {
   if (f.type === 'wall' && f.wall !== 'front' && f.wall !== 'back' && f.y <= 0.14) return 'nick';
   if (f.type === 'out') return 'out';
   if (f.type === 'tin') return 'tin';
-  if (f.stamina < 40) return 'tired';
+  if (f.stamina < 50) return 'tired';
   return null;
 }
 

@@ -1,6 +1,6 @@
 import {
   LONG_RALLY_FROM, LONG_RALLY_WIN, MOMENTUM_GOOD, MOMENTUM_MAX, MOMENTUM_PERFECT, MOMENTUM_RALLY, MOMENTUM_RALLY_WIN,
-  STAMINA_LOW, STAMINA_MAX, STAMINA_REST_REGEN, STAMINA_SPENT, STAMINA_WINDOW_AT_ZERO,
+  STAMINA_GAME_REGEN, STAMINA_SPENT,
   BALL_RADIUS, CENTER_X, COURT_L, COURT_W, FEED_DELAY_TICKS, GAME_PAUSE_TICKS, HEAT_PER_HIT,
   POINT_PAUSE_TICKS, REACH, REACH_MAX_Y, REACH_MIN_Y, SERVE_TIMEOUT_TICKS, SWING_ACTIVE_FROM,
   SWING_ACTIVE_TO, SWING_SWEET,
@@ -11,18 +11,21 @@ import { judgeInterference } from './interference';
 import { integrateBall, solveLaunch } from './physics';
 import { nextRandom } from './rng';
 import { allowedReach, ballOnForehand, commitReach, idlePlayer, movePlayer, separatePlayers, speedOf, splitStep } from './player';
+import { hitWeight, restStaminaGain, shotStaminaCost, staminaMaxOf, staminaWindow } from './stamina';
 import { awardPoint, forfeit, newScore } from './scoring';
 import {
   OVERHEAD_Y, PERFECT_WINDOW, VARIANT_COST, loosen, placementFactor, planServe, planShot, qualityOf, serveKindFor,
   shotTypeFor, variantFor,
 } from './shots';
-import type { Ball, MatchState, Mode, Player, Quality, RallyEndReason, Side, Vec3 } from './types';
+import type { Ball, MatchState, Mode, Player, PlayStyle, Quality, RallyEndReason, Side, Vec3 } from './types';
 
 export interface MatchOptions {
   mode: Mode;
   bestOf: 1 | 3;
   seed: number;
   firstServer?: Side;
+  /** Play style of side 0 and side 1; both all-round when omitted. */
+  styles?: readonly [PlayStyle, PlayStyle];
 }
 
 function restBall(heat = 0): Ball {
@@ -52,7 +55,10 @@ export function createMatch(opts: MatchOptions): MatchState {
     phaseT: 0,
     rng: opts.seed | 0,
     ball: restBall(),
-    players: [idlePlayer(CENTER_X, 6.2, true), idlePlayer(CENTER_X, -3, opts.mode === 'match')],
+    players: [
+      idlePlayer(CENTER_X, 6.2, true, opts.styles?.[0]),
+      idlePlayer(CENTER_X, -3, opts.mode === 'match', opts.styles?.[1]),
+    ],
     score: newScore(opts.bestOf, firstServer),
     shotsThisRally: 0,
     lastRally: null,
@@ -71,9 +77,11 @@ function setupServe(s: MatchState, newGame = false): void {
   const server = s.score.server;
   const spot = boxCenter(s.score.box);
   const recv = receiverSpot(s.score.box);
-  s.players[server] = carryOver(idlePlayer(spot.x, spot.z, true), s.players[server], newGame);
+  const sp = s.players[server];
+  s.players[server] = carryOver(idlePlayer(spot.x, spot.z, true, sp.style), sp, newGame);
   const r = other(server);
-  s.players[r] = carryOver(idlePlayer(recv.x, recv.z, true), s.players[r], newGame);
+  const rp = s.players[r];
+  s.players[r] = carryOver(idlePlayer(recv.x, recv.z, true, rp.style), rp, newGame);
   s.ball = { ...restBall(newGame ? 0 : s.ball.heat), p: tossPoint(s) };
   s.phase = 'serve';
   s.phaseT = 0;
@@ -81,12 +89,12 @@ function setupServe(s: MatchState, newGame = false): void {
   s.judgedShot = -1;
 }
 
-/** Input edge state, stamina and momentum carry over between rallies; a new game restores stamina. */
+/** Input edge state, stamina and momentum carry over between rallies; a new game gives back STAMINA_GAME_REGEN. */
 function carryOver(fresh: Player, prev: Player, newGame: boolean): Player {
   return {
     ...fresh,
     prevBits: prev.prevBits,
-    stamina: newGame ? STAMINA_MAX : prev.stamina,
+    stamina: newGame ? Math.min(staminaMaxOf(prev.style), prev.stamina + STAMINA_GAME_REGEN) : prev.stamina,
     momentum: prev.momentum,
   };
 }
@@ -117,7 +125,7 @@ function movePlayers(s: MatchState, inputs: readonly [number, number]): void {
       rally,
     });
     if (cleared) s.events.push({ type: 'clear', side });
-    if (!rally) pl.stamina = Math.min(STAMINA_MAX, pl.stamina + STAMINA_REST_REGEN);
+    if (!rally) pl.stamina = Math.min(staminaMaxOf(pl.style), pl.stamina + restStaminaGain(pl.style, pl.stamina));
   }
   const touch = separatePlayers(s.players[0], s.players[1]);
   if (touch === 'hard') s.events.push({ type: 'collide', hard: true });
@@ -261,8 +269,7 @@ export function canHit(s: MatchState, side: Side): boolean {
 
 /** Perfect-zone half-width for this contact: shot type, placement (tight / corner) and leg strength. */
 export function timingWindow(type: Parameters<typeof planShot>[0], ball: Vec3, stamina: number): number {
-  const legs = stamina >= STAMINA_LOW ? 1 : STAMINA_WINDOW_AT_ZERO + (1 - STAMINA_WINDOW_AT_ZERO) * stamina / STAMINA_LOW;
-  return PERFECT_WINDOW[type] * placementFactor(ball) * legs;
+  return PERFECT_WINDOW[type] * placementFactor(ball) * staminaWindow(stamina);
 }
 
 /** Stretched (lunge, dive, spent, running through the ball) returns are looser even with good timing. */
@@ -299,6 +306,7 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
       denied = true;
     }
     if (variant !== null) addMomentum(pl, -VARIANT_COST[variant]);
+    pl.stamina = Math.max(0, pl.stamina - shotStaminaCost(pl.style, hitWeight(shot, overhead, variant)));
     addMomentum(pl, quality === 'perfect' ? MOMENTUM_PERFECT : quality === 'good' ? MOMENTUM_GOOD : 0);
     if (s.shotsThisRally >= LONG_RALLY_FROM) addMomentum(pl, MOMENTUM_RALLY);
     const heat = Math.min(1, s.ball.heat + HEAT_PER_HIT);
