@@ -12,7 +12,7 @@
 
 #### Scenario: 開啟遊戲
 
-- **WHEN** 開啟 wallrally.yanchen.app
+- **WHEN** 開啟 squash.yanchen.app（或 wallrally.yanchen.app）
 - **THEN** 看到灰盒球場與主選單，可選「對戰 AI」「發球機練習」「教學」「設定」
 
 ### Requirement: 球員繪製介面

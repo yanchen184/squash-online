@@ -1,6 +1,6 @@
 # 迴牆對決 WallRally（灰盒）
 
-原創 3D 壁球：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let；登入大廳帳號後可用房號線上 1v1。人物仍是灰盒膠囊，美術待接。線上：https://wallrally.yanchen.app
+原創 3D 壁球：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let；登入大廳帳號後可用房號線上 1v1。人物仍是灰盒膠囊，美術待接。線上：https://squash.yanchen.app（wallrally.yanchen.app 同一個 Worker）
 
 鍵盤 → `src/game/keys.ts` → `step()`（`src/sim`，60 Hz 純 TS）→ `animationOf()` → three.js 灰盒（`src/render`）
 
@@ -28,7 +28,7 @@
 2. `npm run dev`（http://localhost:4417）
 3. `npm test`（單元測試＋AI 自我對打）
 4. `npx playwright install chromium && npx playwright test`（e2e 跑在 `wrangler dev` 上，搭 `e2e/fake-lobby.mjs` 假大廳；截圖寫到 `docs/images/`）
-5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 wallrally.yanchen.app）
+5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 squash.yanchen.app 與 wallrally.yanchen.app）
 6. `node e2e/prod-match.mjs`（正式環境：註冊兩個大廳帳號、從大廳卡片進遊戲、線上三局兩勝含一次斷線重連；截圖寫到 `docs/images/prod/`）
 
 網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入。
