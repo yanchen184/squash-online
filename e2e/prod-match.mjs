@@ -95,7 +95,24 @@ try {
   if (back.seat !== 1 || back.phase !== 'playing') throw new Error(`after reconnect: ${JSON.stringify(back)}`);
   log('guest dropped and reconnected to seat 1; match resumed');
 
-  for (const p of [hostTab, guestTab]) await p.getByTestId('result').waitFor({ state: 'visible', timeout: 1_500_000 });
+  const progress = async () => {
+    const [h, g] = [await info(hostTab), await info(guestTab)];
+    const score = async (p) => (await p.getByTestId('score').textContent())?.trim();
+    log(`host ${await score(hostTab)} ${h.phase}/${h.status} | guest ${await score(guestTab)} ${g.phase}/${g.status}`);
+    return [h, g];
+  };
+  try {
+    let next = Date.now() + 60_000;
+    await until(async () => {
+      if (Date.now() > next) { next += 60_000; await progress(); }
+      return (await hostTab.getByTestId('result').isVisible()) && (await guestTab.getByTestId('result').isVisible());
+    }, Boolean, 1_500_000, 'both results shown');
+  } catch (e) {
+    await progress();
+    await shot(hostTab, 'timeout-host');
+    await shot(guestTab, 'timeout-guest');
+    throw e;
+  }
   const [a, b] = [await info(hostTab), await info(guestTab)];
   if (JSON.stringify(a.result) !== JSON.stringify(b.result)) throw new Error(`results differ: ${JSON.stringify([a.result, b.result])}`);
   const view = async (p) => `${await p.locator('#result-title').textContent()} ${await p.locator('#result-score').textContent()}`;

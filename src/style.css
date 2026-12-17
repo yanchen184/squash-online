@@ -113,7 +113,7 @@ a.button[hidden], .stack[hidden], .error[hidden], .net[hidden], .net-banner[hidd
 .net[data-level="good"] { color: #7be08f; }
 .net[data-level="ok"] { color: #ffd23f; }
 .net[data-level="bad"] { color: #ff9a8c; }
-.net-banner { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 14px;
+.net-banner { position: fixed; top: 168px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 14px;
   background: rgba(60, 24, 24, 0.85); backdrop-filter: blur(16px); font-weight: 600; text-align: center; width: max-content;
   max-width: calc(100vw - 32px); }
 html[data-scheme="touch"] [data-scheme="keys"], html:not([data-scheme="touch"]) [data-scheme="touch"] { display: none; }
@@ -145,11 +145,12 @@ html[data-scheme="touch"] [data-scheme="keys"], html:not([data-scheme="touch"]) 
 .shot-pad .lunge { right: 190px; bottom: 40px; width: 56px; height: 56px; border-color: rgba(123, 224, 143, 0.7); }
 html[data-scheme="touch"] .coach { top: calc(64px + env(safe-area-inset-top)); bottom: auto; padding: 10px 14px; }
 html[data-scheme="touch"] .callcard { top: 44%; }
+html[data-scheme="touch"] .net-banner { top: calc(64px + env(safe-area-inset-top)); }
 html[data-scheme="touch"] .timing { top: 26%; }
 @media (orientation: landscape) and (max-height: 500px) {
   html[data-scheme="touch"] .coach { width: min(300px, 40vw); font-size: 0.9rem; }
   html[data-scheme="touch"] .coach h2 { font-size: 1.05rem; }
-  html[data-scheme="touch"] .callcard { top: 30%; }
+  html[data-scheme="touch"] .callcard { top: 36%; }
   html[data-scheme="touch"] .timing { top: 16%; }
 }
 @media (prefers-reduced-motion: reduce) { .shot-pad button, .stick-base { transition: none; } }
