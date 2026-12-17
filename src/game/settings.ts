@@ -1,3 +1,5 @@
+import { isWeather, type WeatherChoice } from './weather';
+
 export const COURT_CHOICES = ['club', 'glass'] as const;
 export type CourtChoice = (typeof COURT_CHOICES)[number];
 export const CHARACTER_CHOICES = ['kai', 'mira'] as const;
@@ -16,12 +18,14 @@ export interface Settings {
   readonly court: CourtChoice;
   /** 玩家角色；對手用另一位 */
   readonly character: CharacterChoice;
+  /** 天氣；random 每場重抽 */
+  readonly weather: WeatherChoice;
 }
 
 export const SETTINGS_KEY = 'wallrally.settings.v1';
 
 export function defaultSettings(prefersReducedMotion: boolean): Settings {
-  return { volume: 0.7, sfx: true, music: true, reduceMotion: prefersReducedMotion, court: 'club', character: 'kai' };
+  return { volume: 0.7, sfx: true, music: true, reduceMotion: prefersReducedMotion, court: 'club', character: 'kai', weather: 'random' };
 }
 
 const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
@@ -49,6 +53,7 @@ export function parseSettings(raw: string | null, fallback: Settings): Settings 
     reduceMotion: flag(o.reduceMotion, fallback.reduceMotion),
     court: oneOf(COURT_CHOICES, o.court) ?? fallback.court,
     character: oneOf(CHARACTER_CHOICES, o.character) ?? fallback.character,
+    weather: o.weather === 'random' || isWeather(o.weather) ? o.weather : fallback.weather,
   };
 }
 

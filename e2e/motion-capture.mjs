@@ -18,15 +18,19 @@ function momentOf(f) {
   if (f.type === 'hit') {
     if (f.reach === 'lunge') return 'lunge';
     if (f.reach === 'dive') return 'dive';
+    if (f.overhead) return 'overhead';
+    if (f.volley) return 'volley';
+    if (f.variant) return 'variant';
     return f.quality === 'loose' ? `${f.key}-loose` : f.key;
   }
   if (f.type === 'wall' && f.wall !== 'front' && f.wall !== 'back' && f.y <= 0.14) return 'nick';
   if (f.type === 'out') return 'out';
   if (f.type === 'tin') return 'tin';
+  if (f.stamina < 40) return 'tired';
   return null;
 }
 
-const WANT = ['drive', 'kill', 'drop', 'lob', 'boast', 'rboast', 'kill-loose', 'drive-loose', 'lunge', 'dive', 'nick', 'out', 'tin'];
+const WANT = ['drive', 'kill', 'drop', 'lob', 'boast', 'rboast', 'volley', 'overhead', 'variant', 'kill-loose', 'drive-loose', 'lunge', 'dive', 'nick', 'out', 'tin', 'tired', 'timing'];
 /** Wall-clock delay after the event before the shot is taken, so the follow-through and effect are on screen. */
 const DELAY = { dive: 260, lunge: 160, out: 120, tin: 80, nick: 60 };
 
@@ -47,6 +51,12 @@ async function screenshots(browser) {
   const seen = new Set();
   const until = Date.now() + SHOTS_MS;
   while (Date.now() < until && done.size < WANT.length) {
+    if (!done.has('timing') && await page.isVisible('#timing')) {
+      await page.waitForTimeout(180);
+      await page.screenshot({ path: `${OUT}/${COURT}-timing.png` });
+      done.add('timing');
+      console.log(`${OUT}/${COURT}-timing.png`);
+    }
     const feed = await page.evaluate(() => window.__wallrally.feed());
     for (const f of feed) {
       const id = `${f.t}|${f.type}|${f.wall ?? ''}`;

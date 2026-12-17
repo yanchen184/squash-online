@@ -1,3 +1,4 @@
+import type { WeatherId } from '../game/weather';
 import { createMatch, forfeitMatch, isOver, step } from '../sim/match';
 import type { MatchState, Side } from '../sim/types';
 import { InputQueue } from './inputQueue';
@@ -39,7 +40,7 @@ export class RoomCore {
   result: { winner: Side; reason: 'score' | 'forfeit' } | null = null;
   private rematchVotes: [boolean, boolean] = [false, false];
 
-  constructor(readonly code: string, readonly speed = 1) {}
+  constructor(readonly code: string, readonly speed = 1, readonly weather: WeatherId = 'clear') {}
 
   seatOf(id: string): Side | null {
     if (this.seats[0]?.id === id) return 0;
@@ -160,7 +161,7 @@ export class RoomCore {
     this.result = null;
     this.queues = [new InputQueue(), new InputQueue()];
     this.match = createMatch({ mode: 'match', bestOf: this.bestOf, seed, firstServer: (seed & 1) as Side });
-    return [{ to: 'all', msg: { t: 'start', seed, bestOf: this.bestOf, speed: this.speed } }];
+    return [{ to: 'all', msg: { t: 'start', seed, bestOf: this.bestOf, speed: this.speed, weather: this.weather } }];
   }
 
   private finish(winner: Side, reason: 'score' | 'forfeit'): Outgoing[] {
@@ -173,7 +174,7 @@ export class RoomCore {
   private welcome(seat: Side): Outgoing[] {
     const out: Outgoing[] = [{ to: seat, msg: { t: 'welcome', seat, code: this.code } }, this.lobbyMsg()];
     if (this.phase !== 'lobby' && this.match) {
-      out.push({ to: seat, msg: { t: 'start', seed: 0, bestOf: this.bestOf, speed: this.speed } });
+      out.push({ to: seat, msg: { t: 'start', seed: 0, bestOf: this.bestOf, speed: this.speed, weather: this.weather } });
       out.push({ ...this.stateMsg(), to: seat });
     }
     if (this.result) out.push({ to: seat, msg: { t: 'result', ...this.result } });

@@ -8,6 +8,7 @@ import { LINE_TARGETS, stageLineTest, type LineTarget } from './game/linetest';
 import type { Frame } from './game/session';
 import { CHARACTER_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
+import { isWeather, resolveWeather, WEATHER_LABELS, type WeatherId } from './game/weather';
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
 import { OnlineController } from './online/controller';
@@ -46,6 +47,7 @@ const score = $('[data-testid="score"]');
 const coach = $('#coach');
 const callEl = $('#callcard');
 const timingEl = $('#timing');
+const weatherTag = $('#weather-tag');
 const staminaMeter = $('[data-meter="stamina"]');
 const momentumMeter = $('[data-meter="momentum"]');
 const staminaBar = $('#stamina-bar');
@@ -110,6 +112,8 @@ let settings: Settings = {
   court: oneOf(COURT_CHOICES, params.get('court')) ?? stored.court,
   character: oneOf(CHARACTER_CHOICES, params.get('player')) ?? stored.character,
 };
+const weatherParam = params.get('weather');
+if (weatherParam === 'random' || isWeather(weatherParam)) settings = { ...settings, weather: weatherParam };
 
 function applySettings(next: Settings): void {
   settings = next;
@@ -120,6 +124,7 @@ function applySettings(next: Settings): void {
   $<HTMLInputElement>('#set-music').checked = next.music;
   $<HTMLInputElement>('#set-motion').checked = next.reduceMotion;
   $<HTMLSelectElement>('#set-court').value = next.court;
+  $<HTMLSelectElement>('#set-weather').value = next.weather;
   $<HTMLSelectElement>('#set-character').value = next.character;
   scene.setArt({ court: next.court, character: next.character }, 0);
   storage()?.setItem(SETTINGS_KEY, JSON.stringify(next));
@@ -149,7 +154,16 @@ function setPlaying(on: boolean): void {
   }
 }
 
-function start(next: Run): void {
+let weatherTimer = 0;
+/** 開賽時顯示一次天氣名稱 */
+function announceWeather(w: WeatherId): void {
+  weatherTag.textContent = WEATHER_LABELS[w];
+  weatherTag.hidden = false;
+  window.clearTimeout(weatherTimer);
+  weatherTimer = window.setTimeout(() => { weatherTag.hidden = true; }, 2400);
+}
+
+function start(next: Run, weather: WeatherId = resolveWeather(settings.weather)): void {
   sfx.unlock();
   run = next;
   paused = false;
@@ -162,6 +176,8 @@ function start(next: Run): void {
   setPlaying(true);
   coach.hidden = next.kind !== 'tutorial';
   scene.setTarget(null);
+  scene.setWeather(weather);
+  announceWeather(weather);
 }
 
 const seed = (): number => (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
@@ -243,7 +259,7 @@ function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
 }
 
 /** Test hook: the last sim events with the hitter's shot key, read by e2e/motion-capture.mjs. */
-interface FeedItem { t: number; type: SimEvent['type']; side?: Side; key?: string; quality?: string; reach?: string; wall?: string; y: number; anim: [string, string] }
+interface FeedItem { t: number; type: SimEvent['type']; side?: Side; key?: string; quality?: string; reach?: string; variant?: string; volley?: boolean; overhead?: boolean; wall?: string; y: number; anim: [string, string]; stamina: number }
 const feed: FeedItem[] = [];
 
 function record(events: readonly SimEvent[], now: number, state: MatchState): void {
@@ -254,9 +270,13 @@ function record(events: readonly SimEvent[], now: number, state: MatchState): vo
       key: side === undefined ? undefined : state.players[side].key,
       quality: e.type === 'hit' ? e.quality : undefined,
       reach: e.type === 'hit' ? e.reach : undefined,
+      variant: e.type === 'hit' ? e.variant ?? undefined : undefined,
+      volley: e.type === 'hit' ? e.volley : undefined,
+      overhead: e.type === 'hit' ? e.overhead : undefined,
       wall: 'wall' in e ? e.wall : undefined,
       y: state.ball.p.y,
       anim: [state.players[0].anim, state.players[1].anim],
+      stamina: state.players[viewer()].stamina,
     });
   }
   if (feed.length > 80) feed.splice(0, feed.length - 80);
@@ -416,6 +436,10 @@ $<HTMLInputElement>('#set-music').addEventListener('change', (e) => {
   applySettings({ ...settings, music: (e.target as HTMLInputElement).checked });
 });
 $<HTMLInputElement>('#set-motion').addEventListener('change', (e) => applySettings({ ...settings, reduceMotion: (e.target as HTMLInputElement).checked }));
+$<HTMLSelectElement>('#set-weather').addEventListener('change', (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  if (v === 'random' || isWeather(v)) applySettings({ ...settings, weather: v });
+});
 $<HTMLSelectElement>('#set-court').addEventListener('change', (e) =>
   applySettings({ ...settings, court: oneOf(COURT_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.court }),
 );
@@ -425,14 +449,15 @@ $<HTMLSelectElement>('#set-character').addEventListener('change', (e) =>
 const online = new OnlineController(
   {
     show: (sheet) => show(sheet),
-    play: (session) => {
+    play: (session, weather) => {
       if (run?.kind === 'online' && run.session === session) {
         show(null);
         setPlaying(true);
         return;
       }
-      start({ kind: 'online', session });
+      start({ kind: 'online', session }, weather);
     },
+    roomWeather: () => resolveWeather(settings.weather),
     result: finishOnline,
     menu: toMenu,
   },
@@ -447,7 +472,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   run.session.reset(t.state);
   return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
 }
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z) };
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState };
 
 window.addEventListener('pointerdown', (e) => {
   sfx.unlock();

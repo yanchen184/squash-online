@@ -77,6 +77,10 @@
 | `src/render/player.ts` | `PlayerRenderer` 介面與灰盒膠囊 |
 | `src/render/spritePlayer.ts` | sprite 球員：依模擬狀態選幀，揮拍接觸幀對齊 `SWING_SWEET` |
 | `src/render/artCourt.ts` | 美術球場、觀眾歡呼、擊球／撞牆／落地特效 |
+| `src/render/motion.ts` | 各球路揮拍、步法、體力姿態與停格幀數（`STROKES`） |
+| `src/effects/` | PixelFX 特效對照（`catalog.ts`）與播放層 |
+| `src/game/weather.ts`、`src/render/weather.ts` | 天氣清單、抽選與畫面 |
+| `docs/animation-states.md` | 美術畫動作幀用的狀態對照表 |
 | `src/art/fallback.ts` | 缺幀退回表（只退到同角色已有的狀態） |
 | `src/online/controller.ts` | 線上流程：登入、開房／加入、準備、延遲、斷線提示 |
 | `worker/room-do.ts` | 房間 Durable Object：票證、座位、權威模擬、重連寬限 |
@@ -99,6 +103,18 @@
 | DIVE_MAX_Y / DIVE_RECOVER_TICKS | 0.45 m / 60 | dive |
 | SWING_ACTIVE_FROM–TO / SWING_SWEET | 2–17 / 9 tick | 揮拍窗口 |
 | PLAYER_RADIUS | 0.34 m | 兩人中心至少 0.68 m |
+
+## 擊球動作與特效
+
+每種球路（kill、drive、drop、lob、boast、截擊、高壓）有自己的引拍、出手曲線、收拍與停格幀數（2～6 幀），時序取自 PixelFX 的 act 資料；完美與失準的收拍不同。步法有 split-step、起步前傾、急停、lunge、魚躍與起身、回 T 小碎步，體力低於 40 時動作變慢並喘氣。全部是表現層，不改模擬。數值見 `openspec/specs/game-feel/spec.md`。
+
+![kill 擊球](docs/images/motion/club-kill.png)
+
+## 天氣
+
+玻璃球場為室外，有晴天、黃昏、夜晚・螢火蟲、櫻花、下雪、極光六種；俱樂部球場為室內，只變燈光與窗景。設定頁選「隨機」或指定，網址參數 `?weather=<id|random>` 可覆寫；線上對戰由房主建房時決定。掉幀時粒子自動減半，最低 25%。
+
+![玻璃球場下雪](docs/images/weather/glass-snow.png)
 
 ## 美術與素材預覽
 
@@ -146,3 +162,9 @@
 | `dive` | 全部 | `swing_fore` |
 | `serve` | 全部 | `swing_fore` |
 | `celebrate`、`dejected` | 全部 | `idle` |
+
+## 第三方授權
+
+| 套件 | 來源 | 授權 | 用在 |
+|---|---|---|---|
+| PixelFX | github.com/patch-gg/pixelfx（commit 5294518） | MIT，Copyright (c) 2026 Patch、Copyright (c) 2026 Hugo Duprez | 擊球、撞牆、擦邊、tin、出界特效（`src/effects/`）；未使用 Patch Pixel 字型 |

@@ -1,5 +1,6 @@
 import { INPUT_MASK } from '../sim/input';
 import type { MatchState, Side } from '../sim/types';
+import type { WeatherId } from '../game/weather';
 
 export const PROTOCOL_VERSION = 2;
 /** The server sends a snapshot every this many ticks. */
@@ -40,7 +41,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { t: 'welcome'; seat: Side; code: string }
   | { t: 'lobby'; phase: RoomPhase; seats: [SeatInfo | null, SeatInfo | null]; bestOf: 1 | 3; host: Side }
-  | { t: 'start'; seed: number; bestOf: 1 | 3; speed: number }
+  | { t: 'start'; seed: number; bestOf: 1 | 3; speed: number; weather: WeatherId }
   | { t: 'state'; ack: [number, number]; last: [number, number]; paused: boolean; state: MatchState }
   | { t: 'peer'; seat: Side; connected: boolean; graceMs: number }
   | { t: 'result'; winner: Side; reason: 'score' | 'forfeit' }

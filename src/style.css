@@ -44,7 +44,13 @@ button.link { min-height: 32px; padding: 0 10px; font-size: 0.85rem; background:
 .coach { position: fixed; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); width: min(340px, calc(100vw - 32px));
   padding: 14px 16px; border-radius: 18px; background: rgba(20, 25, 35, 0.74); backdrop-filter: blur(20px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.1); }
-.coach[hidden], .callcard[hidden], .timing[hidden] { display: none; }
+.coach[hidden], .callcard[hidden], .timing[hidden], .weather-tag[hidden] { display: none; }
+.weather-tag { position: fixed; top: 28px; left: 50%; transform: translateX(-50%); padding: 6px 16px; border-radius: 999px;
+  font-size: 0.95rem; letter-spacing: 0.08em; color: #fff; pointer-events: none;
+  background: rgba(20, 25, 35, 0.72); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.14);
+  animation: weather-tag 2.4s ease-out forwards; }
+@keyframes weather-tag { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .weather-tag { animation: none; } }
 .coach-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .step { font-size: 0.8rem; color: #ffd23f; font-weight: 600; }
 .instr { margin: 4px 0; font-size: 0.92rem; color: #d6dbe5; }

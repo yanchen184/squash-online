@@ -15,6 +15,8 @@ import { predictLanding } from '../game/feel';
 import { AdaptiveResolution } from './resolution';
 import { EffectLayer } from '../effects/layer';
 import type { EffectName } from '../effects/catalog';
+import type { WeatherId } from '../game/weather';
+import { WeatherLayer } from './weather';
 import { type LastHit, motionOf, STROKES, strokeOf } from './motion';
 import { styleOfSprite } from '../game/characters';
 import { facingFromAngle } from './spritePlayer';
@@ -154,6 +156,8 @@ export class CourtScene {
   private readonly ballWorld = new THREE.Vector3();
   private lastPhase: MatchState['phase'] | null = null;
   private readonly fx = new EffectLayer();
+  private readonly weather = new WeatherLayer();
+  private weatherId: WeatherId | null = null;
   private readonly lastHit: [LastHit | null, LastHit | null] = [null, null];
   private readonly fxPoint = new THREE.Vector3();
   private readonly ballVel = new THREE.Vector3();
@@ -221,6 +225,7 @@ export class CourtScene {
     this.art.onError = reportArtError;
     this.art.onReady = () => this.applyArtCourt();
     this.scene.add(this.art.root);
+    this.art.root.add(this.weather.root);
 
     this.setPalette(palette);
   }
@@ -250,13 +255,37 @@ export class CourtScene {
     const ready = this.art.ready;
     if (this.court) this.court.visible = !ready;
     this.art.root.visible = ready;
-    if (ready) this.art.applyFog(this.scene);
+    if (ready) {
+      this.art.applyFog(this.scene);
+      this.applyWeather();
+    }
     else {
       this.scene.background = new THREE.Color(this.palette.sky);
       this.scene.fog = new THREE.Fog(this.palette.sky, 22, 45);
     }
     this.hemi.intensity = ready ? 1.6 * ART_LIGHT_SCALE : 1.6;
     this.sun.intensity = ready ? 1.4 * ART_LIGHT_SCALE : 1.4;
+  }
+
+  /** 套用天氣；null 表示不顯示天氣（例如選單畫面） */
+  setWeather(id: WeatherId | null): void {
+    this.weatherId = id;
+    this.applyWeather();
+  }
+
+  /** 目前畫面上的天氣，供測試讀取 */
+  get weatherState(): { weather: WeatherId; court: string; particles: number } | null {
+    return this.weather.active;
+  }
+
+  private applyWeather(): void {
+    const court = this.art.current;
+    if (!this.art.ready || !court) return;
+    if (this.weatherId) this.weather.apply(this.weatherId, court.theme.id, court.group, this.scene);
+    else {
+      this.weather.clear(court.group);
+      this.art.applyFog(this.scene);
+    }
   }
 
   setPalette(p: Palette): void {
@@ -397,6 +426,7 @@ export class CourtScene {
       this.playEffect(e, curr, bx, by, bz);
     }
     this.fx.update(dt, this.fxPoint.set(bx, by, bz));
+    this.weather.update(dt);
     this.tickFlashes(dt);
     this.tickMarks(dt);
     this.setBackLine(ballVisible ? bz : 0);
