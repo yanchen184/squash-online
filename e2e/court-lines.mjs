@@ -14,6 +14,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(`${BASE}/`);
 await page.getByRole('button', { name: '發球機練習' }).click();
+await page.waitForFunction(() => window.__wallrallyArt?.ready === true, null, { timeout: 15000 }).catch(() => {});
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${OUT}/${PREFIX}-court.png` });
 console.log(`${OUT}/${PREFIX}-court.png`);

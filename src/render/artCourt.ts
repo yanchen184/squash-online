@@ -61,8 +61,6 @@ export class ArtCourtLayer {
       .then((next) => {
         if (this.requested !== id) return;
         if (this.court) this.root.remove(this.court.group);
-        // 鏡頭在後牆外，後牆不畫
-        next.backWall.visible = false;
         this.court = next;
         this.root.add(next.group);
         this.onReady(next);

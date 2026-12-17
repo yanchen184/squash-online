@@ -8,6 +8,7 @@ export interface Palette {
   readonly sideWall: number;
   readonly sideOpacity: number;
   readonly backGlass: number;
+  readonly glassFrame: number;
   readonly line: number;
   readonly tin: number;
   readonly ball: number;
@@ -29,6 +30,7 @@ export const PALETTES: readonly Palette[] = [
     sideWall: 0xeee6d8,
     sideOpacity: 0.92,
     backGlass: 0xbfd8d6,
+    glassFrame: 0x8f9499,
     line: 0xb3262d,
     tin: 0x8a8f96,
     ball: 0x1c1c1e,
@@ -48,6 +50,7 @@ export const PALETTES: readonly Palette[] = [
     sideWall: 0x9fc4e0,
     sideOpacity: 0.32,
     backGlass: 0x9fc4e0,
+    glassFrame: 0xc8d6e5,
     line: 0xf2b134,
     tin: 0x5b6b80,
     ball: 0xf8fafc,
