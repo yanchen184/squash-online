@@ -16,6 +16,7 @@ import { EffectLayer } from '../effects/layer';
 import type { EffectName } from '../effects/catalog';
 import type { WeatherId } from '../game/weather';
 import { WeatherLayer } from './weather';
+import { SweatLayer } from './sweat';
 import { type LastHit, motionOf, STROKES, strokeOf } from './motion';
 import { DEFAULT_CHARACTER, styleOf } from '../game/characters';
 import { facingFromAngle } from './spritePlayer';
@@ -161,6 +162,7 @@ export class CourtScene {
   private lastPhase: MatchState['phase'] | null = null;
   private readonly fx = new EffectLayer();
   private readonly weather = new WeatherLayer();
+  private readonly sweat = new SweatLayer();
   private weatherId: WeatherId | null = null;
   private readonly lastHit: [LastHit | null, LastHit | null] = [null, null];
   private readonly fxPoint = new THREE.Vector3();
@@ -242,6 +244,7 @@ export class CourtScene {
 
     this.fx.onError = reportArtError;
     this.scene.add(this.fx.root);
+    this.scene.add(this.sweat.root);
     this.art.onError = reportArtError;
     this.art.onReady = () => this.applyArtCourt();
     this.scene.add(this.art.root);
@@ -394,6 +397,7 @@ export class CourtScene {
     const t = Math.max(0, Math.min(1, alpha));
     this.time += dt;
     this.fx.reduceMotion = this.reduceMotion;
+    this.sweat.reduceMotion = this.reduceMotion;
     for (const e of events) {
       if (e.type === 'hit' && e.shot !== 'serve') {
         const pl = curr.players[e.side];
@@ -479,6 +483,7 @@ export class CourtScene {
     }
     this.fx.update(dt, this.fxPoint.set(bx, by, bz));
     this.weather.update(dt);
+    this.sweat.update(dt, curr.players.map((p, i) => ({ x: this.shown.x[i]!, z: this.shown.z[i]!, stamina: p.stamina, active: p.active })));
     this.tickFlashes(dt);
     this.tickMarks(dt);
     this.setBackLine(ballVisible ? bz : 0);
@@ -555,6 +560,11 @@ export class CourtScene {
     return this.fx.play(name, new THREE.Vector3(x, y, z));
   }
 
+  /** 畫面上的汗珠數（給 e2e 讀） */
+  get sweatDrops(): number {
+    return this.sweat.count;
+  }
+
   get effects(): { live: number; loaded: number; lite: boolean } {
     return { live: this.fx.liveCount, loaded: this.fx.loaded, lite: this.fx.lite };
   }
@@ -627,6 +637,7 @@ export class CourtScene {
 
   dispose(): void {
     this.fx.dispose();
+    this.sweat.dispose();
     if (this.court) disposeTree(this.court);
     this.renderer.dispose();
   }

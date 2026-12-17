@@ -1,5 +1,5 @@
 import type { WeatherId } from '../game/weather';
-import { type CharacterId, DEFAULT_CHARACTER } from '../game/characters';
+import { type CharacterId, DEFAULT_CHARACTER, lineupStyles } from '../game/characters';
 import { createMatch, forfeitMatch, isOver, step } from '../sim/match';
 import type { MatchState, Side } from '../sim/types';
 import { InputQueue } from './inputQueue';
@@ -176,13 +176,17 @@ export class RoomCore {
     this.phase = 'playing';
     this.result = null;
     this.queues = [new InputQueue(), new InputQueue()];
-    this.match = createMatch({ mode: 'match', bestOf: this.bestOf, seed, firstServer: (seed & 1) as Side });
+    this.match = createMatch({ mode: 'match', bestOf: this.bestOf, seed, firstServer: (seed & 1) as Side, styles: lineupStyles(this.lineup()) });
     return [{ to: 'all', msg: this.startMsg(seed) }];
   }
 
-  private startMsg(seed: number): ServerMessage {
+  private lineup(): [CharacterId, CharacterId] {
     const character = (side: Side): CharacterId => this.seats[side]?.character ?? DEFAULT_CHARACTER;
-    return { t: 'start', seed, bestOf: this.bestOf, speed: this.speed, weather: this.weather, characters: [character(0), character(1)] };
+    return [character(0), character(1)];
+  }
+
+  private startMsg(seed: number): ServerMessage {
+    return { t: 'start', seed, bestOf: this.bestOf, speed: this.speed, weather: this.weather, characters: this.lineup() };
   }
 
   private finish(winner: Side, reason: 'score' | 'forfeit'): Outgoing[] {

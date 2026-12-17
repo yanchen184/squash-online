@@ -81,14 +81,46 @@
 
 ### Requirement: 體力
 
-每名球員 SHALL 有 0 到 100 的體力（`STAMINA_MAX`）。回合中速度超過 2.49 m/s（`0.8 × 3.7 × 0.84`）時每 tick 扣 0.045，否則每 tick 回 0.02；回合之間每 tick 回 0.12。弓步扣 5、飛撲扣 12、讓位扣 2、正面相撞扣 2。
+每名球員 SHALL 有體力，上限 100（`STAMINA_MAX`），依打法調整（見「打法體力係數」）。回合中速度達 0.6 m/s（`STAMINA_REST_SPEED`）以上時，每 tick SHALL 扣 `0.07 × (速度 ÷ 該打法橫移最高速)`，倍數上限 1.5；低於 0.6 m/s 時每 tick 回 0.03，站在 T 點 1.2 m 內回 2 倍。回合之間每 tick SHALL 回 `0.01 + 0.0013 × 缺少的體力`，只回一部分；新的一局開始時再加 35（`STAMINA_GAME_REGEN`）。弓步扣 5、飛撲扣 12、讓位扣 2、正面相撞扣 2。實作在 `src/sim/stamina.ts`。
 
-體力低於 40（`STAMINA_LOW`）時，最高速 SHALL 從 1 線性降到體力 0 時的 0.78 倍，時機窗口 SHALL 從 1 線性降到 0.6 倍；體力低於 15（`STAMINA_SPENT`）時回球 SHALL 再鬆一級。HUD SHALL 顯示雙方體力條。
+體力低於 50（`STAMINA_LOW`）時，最高速 SHALL 從 1 線性降到體力 0 時的 0.6 倍，加速度與急停減速 SHALL 一起降到 0.55 倍，時機窗口 SHALL 降到 0.6 倍；體力 0 時仍可移動。體力低於 15（`STAMINA_SPENT`）時回球 SHALL 再鬆一級。
 
 #### Scenario: 體力見底
 
 - **WHEN** 球員體力為 0
-- **THEN** 最高速為正常的 0.78 倍，時機窗口為 0.6 倍，回球變鬆
+- **THEN** 最高速為正常的 0.6 倍，加速與急停為 0.55 倍，時機窗口為 0.6 倍，回球變鬆，仍可移動（`tests/stamina.test.ts`）
+
+#### Scenario: 長回合耗體力
+
+- **WHEN** 普通與困難 AI 各自同難度互打 200 分（`tests/stamina-report.test.ts`）
+- **THEN** 每分結束時體力低於 40 的比例至少 30%，≥8 拍回合結束時更低；回合內跑得多的一方掉的體力比跑得少的一方多；體力低於 20 時的衝刺速度（p90）低於滿體力時的 85%
+
+### Requirement: 擊球耗體力
+
+每次擊球 SHALL 扣體力：重擊（殺球、高壓、扣殺）2.5、抽球 1.2、輕球（短球、高球、反角、逆反角、發球）0.5（`STAMINA_HIT_*`）。扣的量 SHALL 乘上力道係數（`shotStaminaCost` 的 `power`，按鍵為 1），供可調力道的輸入使用。
+
+#### Scenario: 重擊扣得多
+
+- **WHEN** 全能型球員殺球與放短球各一次
+- **THEN** 殺球扣 2.5，短球扣 0.5
+
+### Requirement: 打法體力係數
+
+`STAMINA_STYLES`（`src/sim/stamina.ts`）SHALL 依打法調整體力與步速；本機對戰依選角帶入（`src/game/characters.ts` 的 `localStyles`），線上對戰雙方都是 allround：
+
+| 打法 | 角色 | 上限 | 最高速 | 跑步耗體 | 回復 | 重擊耗體 | 輕球耗體 |
+|---|---|---|---|---|---|---|---|
+| allround | 達達 | 100 | 1 | 1 | 1 | 1 | 1 |
+| power | 小白 | 115 | 0.9 | 1 | 1 | 0.85 | 1 |
+| speed | 包柏 | 100 | 1.1 | 1.12 | 1 | 1 | 1 |
+| control | 吉米 | 100 | 1 | 1 | 1.12 | 1 | 0.88 |
+
+每項係數與全能型差距 SHALL 不超過 20%。
+
+#### Scenario: 打法對打勝率
+
+- **WHEN** 普通 AI 以兩種打法對打，雙方換邊各打一半（`STAMINA_PAIRS=300 npx vitest run tests/stamina-report.test.ts`）
+- **THEN** 六組對戰的得分率都在 40% 到 60% 之間
 
 ### Requirement: 球員碰撞
 

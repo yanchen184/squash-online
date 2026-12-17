@@ -44,6 +44,7 @@ describe('online room', () => {
     expect(r.pick('a', 'baobo')).toEqual([]);
     const start = r.setReady('b', true, 3).find((o) => o.msg.t === 'start')?.msg;
     expect(start).toMatchObject({ characters: ['xiaobai', 'jimmy'] });
+    expect(r.stateMsg().msg).toMatchObject({ state: { players: [{ style: 'power' }, { style: 'control' }] } });
     expect(r.pick('b', 'baobo')).toEqual([]);
   });
 

@@ -1,21 +1,23 @@
 import {
   CLEAR_MOVE_SPEED, CLEAR_TICKS, COLLIDE_BRUSH_FACTOR, COLLIDE_HARD_FACTOR, COLLIDE_HARD_SPEED, DIVE_ARM_TICKS,
   LATERAL_SPEED_FACTOR, LUNGE_ARM_TICKS, SETTLE_FULL, SETTLE_MIN, SETTLE_SPEED, SPLIT_MAX_BOOST, SPLIT_TICKS,
-  STAMINA_CLEAR_COST, STAMINA_COLLIDE_COST, STAMINA_DIVE_COST, STAMINA_LOW, STAMINA_LUNGE_COST, STAMINA_MAX,
-  STAMINA_RALLY_REGEN, STAMINA_RUN_DRAIN, STAMINA_SPEED_AT_ZERO, STAMINA_SPRINT,
+  STAMINA_CLEAR_COST, STAMINA_COLLIDE_COST, STAMINA_DIVE_COST, STAMINA_LUNGE_COST,
   COURT_L, COURT_W, DIVE_MAX_Y, DIVE_REACH, DIVE_RECOVER_TICKS, DIVE_STEP, DT, LUNGE_MAX_Y, LUNGE_REACH,
   LUNGE_RECOVER_SPEED, LUNGE_RECOVER_TICKS, LUNGE_STEP, PLAYER_ACCEL, PLAYER_BRAKE, PLAYER_RADIUS, PLAYER_SPEED,
   REACH, REACH_MAX_Y, REACH_MIN_Y, SKID_BRAKE, SKID_SPEED, SKID_TICKS, SWING_COOLDOWN, SWING_MOVE_FACTOR,
   SWING_TICKS, TURN_RATE,
 } from './constants';
 import { IN_BACK, IN_DIVE, IN_FORWARD, IN_LEFT, IN_LUNGE, IN_RIGHT, IN_VARIANT, pressed, pressedShotKey } from './input';
-import type { Player, Reach, Vec3 } from './types';
+import { rallyStaminaDelta, staminaAccel, staminaMaxOf, staminaSpeed, STAMINA_STYLES } from './stamina';
+import type { Player, PlayStyle, Reach, Vec3 } from './types';
 
-export function idlePlayer(x: number, z: number, active: boolean): Player {
+export { staminaSpeed } from './stamina';
+
+export function idlePlayer(x: number, z: number, active: boolean, style: PlayStyle = 'allround'): Player {
   return {
     x, z, vx: 0, vz: 0, swingT: -1, cooldown: 0, swingHit: false, prevBits: 0, active,
     facing: 0, skid: 0, reach: 'normal', recover: 0, fore: true, serving: false, anim: 'idle', animT: 0,
-    key: 'drive', variantHeld: false, stamina: STAMINA_MAX, momentum: 0, lungeArm: 0, diveArm: 0, clearT: 0,
+    key: 'drive', variantHeld: false, stamina: staminaMaxOf(style), style, momentum: 0, lungeArm: 0, diveArm: 0, clearT: 0,
     settle: 0, split: 0, splitBoost: 1,
   };
 }
@@ -42,12 +44,6 @@ export function ballOnForehand(pl: Player, ball: Vec3): boolean {
   const rx = Math.cos(pl.facing);
   const rz = Math.sin(pl.facing);
   return (ball.x - pl.x) * rx + (ball.z - pl.z) * rz >= 0;
-}
-
-/** Speed multiplier from leg strength: 1 at or above STAMINA_LOW, down to STAMINA_SPEED_AT_ZERO when empty. */
-export function staminaSpeed(stamina: number): number {
-  if (stamina >= STAMINA_LOW) return 1;
-  return STAMINA_SPEED_AT_ZERO + (1 - STAMINA_SPEED_AT_ZERO) * Math.max(0, stamina) / STAMINA_LOW;
 }
 
 /** What a player knows about the court this tick besides its own input. */
@@ -92,25 +88,26 @@ function steer(pl: Player, bits: number, locked: boolean, ctx: MoveContext): voi
   }
   if (pl.skid > 0) {
     pl.skid -= 1;
-    pl.vx *= 1 - SKID_BRAKE;
-    pl.vz *= 1 - SKID_BRAKE;
+    pl.vx *= 1 - SKID_BRAKE * staminaAccel(pl.stamina);
+    pl.vz *= 1 - SKID_BRAKE * staminaAccel(pl.stamina);
     return;
   }
   const dx = locked ? 0 : ((bits & IN_RIGHT) ? 1 : 0) - ((bits & IN_LEFT) ? 1 : 0);
   const dz = locked ? 0 : ((bits & IN_BACK) ? 1 : 0) - ((bits & IN_FORWARD) ? 1 : 0);
   const diag = dx !== 0 && dz !== 0 ? Math.SQRT1_2 : 1;
   const slow = (pl.swingT >= 0 ? SWING_MOVE_FACTOR : 1) * (pl.recover > 0 ? LUNGE_RECOVER_SPEED : 1)
-    * staminaSpeed(pl.stamina);
+    * staminaSpeed(pl.stamina) * STAMINA_STYLES[pl.style].speed;
+  const legs = staminaAccel(pl.stamina);
   const tx = dx * PLAYER_SPEED * LATERAL_SPEED_FACTOR * slow * diag;
   const tz = dz * PLAYER_SPEED * slow * diag;
   const braking = (dx === 0 && dz === 0) || tx * pl.vx + tz * pl.vz < 0;
   if (braking && speedOf(pl) > SKID_SPEED) {
     pl.skid = SKID_TICKS - 1;
-    pl.vx *= 1 - SKID_BRAKE;
-    pl.vz *= 1 - SKID_BRAKE;
+    pl.vx *= 1 - SKID_BRAKE * legs;
+    pl.vz *= 1 - SKID_BRAKE * legs;
     return;
   }
-  const k = braking ? PLAYER_BRAKE : Math.min(0.6, PLAYER_ACCEL * (pl.split > 0 ? pl.splitBoost : 1));
+  const k = (braking ? PLAYER_BRAKE : Math.min(0.6, PLAYER_ACCEL * (pl.split > 0 ? pl.splitBoost : 1))) * legs;
   pl.vx += (tx - pl.vx) * k;
   pl.vz += (tz - pl.vz) * k;
 }
@@ -162,8 +159,8 @@ function updateTimers(pl: Player, ctx: MoveContext): void {
   const speed = speedOf(pl);
   pl.settle = speed < SETTLE_SPEED ? Math.min(SETTLE_FULL, pl.settle + 1) : 0;
   if (!ctx.rally) return;
-  if (speed > STAMINA_SPRINT * PLAYER_SPEED * LATERAL_SPEED_FACTOR) pl.stamina = Math.max(0, pl.stamina - STAMINA_RUN_DRAIN);
-  else pl.stamina = Math.min(STAMINA_MAX, pl.stamina + STAMINA_RALLY_REGEN);
+  const next = pl.stamina + rallyStaminaDelta(pl.style, speed, pl.x, pl.z);
+  pl.stamina = Math.max(0, Math.min(staminaMaxOf(pl.style), next));
 }
 
 /** Opponent struck: a settled player gets a split-step first-step boost. Mutates `pl`. */

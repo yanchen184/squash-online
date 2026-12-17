@@ -7,7 +7,7 @@ import { LocalSession } from './game/local';
 import { callCard, outCard, tinCard, type CallCard } from './game/referee';
 import { LINE_TARGETS, stageLineTest, type LineTarget } from './game/linetest';
 import type { Frame } from './game/session';
-import { type CharacterId, isCharacterId, randomOpponent } from './game/characters';
+import { type CharacterId, isCharacterId, lineupStyles, randomOpponent } from './game/characters';
 import { CharacterPicker } from './ui/characterPicker';
 import { CHARACTER_CHOICES, CONTROLS_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
@@ -26,7 +26,8 @@ import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
 import { CourtScene } from './render/scene';
 import type { Difficulty } from './sim/ai';
-import { STAMINA_LOW, STAMINA_MAX, MOMENTUM_MAX } from './sim/constants';
+import { MOMENTUM_MAX } from './sim/constants';
+import { staminaLevel, staminaMaxOf } from './sim/stamina';
 import { VARIANT_COST } from './sim/shots';
 import type { MatchState, Side, SimEvent } from './sim/types';
 
@@ -59,6 +60,8 @@ const weatherTag = $('#weather-tag');
 const staminaMeter = $('[data-meter="stamina"]');
 const momentumMeter = $('[data-meter="momentum"]');
 const staminaBar = $('#stamina-bar');
+const oppStaminaMeter = $('[data-meter="opp-stamina"]');
+const oppStaminaBar = $('#opp-stamina-bar');
 const momentumBar = $('#momentum-bar');
 const pingEl = $('#ping');
 const pauseBtn = $('#pause-btn');
@@ -248,11 +251,11 @@ function start(next: Run, weather: WeatherId = resolveWeather(settings.weather))
 const seed = (): number => (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
 
 function startMatch(difficulty: Difficulty): void {
-  start({ kind: 'match', difficulty, session: new LocalSession({ mode: 'match', bestOf: 3, difficulty, seed: seed(), speed, autopilot, pilotHint: touchpilot }) });
+  start({ kind: 'match', difficulty, session: new LocalSession({ mode: 'match', bestOf: 3, difficulty, seed: seed(), speed, autopilot, pilotHint: touchpilot, styles: lineupStyles(lineup) }) });
 }
 
 function startPractice(): void {
-  start({ kind: 'practice', session: new LocalSession({ mode: 'practice', bestOf: 1, difficulty: 'easy', seed: seed(), speed, autopilot, pilotHint: touchpilot }) });
+  start({ kind: 'practice', session: new LocalSession({ mode: 'practice', bestOf: 1, difficulty: 'easy', seed: seed(), speed, autopilot, pilotHint: touchpilot, styles: lineupStyles(lineup) }) });
 }
 
 function startTutorial(): void {
@@ -590,12 +593,16 @@ if (touchpilot) {
 let shownMeters = '';
 function updateMeters(s: MatchState): void {
   const me = s.players[viewer()];
-  const key = `${Math.round(me.stamina)}|${Math.round(me.momentum)}`;
+  const opp = s.players[viewer() === 0 ? 1 : 0];
+  const key = `${Math.round(me.stamina)}|${Math.round(me.momentum)}|${Math.round(opp.stamina)}|${opp.active}`;
   if (key === shownMeters) return;
   shownMeters = key;
-  staminaBar.style.transform = `scaleX(${me.stamina / STAMINA_MAX})`;
+  staminaBar.style.transform = `scaleX(${me.stamina / staminaMaxOf(me.style)})`;
   momentumBar.style.transform = `scaleX(${me.momentum / MOMENTUM_MAX})`;
-  staminaMeter.dataset.low = String(me.stamina < STAMINA_LOW);
+  staminaMeter.dataset.level = staminaLevel(me.stamina);
+  oppStaminaMeter.hidden = !opp.active;
+  oppStaminaBar.style.transform = `scaleX(${opp.stamina / staminaMaxOf(opp.style)})`;
+  oppStaminaMeter.dataset.level = staminaLevel(opp.stamina);
   momentumMeter.dataset.ready = String(me.momentum >= VARIANT_MIN);
 }
 

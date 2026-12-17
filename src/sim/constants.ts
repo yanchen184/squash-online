@@ -122,22 +122,37 @@ export const SPLIT_TICKS = 14;
 /** Acceleration multiplier at full settle (linear from 1 at SETTLE_MIN). */
 export const SPLIT_MAX_BOOST = 1.9;
 
-/** Stamina (0..100). */
+/** Stamina of an all-round player (0..100); play styles scale the maximum, see STAMINA_STYLES in stamina.ts. */
 export const STAMINA_MAX = 100;
-/** Drain per tick while moving faster than STAMINA_SPRINT × top speed. */
-export const STAMINA_RUN_DRAIN = 0.045;
-export const STAMINA_SPRINT = 0.8;
-/** Gain per tick while walking or standing during a rally, and per tick between rallies. */
-export const STAMINA_RALLY_REGEN = 0.02;
-export const STAMINA_REST_REGEN = 0.12;
+/** Drain per tick at full lateral top speed during a rally; scales linearly with speed / that top speed, capped at 1.5×. */
+export const STAMINA_RUN_DRAIN = 0.07;
+/** Below this speed (m/s) a player counts as resting during a rally and regains STAMINA_RALLY_REGEN per tick. */
+export const STAMINA_REST_SPEED = 0.6;
+export const STAMINA_RALLY_REGEN = 0.03;
+/** Resting within STAMINA_T_RADIUS of the T regains STAMINA_T_BONUS times faster. */
+export const STAMINA_T_RADIUS = 1.2;
+export const STAMINA_T_BONUS = 2;
+/** Flat gain per tick between rallies (point pause and serve). */
+export const STAMINA_REST_REGEN = 0.01;
+/** Extra gain per tick between rallies, as a share of the missing stamina. */
+export const STAMINA_REST_RECOVER = 0.0013;
+/** Extra stamina when a new game starts. */
+export const STAMINA_GAME_REGEN = 35;
 export const STAMINA_LUNGE_COST = 5;
 export const STAMINA_DIVE_COST = 12;
 export const STAMINA_CLEAR_COST = 2;
 export const STAMINA_COLLIDE_COST = 2;
-/** Below this, speed and the perfect timing zone shrink linearly down to the *_AT_ZERO factors. */
-export const STAMINA_LOW = 40;
-export const STAMINA_SPEED_AT_ZERO = 0.78;
+/** Cost of one shot: heavy = kill, overhead or smash; light = drop, lob, boast, reverse boast; drives in between. */
+export const STAMINA_HIT_HEAVY = 2.5;
+export const STAMINA_HIT_MEDIUM = 1.2;
+export const STAMINA_HIT_LIGHT = 0.5;
+/** Below this, top speed, acceleration, braking and the perfect timing zone shrink linearly down to the *_AT_ZERO factors. */
+export const STAMINA_LOW = 50;
+export const STAMINA_SPEED_AT_ZERO = 0.6;
+export const STAMINA_ACCEL_AT_ZERO = 0.55;
 export const STAMINA_WINDOW_AT_ZERO = 0.6;
+/** Below this the stamina bar turns red. */
+export const STAMINA_TIRED = 20;
 /** Below this the return is one quality level looser. */
 export const STAMINA_SPENT = 15;
 

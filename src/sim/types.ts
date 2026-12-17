@@ -5,6 +5,8 @@ export interface Vec3 {
 }
 
 export type Side = 0 | 1;
+/** Play style: sets stamina and footwork factors (see stamina.ts) and the render layer's motion scale. */
+export type PlayStyle = 'allround' | 'power' | 'speed' | 'control';
 export type ShotType = 'serve' | 'drive' | 'cross' | 'drop' | 'lob' | 'kill' | 'boast' | 'rboast' | 'retrieve';
 /** Shot keys, matching `ShotKey` in input.ts. */
 export type ShotKeyName = 'drive' | 'drop' | 'lob' | 'kill' | 'boast' | 'rboast';
@@ -93,8 +95,9 @@ export interface Player {
   key: ShotKeyName;
   /** Variant key was held when the swing started. */
   variantHeld: boolean;
-  /** 0..100 leg strength. */
+  /** Leg strength, 0 up to the style's maximum. */
   stamina: number;
+  style: PlayStyle;
   /** 0..100, spent on variants. */
   momentum: number;
   /** Ticks left in which a swing may lunge / dive. */

@@ -84,7 +84,14 @@ button.link { min-height: 32px; padding: 0 10px; font-size: 0.85rem; background:
 .meter { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; font-weight: 600; color: #b8c0cf; }
 .meter i { position: relative; width: 88px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .meter b { position: absolute; inset: 0; transform-origin: left; border-radius: 3px; background: #7be08f; will-change: transform; }
-.meter[data-low="true"] b { background: #ff9a8c; }
+.meter[data-level="low"] b { background: #ffd23f; }
+.meter[data-level="tired"] b { background: #ff6b5e; animation: tired-blink 0.8s ease-in-out infinite alternate; }
+.meter[data-level="tired"] span { color: #ff9a8c; }
+.meter[data-meter="opp-stamina"] { opacity: 0.85; }
+.meter[hidden] { display: none; }
+.meter[data-meter="opp-stamina"] i { width: 64px; }
+@keyframes tired-blink { from { opacity: 1; } to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .meter[data-level="tired"] b { animation: none; } }
 .meter[data-meter="momentum"] b { background: #8cc8ff; }
 .meter[data-meter="momentum"][data-ready="true"] b { background: #ffd23f; }
 .help { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; gap: 10px; }

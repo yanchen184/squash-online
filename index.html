@@ -16,6 +16,7 @@
     <div class="meters" data-testid="meters" aria-label="體力與氣勢">
       <div class="meter" data-meter="stamina"><span>體力</span><i><b id="stamina-bar"></b></i></div>
       <div class="meter" data-meter="momentum"><span>氣勢</span><i><b id="momentum-bar"></b></i></div>
+      <div class="meter" data-meter="opp-stamina" data-testid="opp-stamina"><span>對手</span><i><b id="opp-stamina-bar"></b></i></div>
     </div>
     <span id="ping" class="pill net" data-testid="ping" hidden>延遲 —</span>
     <button id="pause-btn" class="pill" type="button" aria-label="暫停">暫停</button>
@@ -121,7 +122,8 @@
       <li>擊球瞬間按左右：選直線或斜線；按前後：調高低與深淺</li>
       <li>時機圈金色區＝完美：球貼牆。靠牆或角落時金色區變窄；短球、殺球最窄，抽球、高球最寬</li>
       <li>變化球花氣勢：切削、假動作短球、高球跳殺、欺敵。氣勢不足就打一般球</li>
-      <li>好球與長回合累積氣勢；衝刺、弓步、飛撲消耗體力，體力低會變慢、金色區變窄</li>
+      <li>好球與長回合累積氣勢；衝刺、弓步、飛撲與重擊消耗體力</li>
+      <li>跑太多會累，累了會變慢；站在中間（T 點）休息回得比較快</li>
       <li>發球：J 重發、K 切削、L 高吊、I 追身、U／O 角度發球，方向鍵微調</li>
     </ul>
     <button class="ghost" type="button" data-go="menu">返回</button>

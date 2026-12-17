@@ -1,5 +1,7 @@
-/** 角色風格：只影響表現層的動作幅度，不改 sim 的判定與數值 */
-export type MotionStyle = 'allround' | 'power' | 'speed' | 'control';
+import type { PlayStyle } from '../sim/types';
+
+/** 角色打法：表現層用它決定動作幅度，sim 用它決定體力與步速（src/sim/stamina.ts 的 STAMINA_STYLES） */
+export type MotionStyle = PlayStyle;
 
 export interface StyleScales {
   /** 引拍、收拍幅度與重擊感倍率 */
@@ -60,4 +62,9 @@ export function styleOf(id: string): MotionStyle {
 export function randomOpponent(mine: CharacterId, random: () => number = Math.random): CharacterId {
   const others = CHARACTER_IDS.filter((id) => id !== mine);
   return others[Math.min(others.length - 1, Math.floor(random() * others.length))];
+}
+
+/** 場上兩邊的打法，依 side 排列，給 createMatch 的 styles */
+export function lineupStyles(lineup: readonly [CharacterId, CharacterId]): readonly [PlayStyle, PlayStyle] {
+  return [characterOf(lineup[0]).style, characterOf(lineup[1]).style];
 }
