@@ -1,6 +1,6 @@
 # 迴牆對決 WallRally（灰盒）
 
-原創 3D 壁球，目前是單機灰盒版：用來驗證物理、規則與動畫狀態。線上：https://squash.yanchen.app
+原創 3D 壁球，目前是單機灰盒版：用來驗證物理、規則與動畫狀態。線上：https://wallrally.yanchen.app
 
 鍵盤 → `src/game/keys.ts` → `step()`（`src/sim`，60 Hz 純 TS）→ `animationOf()` → three.js 灰盒（`src/render`）
 
@@ -12,7 +12,7 @@
 2. `npm run dev`（http://localhost:4417）
 3. `npm test`（單元測試＋AI 自我對打）
 4. `npx playwright install chromium && npx playwright test`（e2e，截圖寫到 `docs/images/`）
-5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 squash.yanchen.app）
+5. `npm run deploy`（build → 寫 `dist/version.txt` → wrangler 部署到 wallrally.yanchen.app）
 
 網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速。
 

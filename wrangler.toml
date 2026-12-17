@@ -3,7 +3,7 @@ main = "worker/index.ts"
 compatibility_date = "2026-11-01"
 account_id = "b6ff8eae4c9ac9505440257f3d0a0bfe"
 workers_dev = false
-routes = [{ pattern = "squash.yanchen.app", custom_domain = true }]
+routes = [{ pattern = "wallrally.yanchen.app", custom_domain = true }]
 
 [assets]
 directory = "./dist"
