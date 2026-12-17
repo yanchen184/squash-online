@@ -20,7 +20,7 @@
    "loop": true,
    "width": 2816,
    "height": 960,
-   "bytes": 15090,
+   "bytes": 15002,
    "rects": [
     {
      "facing": "back",
@@ -223,7 +223,7 @@
    "loop": true,
    "width": 2816,
    "height": 960,
-   "bytes": 18762,
+   "bytes": 19440,
    "rects": [
     {
      "facing": "back",
@@ -424,30 +424,609 @@
    "frames": 8,
    "fps": 12,
    "loop": true,
-   "width": 0,
-   "height": 0,
-   "bytes": 0,
-   "rects": []
+   "width": 2816,
+   "height": 960,
+   "bytes": 17042,
+   "rects": [
+    {
+     "facing": "back",
+     "index": 0,
+     "x": 0,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 1,
+     "x": 352,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 2,
+     "x": 704,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 3,
+     "x": 1056,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 4,
+     "x": 1408,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 5,
+     "x": 1760,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 6,
+     "x": 2112,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 7,
+     "x": 2464,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 0,
+     "x": 0,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 1,
+     "x": 352,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 2,
+     "x": 704,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 3,
+     "x": 1056,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 4,
+     "x": 1408,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 5,
+     "x": 1760,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 6,
+     "x": 2112,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 7,
+     "x": 2464,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 0,
+     "x": 0,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 1,
+     "x": 352,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 2,
+     "x": 704,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 3,
+     "x": 1056,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 4,
+     "x": 1408,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 5,
+     "x": 1760,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 6,
+     "x": 2112,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 7,
+     "x": 2464,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    }
+   ]
   },
   "swing_fore": {
    "file": "players/baobo/swing_fore.webp",
    "frames": 8,
    "fps": 16,
    "loop": false,
-   "width": 0,
-   "height": 0,
-   "bytes": 0,
-   "rects": []
+   "width": 2816,
+   "height": 960,
+   "bytes": 18980,
+   "rects": [
+    {
+     "facing": "back",
+     "index": 0,
+     "x": 0,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 1,
+     "x": 352,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 2,
+     "x": 704,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 3,
+     "x": 1056,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 4,
+     "x": 1408,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 5,
+     "x": 1760,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 6,
+     "x": 2112,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 7,
+     "x": 2464,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 0,
+     "x": 0,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 1,
+     "x": 352,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 2,
+     "x": 704,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 3,
+     "x": 1056,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 4,
+     "x": 1408,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 5,
+     "x": 1760,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 6,
+     "x": 2112,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 7,
+     "x": 2464,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 0,
+     "x": 0,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 1,
+     "x": 352,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 2,
+     "x": 704,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 3,
+     "x": 1056,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 4,
+     "x": 1408,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 5,
+     "x": 1760,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 6,
+     "x": 2112,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 7,
+     "x": 2464,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    }
+   ]
   },
   "swing_back": {
    "file": "players/baobo/swing_back.webp",
    "frames": 8,
    "fps": 16,
    "loop": false,
-   "width": 0,
-   "height": 0,
-   "bytes": 0,
-   "rects": []
+   "width": 2816,
+   "height": 960,
+   "bytes": 20378,
+   "rects": [
+    {
+     "facing": "back",
+     "index": 0,
+     "x": 0,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 1,
+     "x": 352,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 2,
+     "x": 704,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 3,
+     "x": 1056,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 4,
+     "x": 1408,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 5,
+     "x": 1760,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 6,
+     "x": 2112,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "back",
+     "index": 7,
+     "x": 2464,
+     "y": 0,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 0,
+     "x": 0,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 1,
+     "x": 352,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 2,
+     "x": 704,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 3,
+     "x": 1056,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 4,
+     "x": 1408,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 5,
+     "x": 1760,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 6,
+     "x": 2112,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "front",
+     "index": 7,
+     "x": 2464,
+     "y": 320,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 0,
+     "x": 0,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 1,
+     "x": 352,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 2,
+     "x": 704,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 3,
+     "x": 1056,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 4,
+     "x": 1408,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 5,
+     "x": 1760,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 6,
+     "x": 2112,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "right",
+     "index": 7,
+     "x": 2464,
+     "y": 640,
+     "w": 352,
+     "h": 320
+    }
+   ]
   },
   "lunge": {
    "file": "players/baobo/lunge.webp",
