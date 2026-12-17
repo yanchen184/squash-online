@@ -4,7 +4,7 @@ import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT, IN_SWING } from './input';
 import { integrateBall } from './physics';
 import { Rng } from './rng';
 import { BOAST_ZONE } from './shots';
-import type { MatchState, Phase, Side, Vec3 } from './types';
+import type { MatchState, Phase, Side, Spin, Vec3 } from './types';
 
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -31,7 +31,7 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
 /** Exactly what a person watching the court can see: positions, the ball's flight, who hit last, bounces. */
 export interface CourtView {
   phase: Phase;
-  ball: { p: Vec3; v: Vec3; lastHitter: -1 | Side; needFront: boolean; floorBounces: number };
+  ball: { p: Vec3; v: Vec3; spin: Spin; heat: number; lastHitter: -1 | Side; needFront: boolean; floorBounces: number };
   me: { x: number; z: number; swinging: boolean };
   opp: { x: number; z: number; active: boolean };
   server: Side;
@@ -43,7 +43,7 @@ export function viewFor(s: MatchState, side: Side): CourtView {
   const opp = s.players[side === 0 ? 1 : 0];
   return {
     phase: s.phase,
-    ball: { p: { ...s.ball.p }, v: { ...s.ball.v }, lastHitter: s.ball.lastHitter, needFront: s.ball.needFront, floorBounces: s.ball.floorBounces },
+    ball: { p: { ...s.ball.p }, v: { ...s.ball.v }, spin: { ...s.ball.spin }, heat: s.ball.heat, lastHitter: s.ball.lastHitter, needFront: s.ball.needFront, floorBounces: s.ball.floorBounces },
     me: { x: me.x, z: me.z, swinging: me.swingT >= 0 },
     opp: { x: opp.x, z: opp.z, active: opp.active },
     server: s.score.server,
@@ -91,7 +91,7 @@ export interface Intercept {
 
 /** Projects the ball forward with the shared physics and returns the first point where it can be played. */
 export function predictIntercept(view: CourtView, from: { x: number; z: number }, maxTicks = 150): Intercept | null {
-  const body = { p: { ...view.ball.p }, v: { ...view.ball.v } };
+  const body = { p: { ...view.ball.p }, v: { ...view.ball.v }, spin: { ...view.ball.spin }, heat: view.ball.heat };
   let needFront = view.ball.needFront;
   let bounces = view.ball.floorBounces;
   let best: Intercept | null = null;
@@ -120,7 +120,7 @@ export function predictIntercept(view: CourtView, from: { x: number; z: number }
 
 /** First tick at which the predicted ball enters the reach zone around a fixed position. */
 export function ticksUntilReach(view: CourtView, pos: { x: number; z: number }, maxTicks = 60): number {
-  const body = { p: { ...view.ball.p }, v: { ...view.ball.v } };
+  const body = { p: { ...view.ball.p }, v: { ...view.ball.v }, spin: { ...view.ball.spin }, heat: view.ball.heat };
   let needFront = view.ball.needFront;
   let bounces = view.ball.floorBounces;
   for (let k = 1; k <= maxTicks; k++) {

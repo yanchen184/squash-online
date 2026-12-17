@@ -1,13 +1,13 @@
 import {
-  BACK_OUT, BALL_RADIUS, CENTER_X, COURT_L, COURT_W, DT, FEED_DELAY_TICKS, FRONT_OUT, GAME_PAUSE_TICKS,
-  PLAYER_ACCEL, PLAYER_RADIUS, PLAYER_SPEED, POINT_PAUSE_TICKS, REACH, REACH_MAX_Y, REACH_MIN_Y,
-  SERVE_TIMEOUT_TICKS, SERVICE_LINE, SWING_ACTIVE_FROM, SWING_ACTIVE_TO, SWING_COOLDOWN, SWING_SWEET,
-  SWING_TICKS, TIN,
+  BACK_OUT, BALL_RADIUS, CENTER_X, FEED_DELAY_TICKS, FRONT_OUT, GAME_PAUSE_TICKS, HEAT_PER_HIT,
+  POINT_PAUSE_TICKS, REACH, REACH_MAX_Y, REACH_MIN_Y, SERVE_TIMEOUT_TICKS, SERVICE_LINE, SWING_ACTIVE_FROM,
+  SWING_ACTIVE_TO, SWING_SWEET, TIN,
 } from './constants';
+import { updateAnim } from './anim';
 import { boxCenter, inServeQuarter, other, receiverSpot, sideOutHeight } from './court';
-import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT, IN_SWING } from './input';
 import { integrateBall, solveLaunch } from './physics';
 import { nextRandom } from './rng';
+import { ballOnForehand, commitReach, idlePlayer, movePlayer, reachFor, separatePlayers } from './player';
 import { awardPoint, forfeit, newScore } from './scoring';
 import { planServe, planShot, serveKindFor, shotTypeFor } from './shots';
 import type { Ball, MatchState, Mode, Player, RallyEndReason, Side } from './types';
@@ -19,11 +19,7 @@ export interface MatchOptions {
   firstServer?: Side;
 }
 
-function idlePlayer(x: number, z: number, active: boolean): Player {
-  return { x, z, vx: 0, vz: 0, swingT: -1, cooldown: 0, swingHit: false, prevBits: 0, active };
-}
-
-function restBall(): Ball {
+function restBall(heat = 0): Ball {
   return {
     p: { x: CENTER_X, y: BALL_RADIUS, z: 3 },
     v: { x: 0, y: 0, z: 0 },
@@ -33,6 +29,8 @@ function restBall(): Ball {
     serve: false,
     sideBeforeFront: false,
     shot: null,
+    spin: { top: 0, side: 0 },
+    heat,
   };
 }
 
@@ -56,14 +54,15 @@ export function createMatch(opts: MatchOptions): MatchState {
   return state;
 }
 
-function setupServe(s: MatchState): void {
+/** Heat carries over between rallies and resets when a new game starts. */
+function setupServe(s: MatchState, newGame = false): void {
   const server = s.score.server;
   const spot = boxCenter(s.score.box);
   const recv = receiverSpot(s.score.box);
   s.players[server] = { ...idlePlayer(spot.x, spot.z, true), prevBits: s.players[server].prevBits };
   const r = other(server);
   s.players[r] = { ...idlePlayer(recv.x, recv.z, true), prevBits: s.players[r].prevBits };
-  s.ball = { ...restBall(), p: tossPoint(s) };
+  s.ball = { ...restBall(newGame ? 0 : s.ball.heat), p: tossPoint(s) };
   s.phase = 'serve';
   s.phaseT = 0;
   s.shotsThisRally = 0;
@@ -85,52 +84,10 @@ function movePlayers(s: MatchState, inputs: readonly [number, number]): void {
   for (const side of [0, 1] as const) {
     const pl = s.players[side];
     if (!pl.active) continue;
-    const bits = inputs[side];
     const locked = s.phase === 'serve' && s.score.server === side;
-    let dx = ((bits & IN_RIGHT) ? 1 : 0) - ((bits & IN_LEFT) ? 1 : 0);
-    let dz = ((bits & IN_BACK) ? 1 : 0) - ((bits & IN_FORWARD) ? 1 : 0);
-    if (locked) {
-      dx = 0;
-      dz = 0;
-    }
-    const diag = dx !== 0 && dz !== 0 ? Math.SQRT1_2 : 1;
-    const speed = PLAYER_SPEED * (pl.swingT >= 0 ? 0.55 : 1) * diag;
-    pl.vx += (dx * speed - pl.vx) * PLAYER_ACCEL;
-    pl.vz += (dz * speed - pl.vz) * PLAYER_ACCEL;
-    pl.x = Math.max(PLAYER_RADIUS, Math.min(COURT_W - PLAYER_RADIUS, pl.x + pl.vx * DT));
-    pl.z = Math.max(0.6, Math.min(COURT_L - PLAYER_RADIUS, pl.z + pl.vz * DT));
-
-    const rising = (bits & IN_SWING) !== 0 && (pl.prevBits & IN_SWING) === 0;
-    if (pl.swingT >= 0) {
-      pl.swingT += 1;
-      if (pl.swingT > SWING_TICKS) {
-        pl.swingT = -1;
-        pl.cooldown = SWING_COOLDOWN;
-      }
-    } else if (pl.cooldown > 0) {
-      pl.cooldown -= 1;
-    } else if (rising) {
-      pl.swingT = 0;
-      pl.swingHit = false;
-    }
-    pl.prevBits = bits;
+    movePlayer(pl, inputs[side], locked, s.ball.p);
   }
-  const [a, b] = s.players;
-  if (a.active && b.active) {
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const d = Math.sqrt(dx * dx + dz * dz);
-    const min = PLAYER_RADIUS * 2;
-    if (d < min) {
-      const nx = d > 1e-6 ? dx / d : 1;
-      const nz = d > 1e-6 ? dz / d : 0;
-      const push = (min - d) / 2;
-      a.x -= nx * push;
-      a.z -= nz * push;
-      b.x += nx * push;
-      b.z += nz * push;
-    }
-  }
+  separatePlayers(s.players[0], s.players[1]);
 }
 
 function endRally(s: MatchState, winner: Side, reason: RallyEndReason): void {
@@ -219,7 +176,7 @@ function applyContacts(s: MatchState): void {
   }
 }
 
-/** Ball position relative to a player: horizontal distance and height must both be inside the reach zone. */
+/** Ball inside the normal reach zone (no lunge or dive needed). */
 export function inReach(pl: Player, ball: Ball): boolean {
   const dx = ball.p.x - pl.x;
   const dz = ball.p.z - pl.z;
@@ -243,14 +200,21 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
   for (const side of [0, 1] as const) {
     const pl = s.players[side];
     if (!pl.active || pl.swingT < SWING_ACTIVE_FROM || pl.swingT > SWING_ACTIVE_TO || pl.swingHit) continue;
-    if (!canHit(s, side) || !inReach(pl, s.ball)) continue;
+    if (!canHit(s, side)) continue;
+    const reach = reachFor(pl, s.ball.p);
+    if (reach === null) continue;
+    commitReach(pl, s.ball.p, reach);
     const bits = inputs[side];
     const shot = shotTypeFor(bits, pl.x);
     const offset = swingOffset(pl.swingT);
+    const heat = Math.min(1, s.ball.heat + HEAT_PER_HIT);
+    const launch = planShot(shot, s.ball.p, offset, heat);
     pl.swingHit = true;
     s.ball = {
       ...s.ball,
-      v: planShot(shot, s.ball.p, offset),
+      v: launch.v,
+      spin: launch.spin,
+      heat,
       lastHitter: side,
       needFront: true,
       floorBounces: 0,
@@ -263,7 +227,7 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
       const streak = s.practice.streak + 1;
       s.practice = { ...s.practice, hits: s.practice.hits + 1, streak, best: Math.max(s.practice.best, streak) };
     }
-    s.events.push({ type: 'hit', side, shot, offset });
+    s.events.push({ type: 'hit', side, shot, offset, reach });
     return;
   }
 }
@@ -273,11 +237,17 @@ function doServe(s: MatchState, bits: number): void {
   const pl = s.players[server];
   if (pl.swingT < 0) pl.swingT = 0;
   pl.swingHit = true;
+  pl.serving = true;
+  pl.reach = 'normal';
   const from = tossPoint(s);
+  pl.fore = ballOnForehand(pl, from);
+  const heat = Math.min(1, s.ball.heat + HEAT_PER_HIT);
+  const launch = planServe(s.score.box, from, serveKindFor(bits), heat);
   s.ball = {
-    ...restBall(),
+    ...restBall(heat),
     p: from,
-    v: planServe(s.score.box, from, serveKindFor(bits)),
+    v: launch.v,
+    spin: launch.spin,
     lastHitter: server,
     needFront: true,
     serve: true,
@@ -286,7 +256,7 @@ function doServe(s: MatchState, bits: number): void {
   s.shotsThisRally = 1;
   s.phase = 'rally';
   s.phaseT = 0;
-  s.events.push({ type: 'hit', side: server, shot: 'serve', offset: 0 });
+  s.events.push({ type: 'hit', side: server, shot: 'serve', offset: 0, reach: 'normal' });
 }
 
 function feed(s: MatchState): void {
@@ -294,7 +264,7 @@ function feed(s: MatchState): void {
   const depth = 6.2 + random(s) * 2.2;
   const from = { x: CENTER_X + side * 0.4, y: 0.9, z: 0.9 };
   const bounce = { x: CENTER_X + side * (0.6 + random(s) * 1.7), y: BALL_RADIUS, z: depth - 1.6 };
-  s.ball = { ...restBall(), p: from, v: solveLaunch(from, bounce, 4.6) };
+  s.ball = { ...restBall(s.ball.heat), p: from, v: solveLaunch(from, bounce, 4.6) };
   s.phase = 'rally';
   s.phaseT = 0;
   s.shotsThisRally = 0;
@@ -327,11 +297,12 @@ export function step(state: MatchState, inputs: readonly [number, number]): Matc
       if (s.phaseT >= POINT_PAUSE_TICKS) setupServe(s);
       break;
     case 'gameover':
-      if (s.phaseT >= GAME_PAUSE_TICKS) setupServe(s);
+      if (s.phaseT >= GAME_PAUSE_TICKS) setupServe(s, true);
       break;
     case 'matchover':
       break;
   }
+  updateAnim(s);
   return s;
 }
 

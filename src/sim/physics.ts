@@ -1,8 +1,9 @@
 import {
   AIR_DRAG, BACK_RESTITUTION, BALL_RADIUS, CEILING, COURT_L, COURT_W, DT, FLOOR_FRICTION,
-  FLOOR_RESTITUTION, FRONT_RESTITUTION, GRAVITY, SIDE_RESTITUTION, SUBSTEPS, WALL_FRICTION,
+  FLOOR_RESTITUTION, FRONT_RESTITUTION, GRAVITY, HEAT_BOUNCE, MAGNUS, SIDE_RESTITUTION, SPIN_DECAY, SPIN_FLOOR,
+  SPIN_WALL, SUBSTEPS, WALL_FRICTION,
 } from './constants';
-import type { Vec3 } from './types';
+import type { Spin, Vec3 } from './types';
 
 export type Contact =
   | { kind: 'front'; x: number; y: number; speed: number }
@@ -14,18 +15,36 @@ export type Contact =
 export interface BallBody {
   p: Vec3;
   v: Vec3;
+  spin?: Spin;
+  heat?: number;
 }
 
-/** Advances a ball body by one tick in place and returns the contacts that happened, in order. */
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+/**
+ * Advances a ball body by one tick in place and returns the contacts that happened, in order.
+ * Spin bends the flight (Magnus), changes the speed along the surface on every contact and decays by SPIN_DECAY per contact.
+ * Heat adds HEAT_BOUNCE × heat to every restitution.
+ */
 export function integrateBall(b: BallBody): Contact[] {
   const contacts: Contact[] = [];
   const h = DT / SUBSTEPS;
   const r = BALL_RADIUS;
+  const spin = b.spin ?? { top: 0, side: 0 };
+  const bonus = HEAT_BOUNCE * (b.heat ?? 0);
+  const decay = (): void => {
+    spin.top *= SPIN_DECAY;
+    spin.side *= SPIN_DECAY;
+  };
   for (let i = 0; i < SUBSTEPS; i++) {
     const drag = 1 - AIR_DRAG * h;
-    b.v.x *= drag;
+    const speed = Math.sqrt(b.v.x * b.v.x + b.v.y * b.v.y + b.v.z * b.v.z);
+    const magnus = MAGNUS * (speed / 10) * h;
+    b.v.x = b.v.x * drag + spin.side * magnus;
     b.v.z *= drag;
-    b.v.y = b.v.y * drag - GRAVITY * h;
+    b.v.y = b.v.y * drag - GRAVITY * h - spin.top * magnus;
     b.p.x += b.v.x * h;
     b.p.y += b.v.y * h;
     b.p.z += b.v.z * h;
@@ -33,36 +52,42 @@ export function integrateBall(b: BallBody): Contact[] {
     if (b.p.z < r && b.v.z < 0) {
       b.p.z = r + (r - b.p.z);
       contacts.push({ kind: 'front', x: b.p.x, y: b.p.y, speed: -b.v.z });
-      b.v.z = -b.v.z * FRONT_RESTITUTION;
-      b.v.x *= WALL_FRICTION;
-      b.v.y *= WALL_FRICTION;
+      b.v.z = -b.v.z * (FRONT_RESTITUTION + bonus);
+      b.v.x = b.v.x * WALL_FRICTION + spin.side * SPIN_WALL;
+      b.v.y = b.v.y * WALL_FRICTION - spin.top * SPIN_WALL * 0.5;
+      decay();
     } else if (b.p.z > COURT_L - r && b.v.z > 0) {
       b.p.z = COURT_L - r - (b.p.z - (COURT_L - r));
       contacts.push({ kind: 'back', x: b.p.x, y: b.p.y, speed: b.v.z });
-      b.v.z = -b.v.z * BACK_RESTITUTION;
-      b.v.x *= WALL_FRICTION;
+      b.v.z = -b.v.z * (BACK_RESTITUTION + bonus);
+      b.v.x = b.v.x * WALL_FRICTION - spin.side * SPIN_WALL;
       b.v.y *= WALL_FRICTION;
+      decay();
     }
     if (b.p.x < r && b.v.x < 0) {
       b.p.x = r + (r - b.p.x);
       contacts.push({ kind: 'left', y: b.p.y, z: b.p.z, speed: -b.v.x });
-      b.v.x = -b.v.x * SIDE_RESTITUTION;
-      b.v.z *= WALL_FRICTION;
+      b.v.x = -b.v.x * (SIDE_RESTITUTION + bonus);
+      b.v.z = b.v.z * WALL_FRICTION - spin.side * SPIN_WALL * Math.sign(b.v.z);
       b.v.y *= WALL_FRICTION;
+      decay();
     } else if (b.p.x > COURT_W - r && b.v.x > 0) {
       b.p.x = COURT_W - r - (b.p.x - (COURT_W - r));
       contacts.push({ kind: 'right', y: b.p.y, z: b.p.z, speed: b.v.x });
-      b.v.x = -b.v.x * SIDE_RESTITUTION;
-      b.v.z *= WALL_FRICTION;
+      b.v.x = -b.v.x * (SIDE_RESTITUTION + bonus);
+      b.v.z = b.v.z * WALL_FRICTION + spin.side * SPIN_WALL * Math.sign(b.v.z);
       b.v.y *= WALL_FRICTION;
+      decay();
     }
     if (b.p.y < r && b.v.y < 0) {
       b.p.y = r + (r - b.p.y);
       contacts.push({ kind: 'floor', x: b.p.x, z: b.p.z, speed: -b.v.y });
-      b.v.y = -b.v.y * FLOOR_RESTITUTION;
-      b.v.x *= FLOOR_FRICTION;
-      b.v.z *= FLOOR_FRICTION;
+      b.v.y = -b.v.y * (FLOOR_RESTITUTION + bonus);
+      const grip = clamp(FLOOR_FRICTION + SPIN_FLOOR * spin.top, 0.4, 1.1);
+      b.v.x = b.v.x * grip + spin.side * SPIN_WALL * 0.5;
+      b.v.z *= grip;
       if (b.v.y < 0.35) b.v.y = 0;
+      decay();
     } else if (b.p.y <= r && b.v.y === 0) {
       b.p.y = r;
       b.v.x *= 0.96;

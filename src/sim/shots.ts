@@ -1,7 +1,7 @@
-import { BALL_RADIUS, CENTER_X, COURT_L, COURT_W, SERVICE_LINE, SHORT_LINE } from './constants';
+import { BALL_RADIUS, CENTER_X, COURT_L, COURT_W, SERVICE_LINE, SHORT_LINE, SHOT_MAX_SPEED } from './constants';
 import { integrateBall, solveLaunch } from './physics';
 import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT } from './input';
-import type { BoxSide, ShotType, Vec3 } from './types';
+import type { BoxSide, ShotType, Spin, Vec3 } from './types';
 
 /** Within this distance of a side wall, forward + swing becomes a boast. */
 export const BOAST_ZONE = 1.25;
@@ -54,7 +54,7 @@ const HEIGHT_ERROR: Record<ShotType, [number, number]> = {
   drive: [0.95, 0.55],
   cross: [0.95, 0.55],
   drop: [0.6, 0.5],
-  lob: [0.6, 3.2],
+  lob: [0.6, 2.6],
   boast: [0.95, 0.6],
 };
 
@@ -63,14 +63,35 @@ function frontWallX(ball: Vec3, aimX: number, aimZ: number): number {
   return ball.x + ((aimX - ball.x) * ball.z) / (ball.z + aimZ);
 }
 
-/** Depth of the first floor bounce after the front wall for a launch, using the shared physics. */
-export function firstBounceDepth(from: Vec3, v: Vec3): number {
-  const body = { p: { ...from }, v: { ...v } };
+/** Spin each shot carries off the racket: drives and crosses roll forward, drops and boasts are cut (backspin). */
+export const SHOT_SPIN: Record<ShotType, Spin> = {
+  serve: { top: 0.1, side: 0 },
+  drive: { top: 0.2, side: 0 },
+  cross: { top: 0.2, side: 0 },
+  drop: { top: -0.8, side: 0 },
+  lob: { top: 0.15, side: 0 },
+  boast: { top: -0.3, side: 0 },
+};
+
+export interface Launch {
+  v: Vec3;
+  spin: Spin;
+}
+
+/**
+ * Depth of the first floor bounce after the front wall for a launch, using the shared physics.
+ * A ball that reaches the back wall on the full is measured along its unfolded path (2 × COURT_L − bounce z),
+ * so the depth keeps growing with pace.
+ */
+export function firstBounceDepth(from: Vec3, v: Vec3, spin: Spin = { top: 0, side: 0 }, heat = 0): number {
+  const body = { p: { ...from }, v: { ...v }, spin: { ...spin }, heat };
   let front = false;
+  let back = false;
   for (let i = 0; i < 400; i++) {
     for (const c of integrateBall(body)) {
       if (c.kind === 'front') front = true;
-      else if (c.kind === 'floor') return front ? c.z : -1;
+      else if (c.kind === 'back' && front) back = true;
+      else if (c.kind === 'floor') return !front ? -1 : back ? 2 * COURT_L - c.z : c.z;
     }
   }
   return body.p.z;
@@ -80,13 +101,16 @@ export function firstBounceDepth(from: Vec3, v: Vec3): number {
  * Pace that sends the ball off the front wall at height `frontY` and lands its first bounce at depth `depth`.
  * Bisection over the shared physics, so the result already includes drag and wall friction.
  */
-export function launchForDepth(from: Vec3, frontX: number, frontY: number, depth: number): Vec3 {
+export function launchForDepth(
+  from: Vec3, frontX: number, frontY: number, depth: number,
+  spin: Spin = { top: 0, side: 0 }, heat = 0, maxSpeed = SHOT_MAX_SPEED,
+): Vec3 {
   const target: Vec3 = { x: frontX, y: frontY, z: BALL_RADIUS };
   let lo = 3;
-  let hi = 17;
+  let hi = maxSpeed;
   for (let i = 0; i < 18; i++) {
     const mid = (lo + hi) / 2;
-    const d = firstBounceDepth(from, solveLaunch(from, target, mid));
+    const d = firstBounceDepth(from, solveLaunch(from, target, mid), spin, heat);
     if (d < 0 || d < depth) lo = mid;
     else hi = mid;
   }
@@ -98,7 +122,7 @@ export function launchForDepth(from: Vec3, frontX: number, frontY: number, depth
  * (negative = early, positive = late). Early lifts the ball and pulls it left, late flattens it toward the tin and pushes it right;
  * both lose pace.
  */
-export function planShot(type: ShotType, ball: Vec3, offset: number): Vec3 {
+export function planShot(type: ShotType, ball: Vec3, offset: number, heat = 0): Launch {
   const o = Math.max(-1, Math.min(1, offset));
   const q = Math.abs(o);
   const power = q < 0.18 ? 1.05 : 1 - 0.3 * q;
@@ -107,14 +131,15 @@ export function planShot(type: ShotType, ball: Vec3, offset: number): Vec3 {
   const angleShift = o * 0.95;
   const s = spec(type, ball);
   const depth = s.aimZ * power;
+  const spin = { ...SHOT_SPIN[type] };
   if (type === 'boast') {
     // Side wall first: aim at the front-wall point mirrored behind the near side wall.
     const reach = Math.max(0.3, 0.9 + angleShift * 0.3);
     const mirrored = ball.x < CENTER_X ? -reach : COURT_W + reach;
-    return launchForDepth(ball, mirrored, s.frontY + heightShift, depth);
+    return { v: launchForDepth(ball, mirrored, s.frontY + heightShift, depth, spin, heat, SHOT_MAX_SPEED * power), spin };
   }
   const fx = Math.max(0.3, Math.min(COURT_W - 0.3, frontWallX(ball, s.aimX, depth) + angleShift));
-  return launchForDepth(ball, fx, s.frontY + heightShift, depth);
+  return { v: launchForDepth(ball, fx, s.frontY + heightShift, depth, spin, heat, SHOT_MAX_SPEED * power), spin };
 }
 
 export type ServeKind = 'normal' | 'hard' | 'lob';
@@ -126,9 +151,10 @@ export function serveKindFor(bits: number): ServeKind {
 }
 
 /** Serve launch toward the back quarter opposite the server's box. */
-export function planServe(box: BoxSide, from: Vec3, kind: ServeKind): Vec3 {
+export function planServe(box: BoxSide, from: Vec3, kind: ServeKind, heat = 0): Launch {
   const aimX = box === 'R' ? 1.35 : COURT_W - 1.35;
   const aimZ = kind === 'lob' ? COURT_L - 1.3 : kind === 'hard' ? SHORT_LINE + 1.5 : SHORT_LINE + 2.2;
   const frontY = kind === 'lob' ? 4.0 : kind === 'hard' ? SERVICE_LINE + 0.45 : SERVICE_LINE + 1.05;
-  return launchForDepth(from, frontWallX(from, aimX, aimZ), frontY, aimZ);
+  const spin = { ...SHOT_SPIN.serve };
+  return { v: launchForDepth(from, frontWallX(from, aimX, aimZ), frontY, aimZ, spin, heat), spin };
 }

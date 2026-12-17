@@ -38,6 +38,8 @@
 
 擊球點相對甜蜜點（揮拍第 9 tick）的早晚 SHALL 改變打到前牆的高度：太早偏高、太晚偏低，越偏離越容易打進 tin 或出界。
 
+時機誤差 `q`（0 到 1）SHALL 依球路移動前牆高度，每單位誤差的位移（太晚往下 / 太早往上，m）：serve 0.6 / 0.45、drive 與 cross 0.95 / 0.55、drop 0.6 / 0.5、lob 0.6 / 2.6、boast 0.95 / 0.6。力道 SHALL 在 `q < 0.18` 時為 1.05，否則為 `1 − 0.3q`；出手速度上限 SHALL 為 `SHOT_MAX_SPEED`（21 m/s）× 力道，揮拍失準的球不會比準時的快。
+
 #### Scenario: 準時擊球
 
 - **WHEN** 在揮拍第 9 tick 擊中球
@@ -47,6 +49,20 @@
 
 - **WHEN** 在揮拍後段擊中球
 - **THEN** 前牆高度比預定低
+
+### Requirement: 各球路的旋轉
+
+擊出的球 SHALL 依球路帶固定旋轉（`top`，側旋皆為 0）：serve 0.1、drive 0.2、cross 0.2、lob 0.15、drop −0.8、boast −0.3。出手速度 SHALL 以二分搜尋決定，讓帶著該旋轉與目前熱度的球第一次落地深度符合球路目標；整顆球飛到後牆才落地時，深度以展開路徑（`2 × 場長 − 落地 z`）計算。
+
+#### Scenario: 短球帶下旋
+
+- **WHEN** 打出 drop
+- **THEN** 球的 `spin.top` 為 −0.8
+
+#### Scenario: 長球帶上旋
+
+- **WHEN** 打出 drive
+- **THEN** 球的 `spin.top` 為 0.2
 
 ### Requirement: 視覺輔助
 

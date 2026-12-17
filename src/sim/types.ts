@@ -25,7 +25,22 @@ export interface Ball {
   /** Ball touched a side wall after the hit but before the front wall. */
   sideBeforeFront: boolean;
   shot: ShotType | null;
+  /** Spin, roughly -1..1: top > 0 topspin, < 0 backspin; side > 0 curls toward +x. */
+  spin: Spin;
+  /** 0..1, rises with every hit; adds bounce. */
+  heat: number;
 }
+
+export interface Spin {
+  top: number;
+  side: number;
+}
+
+export type AnimState =
+  | 'idle' | 'run' | 'shuffle' | 'swing_fore' | 'swing_back'
+  | 'lunge' | 'dive' | 'serve' | 'celebrate' | 'dejected';
+
+export type Reach = 'normal' | 'lunge' | 'dive';
 
 export interface Player {
   x: number;
@@ -38,6 +53,21 @@ export interface Player {
   swingHit: boolean;
   prevBits: number;
   active: boolean;
+  /** Radians, 0 faces the front wall, positive turns toward +x. */
+  facing: number;
+  /** Ticks of skid left; no steering while > 0. */
+  skid: number;
+  /** How the current or last swing reached the ball. */
+  reach: Reach;
+  /** Ticks of lunge or dive recovery left. */
+  recover: number;
+  /** Swing is on the forehand (ball on the racket side when the swing started). */
+  fore: boolean;
+  /** The current swing is the serve. */
+  serving: boolean;
+  anim: AnimState;
+  /** Ticks spent in `anim`. */
+  animT: number;
 }
 
 export interface Score {
@@ -51,7 +81,7 @@ export interface Score {
 }
 
 export type SimEvent =
-  | { type: 'hit'; side: Side; shot: ShotType; offset: number }
+  | { type: 'hit'; side: Side; shot: ShotType; offset: number; reach: Reach }
   | { type: 'wall'; wall: 'front' | 'left' | 'right' | 'back'; speed: number }
   | { type: 'floor'; x: number; z: number; speed: number }
   | { type: 'tin' }

@@ -59,3 +59,45 @@ export const SERVE_TIMEOUT_TICKS = 8 * TICK_RATE;
 export const FEED_DELAY_TICKS = 50;
 
 export const POINTS_TO_WIN = 11;
+
+/** Spin: Magnus acceleration per unit spin (m/s²). Positive topspin pushes the ball down. */
+export const MAGNUS = 1.1;
+/** Floor bounce: horizontal speed multiplier changes by this much per unit topspin (backspin is negative). */
+export const SPIN_FLOOR = 0.22;
+/** Wall bounce: along-wall speed added per unit sidespin (m/s). */
+export const SPIN_WALL = 0.8;
+/** Spin left after each contact with a wall or the floor. */
+export const SPIN_DECAY = 0.55;
+/** Heat added per hit; every restitution gains HEAT_BOUNCE × heat. */
+export const HEAT_PER_HIT = 0.04;
+export const HEAT_BOUNCE = 0.06;
+
+/** Braking response per tick when no direction is held or the direction reverses. */
+export const PLAYER_BRAKE = 0.3;
+/** Releasing or reversing above this speed starts a skid of SKID_TICKS with SKID_BRAKE per tick and no steering. */
+export const SKID_SPEED = 2.4;
+export const SKID_TICKS = 8;
+export const SKID_BRAKE = 0.12;
+/** Speed multiplier while a swing is in progress. */
+export const SWING_MOVE_FACTOR = 0.55;
+
+/** Lunge: extended reach, step toward the ball, then a slow recovery. */
+export const LUNGE_REACH = 1.45;
+export const LUNGE_MAX_Y = 1.6;
+export const LUNGE_STEP = 0.35;
+export const LUNGE_RECOVER_TICKS = 24;
+export const LUNGE_RECOVER_SPEED = 0.4;
+/** Dive: only for low balls, longest reach, the player is down and cannot move or swing while recovering. */
+export const DIVE_REACH = 1.8;
+export const DIVE_MAX_Y = 0.45;
+export const DIVE_STEP = 0.6;
+export const DIVE_RECOVER_TICKS = 60;
+
+/** Facing turns at most this many radians per tick. */
+export const TURN_RATE = 0.25;
+/** Animation thresholds (m/s). */
+export const RUN_SPEED = 1.6;
+export const SHUFFLE_SPEED = 0.15;
+
+/** Fastest launch a sweet-spot shot can get (m/s); mistimed shots are capped at this × their power. */
+export const SHOT_MAX_SPEED = 21;

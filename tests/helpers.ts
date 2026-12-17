@@ -23,6 +23,8 @@ export function rallyWith(ball: Partial<Ball>, serveBox: 'L' | 'R' = 'R'): Match
       serve: false,
       sideBeforeFront: false,
       shot: 'drive',
+      spin: { top: 0, side: 0 },
+      heat: 0,
       ...ball,
     },
   };
