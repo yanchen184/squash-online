@@ -2,7 +2,7 @@
 
 用法：python scripts/art/dada/check.py   （有任何一項不過，結束碼 1）
 檢查：sheet 尺寸與幀表一致、每格腳底落在錨點 ±4 px、全角色色數 ≤ 24、像素對齊 4×4、
-      alpha 只有 0 或 255、10 個狀態都在。
+      alpha 只有 0 或 255、圖不碰格子左右上緣（沒被裁切）、10 個狀態都在。
 """
 from __future__ import annotations
 
@@ -57,6 +57,8 @@ def main() -> int:
             if not cell.any():
                 fails.append(f"{state}-{r['facing']}-{r['index']}: 空格")
                 continue
+            if cell[:, :PX].any() or cell[:, -PX:].any() or cell[:PX].any():
+                fails.append(f"{state}-{r['facing']}-{r['index']}: 圖碰到格子邊緣，可能被裁切")
             rows = np.nonzero(cell.any(axis=1))[0]
             bottom = rows.max()
             # 腳底那一列是 4 px 高的原生像素，錨點 y 落在這一列裡
