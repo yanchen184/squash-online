@@ -106,7 +106,7 @@
 
 ### Requirement: 打法體力係數
 
-`STAMINA_STYLES`（`src/sim/stamina.ts`）SHALL 依打法調整體力與步速；本機對戰依選角帶入（`src/game/characters.ts` 的 `localStyles`），線上對戰雙方都是 allround：
+`STAMINA_STYLES`（`src/sim/stamina.ts`）SHALL 依打法調整體力與步速；打法由場上兩邊選到的角色決定（`src/game/characters.ts` 的 `lineupStyles`）：本機對 AI 與練習用玩家與 AI 對手的角色，線上對戰由房間（`src/net/room.ts`）用兩個座位的角色建局，打法放在狀態快照裡給雙方：
 
 | 打法 | 角色 | 上限 | 最高速 | 跑步耗體 | 回復 | 重擊耗體 | 輕球耗體 |
 |---|---|---|---|---|---|---|---|
@@ -116,6 +116,11 @@
 | control | 吉米 | 100 | 1 | 1 | 1.12 | 1 | 0.88 |
 
 每項係數與全能型差距 SHALL 不超過 20%。
+
+#### Scenario: 開局體力照選到的角色
+
+- **WHEN** 線上房間座位 0 選小白、座位 1 選吉米，雙方準備開局
+- **THEN** 狀態快照裡兩位球員的 `style` 是 `power`、`control`（`tests/room.test.ts`），小白的體力上限是 115（`tests/characters.test.ts`）
 
 #### Scenario: 打法對打勝率
 
