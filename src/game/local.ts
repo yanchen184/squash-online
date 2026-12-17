@@ -11,6 +11,8 @@ export interface LocalOptions {
   readonly speed: number;
   /** A human-proxy AI plays the local player (used by automated tests). */
   readonly autopilot: boolean;
+  /** The human-proxy AI only suggests input (see `hint`); the player's own input still drives the match. Used by touch tests. */
+  readonly pilotHint?: boolean;
 }
 
 /** Changes the local player's input for one tick; `piloted` is true when the bits came from the autopilot. */
@@ -27,13 +29,15 @@ export class LocalSession implements Session {
   /** When false the opponent stands still (tutorial staging). */
   opponentActive = true;
   inputFilter: InputFilter | null = null;
+  /** Input bits the human-proxy AI chose for the last tick when `pilotHint` is on; 0 otherwise. */
+  hint = 0;
 
   constructor(private readonly opts: LocalOptions) {
     this.curr = createMatch({ mode: opts.mode, bestOf: opts.bestOf, seed: opts.seed, firstServer: 0 });
     this.prev = this.curr;
     this.clock = new TickClock(opts.speed);
     this.ai = createAi(opts.seed ^ 0x5bd1e995, opts.difficulty);
-    this.pilot = opts.autopilot ? createAi(opts.seed ^ 0x27d4eb2d, HUMAN_PROXY) : null;
+    this.pilot = opts.autopilot || opts.pilotHint ? createAi(opts.seed ^ 0x27d4eb2d, HUMAN_PROXY) : null;
   }
 
   get state(): MatchState {
@@ -41,7 +45,7 @@ export class LocalSession implements Session {
   }
 
   get piloted(): boolean {
-    return this.pilot !== null;
+    return this.opts.autopilot;
   }
 
   /** Replaces the state without blending from the old one (tutorial staging). */
@@ -54,8 +58,10 @@ export class LocalSession implements Session {
     const n = this.clock.advance(dtMs);
     const events: SimEvent[] = [];
     for (let i = 0; i < n; i++) {
-      const raw = this.pilot ? aiInput(viewFor(this.curr, 0), 0, this.pilot) : read();
-      const mine = this.inputFilter ? this.inputFilter(raw, this.curr, this.pilot !== null) : raw;
+      const piloted = this.opts.autopilot && this.pilot !== null;
+      if (this.opts.pilotHint && this.pilot) this.hint = aiInput(viewFor(this.curr, 0), 0, this.pilot);
+      const raw = piloted ? aiInput(viewFor(this.curr, 0), 0, this.pilot!) : read();
+      const mine = this.inputFilter ? this.inputFilter(raw, this.curr, piloted) : raw;
       const theirs = this.opts.mode === 'match' && this.opponentActive ? aiInput(viewFor(this.curr, 1), 1, this.ai) : 0;
       this.prev = this.curr;
       this.curr = step(this.curr, [mine, theirs]);

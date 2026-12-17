@@ -89,3 +89,36 @@ a.button[hidden], .stack[hidden], .error[hidden], .net[hidden], .net-banner[hidd
 .net-banner { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 14px;
   background: rgba(60, 24, 24, 0.85); backdrop-filter: blur(16px); font-weight: 600; text-align: center; width: max-content;
   max-width: calc(100vw - 32px); }
+html[data-scheme="touch"] [data-scheme="keys"], html:not([data-scheme="touch"]) [data-scheme="touch"] { display: none; }
+.touch { position: fixed; inset: 0; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.touch[hidden] { display: none; }
+.stick-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 62%; pointer-events: auto; touch-action: none; }
+.stick-base { position: absolute; left: calc(84px + env(safe-area-inset-left)); top: calc(100% - 96px - env(safe-area-inset-bottom));
+  width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%;
+  background: rgba(16, 20, 28, 0.32); border: 1.5px solid rgba(255, 255, 255, 0.28); backdrop-filter: blur(6px);
+  opacity: 0.7; transition: opacity 120ms ease-out; }
+.stick-base.active { opacity: 1; transition: none; }
+.stick-knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+  background: rgba(242, 244, 248, 0.82); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); will-change: transform; }
+.shot-pad { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 184px; height: 168px; pointer-events: none; }
+.shot-pad button { position: absolute; pointer-events: auto; touch-action: none; width: 60px; height: 60px; min-height: 0; padding: 0;
+  border-radius: 50%; font-size: 0.86rem; background: rgba(16, 20, 28, 0.5); border: 1.5px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(8px); transition: transform 80ms ease-out, background 80ms; }
+.shot-pad button.down { transform: scale(0.92); background: rgba(255, 255, 255, 0.3); transition: none; }
+.shot-pad .swing { right: 0; bottom: 0; width: 96px; height: 96px; font-size: 1.05rem; background: rgba(255, 210, 63, 0.88); color: #141821; border: 0; }
+.shot-pad .swing.down { background: #ffe58a; }
+.shot-pad [data-shot="lob"] { right: 18px; bottom: 106px; }
+.shot-pad [data-shot="drop"] { right: 104px; bottom: 74px; }
+.shot-pad [data-shot="cross"] { right: 118px; bottom: 0; }
+html[data-scheme="touch"] .coach { top: calc(64px + env(safe-area-inset-top)); bottom: auto; padding: 10px 14px; }
+html[data-scheme="touch"] .callcard { top: 44%; }
+html[data-scheme="touch"] .timing { top: 30%; }
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-scheme="touch"] .coach { width: min(300px, 40vw); font-size: 0.9rem; }
+  html[data-scheme="touch"] .coach h2 { font-size: 1.05rem; }
+  html[data-scheme="touch"] .callcard { top: 30%; }
+  html[data-scheme="touch"] .timing { top: 20%; }
+}
+@media (prefers-reduced-motion: reduce) { .shot-pad button, .stick-base { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .stick-base, .shot-pad button:not(.swing) { background: #1a1f2b; backdrop-filter: none; } }

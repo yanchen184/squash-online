@@ -1,7 +1,10 @@
 export interface Settings {
   /** Master volume, 0..1. */
   readonly volume: number;
-  readonly muted: boolean;
+  /** Sound effects on. */
+  readonly sfx: boolean;
+  /** Background music on. */
+  readonly music: boolean;
   /** Turns off hit-stop and camera shake. */
   readonly reduceMotion: boolean;
 }
@@ -9,10 +12,15 @@ export interface Settings {
 export const SETTINGS_KEY = 'wallrally.settings.v1';
 
 export function defaultSettings(prefersReducedMotion: boolean): Settings {
-  return { volume: 0.7, muted: false, reduceMotion: prefersReducedMotion };
+  return { volume: 0.7, sfx: true, music: true, reduceMotion: prefersReducedMotion };
 }
 
-/** Parses stored settings; any missing or invalid field falls back to `fallback`. */
+const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+
+/**
+ * Parses stored settings; any missing or invalid field falls back to `fallback`.
+ * Settings saved before the sound and music switches existed carry `muted`, which turns both off.
+ */
 export function parseSettings(raw: string | null, fallback: Settings): Settings {
   if (!raw) return fallback;
   let data: unknown;
@@ -24,9 +32,11 @@ export function parseSettings(raw: string | null, fallback: Settings): Settings 
   if (typeof data !== 'object' || data === null) return fallback;
   const o = data as Record<string, unknown>;
   const volume = typeof o.volume === 'number' && Number.isFinite(o.volume) ? Math.max(0, Math.min(1, o.volume)) : fallback.volume;
+  const legacyOn = o.muted === true ? false : undefined;
   return {
     volume,
-    muted: typeof o.muted === 'boolean' ? o.muted : fallback.muted,
-    reduceMotion: typeof o.reduceMotion === 'boolean' ? o.reduceMotion : fallback.reduceMotion,
+    sfx: flag(o.sfx, legacyOn ?? fallback.sfx),
+    music: flag(o.music, legacyOn ?? fallback.music),
+    reduceMotion: flag(o.reduceMotion, fallback.reduceMotion),
   };
 }

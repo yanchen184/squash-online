@@ -1,4 +1,5 @@
 import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT, IN_SWING } from '../sim/input';
+import type { InputSource } from './input';
 
 const KEY_BITS: Record<string, number> = {
   ArrowUp: IN_FORWARD,
@@ -17,7 +18,7 @@ const KEY_BITS: Record<string, number> = {
  * Keyboard state as input bits. A swing press is latched until the next read so a tap shorter than one
  * simulation tick still reaches the simulation.
  */
-export class Keyboard {
+export class Keyboard implements InputSource {
   private held = new Set<string>();
   private swingLatched = false;
   private readonly onDown = (e: KeyboardEvent): void => {

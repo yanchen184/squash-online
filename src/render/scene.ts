@@ -33,6 +33,8 @@ export class CourtScene {
   private shakeT = 0;
   /** When true, camera shake is off. */
   reduceMotion = false;
+  private size = { w: 1, h: 1 };
+  private bottomInset = 0;
   private readonly ball: THREE.Mesh;
   private readonly ballMat: THREE.MeshLambertMaterial;
   private readonly trail: THREE.Mesh[] = [];
@@ -139,11 +141,22 @@ export class CourtScene {
   }
 
   resize(w: number, h: number): void {
+    this.size = { w, h };
     this.renderer.setSize(w, h, false);
-    const aspect = w / Math.max(1, h);
+    const framed = Math.max(1, h - this.bottomInset);
+    const aspect = w / framed;
     this.camera.aspect = aspect;
     this.camera.fov = aspect >= 1.2 ? 50 : Math.min(82, 50 * (1.2 / aspect) ** 0.75);
+    if (this.bottomInset > 0) this.camera.setViewOffset(w, framed, 0, 0, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Frames the court in the top `h - px` pixels, so on-screen controls along the bottom edge leave it visible. */
+  setBottomInset(px: number): void {
+    if (px === this.bottomInset) return;
+    this.bottomInset = px;
+    this.resize(this.size.w, this.size.h);
   }
 
   /** Draws `curr`, blended from `prev` by alpha in [0,1]; `events` are the simulation events since the last frame. */
