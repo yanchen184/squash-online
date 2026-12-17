@@ -1,0 +1,223 @@
+import * as THREE from 'three';
+import { BALL_RADIUS, CENTER_X, COURT_L, REACH } from '../sim/constants';
+import { canHit, inReach } from '../sim/match';
+import type { MatchState, Side, SimEvent } from '../sim/types';
+import { buildCourt, disposeTree } from './court';
+import { type Palette } from './palettes';
+import { PlayerModel } from './player';
+
+const BALL_VISUAL_R = 0.095;
+const TRAIL = 6;
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+interface Flash {
+  mesh: THREE.Mesh;
+  life: number;
+}
+
+/** The 3D view of a match. Reads states only; never changes them. */
+export class CourtScene {
+  readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
+  private court: THREE.Group | null = null;
+  private readonly players: [PlayerModel, PlayerModel];
+  private readonly ball: THREE.Mesh;
+  private readonly ballMat: THREE.MeshLambertMaterial;
+  private readonly trail: THREE.Mesh[] = [];
+  private readonly trailPos: THREE.Vector3[] = [];
+  private readonly shadow: THREE.Mesh;
+  private readonly ring: THREE.Mesh;
+  private readonly ringMat: THREE.MeshBasicMaterial;
+  private readonly target: THREE.Mesh;
+  private readonly feeder: THREE.Mesh;
+  private readonly hemi: THREE.HemisphereLight;
+  private readonly sun: THREE.DirectionalLight;
+  private readonly flashes: Flash[] = [];
+  private palette: Palette;
+  private camX = CENTER_X;
+  private readonly shown = { x: [0, 0], z: [0, 0] };
+
+  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.palette = palette;
+    this.hemi = new THREE.HemisphereLight(palette.light, palette.ambient, 1.6);
+    this.sun = new THREE.DirectionalLight(palette.light, 1.4);
+    this.sun.position.set(2, 9, 7);
+    this.scene.add(this.hemi, this.sun);
+
+    this.players = [new PlayerModel(shirt), new PlayerModel(palette.opponentShirt)];
+    this.scene.add(this.players[0].root, this.players[1].root);
+
+    this.ballMat = new THREE.MeshLambertMaterial({ color: palette.ball, emissive: palette.ball, emissiveIntensity: 0.15 });
+    this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_VISUAL_R, 1), this.ballMat);
+    this.scene.add(this.ball);
+    for (let i = 0; i < TRAIL; i++) {
+      const m = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(BALL_VISUAL_R * (0.8 - i * 0.1), 0),
+        new THREE.MeshBasicMaterial({ color: palette.ball, transparent: true, opacity: 0.25 - i * 0.035, depthWrite: false }),
+      );
+      this.trail.push(m);
+      this.trailPos.push(new THREE.Vector3());
+      this.scene.add(m);
+    }
+
+    this.shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(BALL_VISUAL_R * 1.3, 16),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false }),
+    );
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.scene.add(this.shadow);
+
+    this.ringMat = new THREE.MeshBasicMaterial({ color: palette.ring, transparent: true, opacity: 0.55, depthWrite: false });
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(REACH - 0.05, REACH, 48), this.ringMat);
+    this.ring.rotation.x = -Math.PI / 2;
+    this.scene.add(this.ring);
+
+    this.target = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 0.06, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
+    );
+    this.target.visible = false;
+    this.scene.add(this.target);
+
+    this.feeder = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.4), new THREE.MeshLambertMaterial({ color: 0x334155, flatShading: true }));
+    this.feeder.position.set(CENTER_X, 0.35, 0.5);
+    this.scene.add(this.feeder);
+
+    this.setPalette(palette);
+  }
+
+  setPalette(p: Palette): void {
+    this.palette = p;
+    if (this.court) {
+      this.scene.remove(this.court);
+      disposeTree(this.court);
+    }
+    this.court = buildCourt(p);
+    this.scene.add(this.court);
+    this.scene.background = new THREE.Color(p.sky);
+    this.scene.fog = new THREE.Fog(p.sky, 22, 45);
+    this.hemi.color.setHex(p.light);
+    this.hemi.groundColor.setHex(p.ambient);
+    this.sun.color.setHex(p.light);
+    this.ballMat.color.setHex(p.ball);
+    this.ballMat.emissive.setHex(p.ball);
+    for (const t of this.trail) (t.material as THREE.MeshBasicMaterial).color.setHex(p.ball);
+    this.players[1].setShirt(p.opponentShirt);
+  }
+
+  setShirts(mine: number, viewer: Side): void {
+    this.players[viewer].setShirt(mine);
+    this.players[viewer === 0 ? 1 : 0].setShirt(this.palette.opponentShirt);
+  }
+
+  /** Tutorial marker on the floor; null hides it. */
+  setTarget(spot: { x: number; z: number } | null): void {
+    this.target.visible = spot !== null;
+    if (spot) this.target.position.set(spot.x, 0.03, spot.z);
+  }
+
+  resize(w: number, h: number): void {
+    this.renderer.setSize(w, h, false);
+    const aspect = w / Math.max(1, h);
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect >= 1.2 ? 50 : Math.min(82, 50 * (1.2 / aspect) ** 0.75);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Draws `curr`, blended from `prev` by alpha in [0,1]; `events` are the simulation events since the last frame. */
+  render(prev: MatchState, curr: MatchState, alpha: number, viewer: Side, dt: number, events: readonly SimEvent[]): void {
+    const t = Math.max(0, Math.min(1, alpha));
+    for (const side of [0, 1] as const) {
+      const a = prev.players[side];
+      const b = curr.players[side];
+      const model = this.players[side];
+      model.root.visible = b.active;
+      const x = lerp(a.x, b.x, t);
+      const z = lerp(a.z, b.z, t);
+      model.pose(x, z, Math.hypot(b.vx, b.vz), b.swingT, dt);
+      this.shown.x[side] = x;
+      this.shown.z[side] = z;
+    }
+
+    const teleport = Math.hypot(curr.ball.p.x - prev.ball.p.x, curr.ball.p.z - prev.ball.p.z) > 1.5;
+    const bx = teleport ? curr.ball.p.x : lerp(prev.ball.p.x, curr.ball.p.x, t);
+    const by = teleport ? curr.ball.p.y : lerp(prev.ball.p.y, curr.ball.p.y, t);
+    const bz = teleport ? curr.ball.p.z : lerp(prev.ball.p.z, curr.ball.p.z, t);
+    const ballVisible = curr.phase !== 'feed' && curr.phase !== 'matchover';
+    this.ball.visible = ballVisible;
+    this.ball.position.set(bx, Math.max(BALL_VISUAL_R, by + (BALL_VISUAL_R - BALL_RADIUS)), bz);
+    this.shadow.visible = ballVisible;
+    this.shadow.position.set(bx, 0.01, bz);
+    const hScale = 1 + by * 0.25;
+    this.shadow.scale.set(hScale, hScale, 1);
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.12, 0.45 - by * 0.07);
+    if (teleport) this.trailPos.forEach((p) => p.set(bx, by, bz));
+    for (let i = TRAIL - 1; i > 0; i--) this.trailPos[i]!.copy(this.trailPos[i - 1]!);
+    this.trailPos[0]!.copy(this.ball.position);
+    this.trail.forEach((m, i) => {
+      m.visible = ballVisible && curr.phase === 'rally';
+      m.position.copy(this.trailPos[Math.min(TRAIL - 1, i + 1)]!);
+    });
+
+    const me = curr.players[viewer];
+    this.ring.visible = me.active;
+    this.ring.position.set(this.shown.x[viewer]!, 0.012, this.shown.z[viewer]!);
+    const ready = canHit(curr, viewer) && inReach(me, curr.ball);
+    this.ringMat.color.setHex(ready ? this.palette.ringActive : this.palette.ring);
+    this.ringMat.opacity = ready ? 0.85 : 0.45;
+
+    this.feeder.visible = curr.mode === 'practice';
+    if (this.target.visible) this.target.rotation.y += dt * 1.5;
+
+    for (const e of events) {
+      if (e.type === 'hit') this.flash(bx, by, bz, 0xffffff);
+      else if (e.type === 'wall' && e.wall === 'front') this.flash(bx, by, 0.03, this.palette.line);
+    }
+    this.tickFlashes(dt);
+
+    const px = this.shown.x[viewer]!;
+    this.camX += (CENTER_X + (px - CENTER_X) * 0.45 - this.camX) * Math.min(1, dt * 4);
+    const portrait = this.camera.aspect < 1.2;
+    this.camera.position.set(this.camX, portrait ? 6.2 : 5.1, COURT_L + (portrait ? 4.6 : 3.9));
+    this.camera.lookAt(CENTER_X + (this.camX - CENTER_X) * 0.5, 0.9, portrait ? 3.6 : 3.2);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private flash(x: number, y: number, z: number, color: number): void {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.06, 0.12, 20),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    mesh.position.set(x, y, z);
+    if (z < 0.1) mesh.rotation.set(0, 0, 0);
+    else mesh.lookAt(this.camera.position);
+    this.scene.add(mesh);
+    this.flashes.push({ mesh, life: 0.3 });
+  }
+
+  private tickFlashes(dt: number): void {
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      const f = this.flashes[i]!;
+      f.life -= dt;
+      const k = 1 - f.life / 0.3;
+      f.mesh.scale.setScalar(1 + k * 3);
+      (f.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 * (1 - k));
+      if (f.life <= 0) {
+        this.scene.remove(f.mesh);
+        disposeTree(f.mesh);
+        this.flashes.splice(i, 1);
+      }
+    }
+  }
+
+  dispose(): void {
+    if (this.court) disposeTree(this.court);
+    this.renderer.dispose();
+  }
+}
