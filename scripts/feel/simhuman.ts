@@ -2,6 +2,7 @@ import { aiInput, createAi, predictIntercept, viewFor, type Difficulty } from '.
 import {
   CENTER_X, DIVE_MAX_Y, DIVE_REACH, LUNGE_MAX_Y, LUNGE_REACH, REACH_MIN_Y, SWING_SWEET, TICK_RATE,
 } from '../../src/sim/constants';
+import { T_SPOT } from '../../src/sim/court';
 import { createMatch, step } from '../../src/sim/match';
 import { Rng } from '../../src/sim/rng';
 import type { ShotKey } from '../../src/sim/input';
@@ -254,6 +255,8 @@ export function playHuman(o: HumanRunOptions): HumanReport {
   let legalReturns = 0;
   let turnLosses = 0;
   let turn: Turn | null = null;
+  /** After its own shot the person taps the T once, a reaction time later, to recover and rest. */
+  let recover: { shot: number; at: number } | null = null;
   let serveAt = -1;
   let serveReleased = false;
   let tick = 0;
@@ -315,6 +318,11 @@ export function playHuman(o: HumanRunOptions): HumanReport {
           turn.released = true;
         }
       }
+    } else if (s.phase === 'rally' && s.ball.lastHitter === me) {
+      if (!recover || recover.shot !== s.shotsThisRally) {
+        recover = { shot: s.shotsThisRally, at: tick + Math.round(rng.range(model.reaction[0], model.reaction[1])) };
+      }
+      if (tick === recover.at) controls.moveTo({ x: T_SPOT.x + rng.range(-model.tapErr, model.tapErr), z: T_SPOT.z + rng.range(-model.tapErr, model.tapErr) });
     }
     if (s.phase !== 'serve') {
       serveAt = -1;

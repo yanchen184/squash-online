@@ -1,4 +1,5 @@
-import { CENTER_X, PLAYER_RADIUS, PLAYER_SPEED, REACH, TICK_RATE } from './constants';
+import { CENTER_X, PLAYER_RADIUS, REACH, TICK_RATE } from './constants';
+import { topSpeed } from './stamina';
 import { predictIntercept, viewFor } from './ai';
 import { other } from './court';
 import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT } from './input';
@@ -110,6 +111,6 @@ function canReach(striker: Player, intercept: { k: number; ball: Vec3 } | null, 
   if (reachFor(striker, ball) !== null) return true;
   if (!intercept) return false;
   const run = Math.max(0, dist(striker, intercept.ball) - REACH * 0.55);
-  const ticksNeeded = (run / PLAYER_SPEED) * TICK_RATE;
+  const ticksNeeded = (run / topSpeed(striker.style, striker.stamina)) * TICK_RATE;
   return ticksNeeded <= intercept.k + REACH_SLACK;
 }
