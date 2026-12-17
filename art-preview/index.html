@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>迴牆對決｜素材預覽</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="../src/art/preview/preview.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <canvas id="scene" aria-label="球場預覽"></canvas>
+      <div class="hud" id="hud" aria-live="polite"></div>
+      <div class="loading" id="loading">載入素材中…</div>
+    </main>
+    <aside class="panel">
+      <header>
+        <h1>迴牆對決 <span>素材預覽</span></h1>
+      </header>
+
+      <section class="controls">
+        <label>球員<select id="player"></select></label>
+        <label>球衣<select id="kit"></select></label>
+        <label>動作<select id="state"></select></label>
+        <label>朝向<select id="facing"></select></label>
+        <label>球場<select id="court"></select></label>
+        <label>移動速度 <output id="speedOut"></output>
+          <input id="speed" type="range" min="0" max="8" step="0.5" value="5" />
+        </label>
+        <div class="buttons">
+          <button id="prev" title="上一幀（←）">◀ 上一幀</button>
+          <button id="play" title="播放／暫停（空白鍵）">暫停</button>
+          <button id="next" title="下一幀（→）">下一幀 ▶</button>
+        </div>
+        <div class="toggles">
+          <label class="check"><input id="demo" type="checkbox" checked />示範回合（球、特效、對手）</label>
+          <label class="check"><input id="reduced" type="checkbox" />減少動態（關閉鏡頭震動）</label>
+        </div>
+      </section>
+
+      <section class="frame">
+        <div class="frame-head">
+          <strong id="frameLabel">—</strong>
+          <span id="frameMeta"></span>
+        </div>
+        <canvas id="frameView" width="352" height="320"></canvas>
+        <canvas id="strip" width="352" height="64"></canvas>
+      </section>
+
+      <section class="assets">
+        <div class="frame-head"><strong>已載入圖檔</strong><span id="assetTotal"></span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>檔案</th><th>尺寸</th><th>大小</th><th>載入</th></tr></thead>
+            <tbody id="assetRows"></tbody>
+          </table>
+        </div>
+        <p class="first-paint" id="firstPaint"></p>
+      </section>
+    </aside>
+    <script type="module" src="../src/art/preview/main.ts"></script>
+  </body>
+</html>

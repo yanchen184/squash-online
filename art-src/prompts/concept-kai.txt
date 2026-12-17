@@ -1,0 +1,7 @@
+Use your built-in image generation tool to create ONE image, then copy the resulting PNG to art-src/raw/concept-kai.png (relative to the current directory). Do not write any code, do not edit other files.
+
+Image: character design reference sheet for an ORIGINAL squash player named "Kai" for the browser game "Rebound Duel" (迴牆對決). Landscape 1536x1024.
+Style: clean stylized cel-shaded game art, bold dark-navy outlines (#1B2238), two-tone shading, slightly chunky athletic proportions (about 5.5 heads tall), bright readable colors, no photorealism. Not resembling any existing game character.
+Kai: young man, short spiky black hair, warm tan skin, teal jersey (#19B5A5) with a single white diagonal stripe, white shorts, orange headband (#FF8A1E), white socks, teal-and-white court shoes. Holds a squash racket in his RIGHT hand: long thin frame, small rounded head, orange frame (#FF8A1E) with light string grid clearly visible, black grip.
+Layout: four full-body views in one row, evenly spaced, same scale, feet on one baseline: (1) back view, (2) front view, (3) left side view, (4) right side view. Neutral ready stance, racket up.
+Background: solid flat pure green #00FF00 everywhere, no floor, no shadow, no gradient, no text, no labels, no grid lines.
