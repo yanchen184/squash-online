@@ -53,14 +53,43 @@
 - **WHEN** 發球階段開始後 8 秒發球者都沒揮拍
 - **THEN** 系統自動發出一般發球
 
-### Requirement: 球員碰撞（簡化，待確認）
+### Requirement: 球員碰撞
 
-兩名球員 SHALL 互相推開、不可重疊；本作不判 let 與 stroke（阻擋重打與阻擋判分），回合照常繼續。此簡化為「待確認」，正式壁球規則的 let/stroke 判定尚未決定是否加入。
+兩名球員 SHALL 互相推開、不可重疊；碰撞本身不中斷回合，是否重打由「干擾判定」決定。
 
 #### Scenario: 球員相撞
 
 - **WHEN** 兩名球員中心距離小於 0.68 m
-- **THEN** 兩人各被推開一半的重疊距離，不中斷回合、不判 let 或 stroke
+- **THEN** 兩人各被推開一半的重疊距離
+
+### Requirement: 干擾判定（let／stroke／no let）
+
+比賽回合中，輪到回擊的一方（擊球者）與對手中心距離小於 0.85 m（`SWING_SPACE`），且擊球者往球的方向移動時被擋住、或開始揮拍時對手在揮拍空間內，系統 SHALL 自動判定一次（每拍最多一次），依序：擊球者本來就救不到球 → no let（`unreachable`）；對手正以至少 1.2 m/s 遠離擊球者 → no let（`cleared`）；對手站在擊球點到前牆的直線或斜線上（距離小於球員半徑加 0.15 m）→ stroke（`onShotLine`），擊球者得分；其餘 → let，這分重打，原因為 `blockedPath` 或 `swingSpace`。判定發出 `decision` 事件，畫面以裁判卡顯示標題與一句說明。實作在 `src/sim/interference.ts` 的 `judgeInterference`。
+
+#### Scenario: 擋住到球路線
+
+- **WHEN** 擊球者往球移動時撞上沒有在讓開的對手，對手不在擊球線上，且擊球者救得到球
+- **THEN** 判 let（`blockedPath`），這分由同一發球方重發，裁判卡顯示「Let 重打」
+
+#### Scenario: 揮拍空間不足
+
+- **WHEN** 擊球者開始揮拍時對手在 0.85 m 內，對手不在擊球線上
+- **THEN** 判 let（`swingSpace`）
+
+#### Scenario: 站在擊球線上
+
+- **WHEN** 干擾發生且對手站在擊球點到前牆的直線或斜線上
+- **THEN** 判 stroke，擊球者得分，裁判卡顯示「Stroke 判得分」
+
+#### Scenario: 已盡力讓開
+
+- **WHEN** 干擾發生但對手正以至少 1.2 m/s 遠離擊球者
+- **THEN** 判 no let（`cleared`），回合繼續
+
+#### Scenario: 救不到的球
+
+- **WHEN** 干擾發生但擊球者在球到達前（容許 10 tick）跑不到擊球點
+- **THEN** 判 no let（`unreachable`），回合繼續
 
 ### Requirement: 確定性
 

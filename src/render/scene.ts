@@ -5,7 +5,8 @@ import { canHit, inReach } from '../sim/match';
 import type { MatchState, Side, SimEvent } from '../sim/types';
 import { buildCourt, disposeTree } from './court';
 import { type Palette } from './palettes';
-import { PlayerModel } from './player';
+import { PlayerModel, type PlayerFactory, type PlayerRenderer } from './player';
+import { predictLanding } from '../game/feel';
 
 const BALL_VISUAL_R = 0.095;
 const TRAIL = 6;
@@ -25,7 +26,13 @@ export class CourtScene {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
   private court: THREE.Group | null = null;
-  private readonly players: [PlayerModel, PlayerModel];
+  private readonly players: [PlayerRenderer, PlayerRenderer];
+  private readonly landing: THREE.Mesh;
+  private landingSpot: { x: number; z: number } | null = null;
+  private shakeAmp = 0;
+  private shakeT = 0;
+  /** When true, camera shake is off. */
+  reduceMotion = false;
   private readonly ball: THREE.Mesh;
   private readonly ballMat: THREE.MeshLambertMaterial;
   private readonly trail: THREE.Mesh[] = [];
@@ -42,7 +49,7 @@ export class CourtScene {
   private camX = CENTER_X;
   private readonly shown = { x: [0, 0], z: [0, 0] };
 
-  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number) {
+  constructor(canvas: HTMLCanvasElement, palette: Palette, shirt: number, makePlayer: PlayerFactory = (c) => new PlayerModel(c)) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.palette = palette;
@@ -51,7 +58,7 @@ export class CourtScene {
     this.sun.position.set(2, 9, 7);
     this.scene.add(this.hemi, this.sun);
 
-    this.players = [new PlayerModel(shirt), new PlayerModel(palette.opponentShirt)];
+    this.players = [makePlayer(shirt), makePlayer(palette.opponentShirt)];
     this.scene.add(this.players[0].root, this.players[1].root);
 
     this.ballMat = new THREE.MeshLambertMaterial({ color: palette.ball, emissive: palette.ball, emissiveIntensity: 0.15 });
@@ -79,9 +86,17 @@ export class CourtScene {
     this.ring.rotation.x = -Math.PI / 2;
     this.scene.add(this.ring);
 
+    this.landing = new THREE.Mesh(
+      new THREE.RingGeometry(0.16, 0.24, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, depthWrite: false }),
+    );
+    this.landing.rotation.x = -Math.PI / 2;
+    this.landing.visible = false;
+    this.scene.add(this.landing);
+
     this.target = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 0.06, 24, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
     );
     this.target.visible = false;
     this.scene.add(this.target);
@@ -176,6 +191,13 @@ export class CourtScene {
     this.feeder.visible = curr.mode === 'practice';
     if (this.target.visible) this.target.rotation.y += dt * 1.5;
 
+    if (events.some((e) => e.type === 'hit' || e.type === 'wall' || e.type === 'floor') || (ballVisible && !this.landingSpot && curr.phase === 'rally')) {
+      this.landingSpot = curr.phase === 'rally' && curr.ball.floorBounces === 0 ? predictLanding(curr.ball) : null;
+    }
+    if (curr.phase !== 'rally') this.landingSpot = null;
+    this.landing.visible = this.landingSpot !== null && ballVisible;
+    if (this.landingSpot) this.landing.position.set(this.landingSpot.x, 0.015, this.landingSpot.z);
+
     for (const e of events) {
       if (e.type === 'hit') this.flash(bx, by, bz, 0xffffff);
       else if (e.type === 'wall' && e.wall === 'front') this.flash(bx, by, 0.03, this.palette.line);
@@ -186,8 +208,19 @@ export class CourtScene {
     this.camX += (CENTER_X + (px - CENTER_X) * 0.45 - this.camX) * Math.min(1, dt * 4);
     const portrait = this.camera.aspect < 1.2;
     this.camera.position.set(this.camX, portrait ? 6.2 : 5.1, COURT_L + (portrait ? 4.6 : 3.9));
+    if (this.shakeAmp > 0.001 && !this.reduceMotion) {
+      this.shakeT += dt * 60;
+      this.camera.position.x += Math.sin(this.shakeT * 1.7) * this.shakeAmp;
+      this.camera.position.y += Math.cos(this.shakeT * 2.3) * this.shakeAmp * 0.6;
+    }
+    this.shakeAmp *= Math.exp(-dt * 14);
     this.camera.lookAt(CENTER_X + (this.camX - CENTER_X) * 0.5, 0.9, portrait ? 3.6 : 3.2);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Light camera shake, `amount` in metres; ignored while `reduceMotion` is on. */
+  shake(amount: number): void {
+    if (!this.reduceMotion) this.shakeAmp = Math.max(this.shakeAmp, amount);
   }
 
   private flash(x: number, y: number, z: number, color: number): void {

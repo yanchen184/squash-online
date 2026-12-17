@@ -143,7 +143,7 @@ export function ticksUntilReach(view: CourtView, pos: { x: number; z: number }, 
   return -1;
 }
 
-function moveBits(from: { x: number; z: number }, to: { x: number; z: number }, dead: number): number {
+export function moveBits(from: { x: number; z: number }, to: { x: number; z: number }, dead: number): number {
   let bits = 0;
   if (to.x - from.x > dead) bits |= IN_RIGHT;
   else if (from.x - to.x > dead) bits |= IN_LEFT;
