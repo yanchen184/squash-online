@@ -1,0 +1,14 @@
+Image: landscape 1536x1024 pixel-art animation sprite sheet, 8 frames of one character for a squash game.
+The attached image is the character design reference sheet: copy the character exactly but redraw him as pixel art.
+
+Character: Bao-Bo, a slim, light, wiry young East Asian man (the SPEED player of a squash game): messy black short hair with a loose fringe over the forehead, thin ROUND gold wire-frame glasses he always wears, calm narrow eyes, light warm skin. Light heather-grey zip-up track jacket (#B9BEC7) zipped to mid chest, sleeves pushed to the elbows, neon-lime (#B6F23A) piping on the shoulders and zipper; dark charcoal shorts (#2E323A); white socks; lime-and-grey court shoes. He holds a squash racket in his RIGHT hand: long thin neon-lime frame, small rounded head, black grip. Match the face, hair, glasses, outfit and colours of the attached reference sheet.
+View: BACK VIEW, slightly three-quarter: we see his back and the back of his head in every frame, he faces away from the viewer toward a wall. His racket hand (his right hand) is on the RIGHT side of the image.
+Animation 'dejected' (frames 1-8): dejected loop after losing a point, slumped shoulders, head down, racket hanging low in the right hand. 1 head bowed, 2 sigh, shoulders drop, 3 head lower, 4 free hand on the hip, 5 shaking head slightly, 6 looking down at the floor, 7 sigh again, 8 head bowed. Slow, small movements.
+
+Art rules (follow exactly):
+- Crisp retro PIXEL ART sprite sheet (16-bit era game sprite). Clear chunky pixel grid, every art pixel the same size, a standing figure is only about 72 art pixels tall. No blur, no anti-aliasing, no gradients, no dithering noise, no 3D look.
+- Every figure has a 1-pixel very dark plum outline (#1B1626). Light from the upper left. Few flat colours, 2-3 shades per material. Proportions: about 4.5 heads tall (slightly chunky but not chibi).
+- The background is ONE flat solid magenta (#FF00FF) everywhere. No floor, no shadows, no grid lines, no frames, no text, no numbers, no labels, no speed lines, no effects.
+- The SAME character with the SAME outfit, colours and proportions in every frame. Every frame drawn at exactly the same scale; a standing pose fills about 70% of its cell height.
+- Exactly 8 frames laid out in a strict grid of 4 columns and 2 rows, read left to right then top to bottom. Each frame centred in its own cell with generous empty magenta space around it, nothing ever overlaps or touches another frame (keep the racket inside its own cell). The feet of every grounded frame sit on the same baseline near the bottom of its cell.
+- Every hand holding the racket grips the handle; arms connect at the shoulders; no extra limbs.
