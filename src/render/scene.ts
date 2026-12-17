@@ -377,7 +377,8 @@ export class CourtScene {
   }
 
   private setBackLine(ballZ: number): void {
-    const line = this.court?.getObjectByName('line:back-out');
+    const court = this.art.ready ? this.art.current?.backWall : this.court;
+    const line = court?.getObjectByName('line:back-out');
     if (!(line instanceof THREE.Mesh)) return;
     const backMark = this.marks.some((m) => m.obj.userData.wall === 'back');
     (line.material as THREE.MeshBasicMaterial).opacity = backMark ? 1 : backLineOpacity(ballZ);

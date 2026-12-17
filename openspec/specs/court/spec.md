@@ -78,7 +78,7 @@
 
 ### Requirement: 後牆玻璃與後牆出界線的呈現
 
-預設鏡頭在後牆後方。後牆 SHALL 畫成高 2.8 m（`GLASS_H`）的半透明玻璃面，兩側有直立邊框、頂端有橫框（`src/render/court.ts`），讓後牆出界線看得出是在牆面上、不是地板線；左右側牆斜線 SHALL 在後牆邊框處收尾於 2.13 m。後牆出界線平時以透明度 0.3（`BACK_LINE_DIM`）淡化顯示，球距後牆 3 m 內逐漸變亮，距後牆 1 m 內全亮（`backLineOpacity`）；後牆出界標記顯示期間該線全亮（`src/render/scene.ts`）。
+預設鏡頭在後牆後方。後牆 SHALL 畫成高 2.8 m（`GLASS_H`）的半透明玻璃面，兩側有直立邊框、頂端有橫框（`src/render/court.ts`），讓後牆出界線看得出是在牆面上、不是地板線。美術球場（`src/art/court/buildCourt.ts`）的後牆同樣保留顯示：高 2.6 m 的玻璃面、頂端橫框與兩側立柱（`back-post`），後牆出界線命名為 `line:back-out` 並使用獨立的透明材質；左右側牆斜線 SHALL 在後牆邊框處收尾於 2.13 m。後牆出界線平時以透明度 0.3（`BACK_LINE_DIM`）淡化顯示，球距後牆 3 m 內逐漸變亮，距後牆 1 m 內全亮（`backLineOpacity`）；後牆出界標記顯示期間該線全亮（`src/render/scene.ts`）。
 
 #### Scenario: 預設視角
 

@@ -14,7 +14,7 @@ export interface CourtScene {
   particles: Particles;
   trail: BallTrail;
   shake: CameraShake;
-  /** 後牆、後牆上緣框與後牆出界線；鏡頭放在後牆外時可整組隱藏 */
+  /** 後牆玻璃、上緣框、兩側立柱與後牆出界線（line:back-out） */
   backWall: THREE.Group;
   /** 本球場載入的圖檔（尺寸、位元組、載入毫秒） */
   images: LoadedImage[];
@@ -34,7 +34,7 @@ function flatMaterial(color: number): THREE.MeshBasicMaterial {
 }
 
 /** 在 group 內畫一條細長矩形（線條），a→b 兩端點，貼著 normal 方向的面 */
-function stripe(group: THREE.Group, a: THREE.Vector3, b: THREE.Vector3, normal: THREE.Vector3, width: number, material: THREE.Material): void {
+function stripe(group: THREE.Group, a: THREE.Vector3, b: THREE.Vector3, normal: THREE.Vector3, width: number, material: THREE.Material): THREE.Mesh {
   const dir = b.clone().sub(a);
   const length = dir.length();
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, width), material);
@@ -45,6 +45,7 @@ function stripe(group: THREE.Group, a: THREE.Vector3, b: THREE.Vector3, normal: 
   const yAxis = zAxis.clone().cross(xAxis).normalize();
   mesh.setRotationFromMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
   group.add(mesh);
+  return mesh;
 }
 
 function addLines(group: THREE.Group, backWall: THREE.Group, theme: CourtTheme): void {
@@ -73,7 +74,10 @@ function addLines(group: THREE.Group, backWall: THREE.Group, theme: CourtTheme):
     const normal = new THREE.Vector3(-side, 0, 0);
     stripe(group, new THREE.Vector3(side * HALF, COURT.FRONT_OUT, 0), new THREE.Vector3(side * HALF, COURT.BACK_OUT, L), normal, lw, line);
   }
-  stripe(backWall, new THREE.Vector3(-HALF, COURT.BACK_OUT, L), new THREE.Vector3(HALF, COURT.BACK_OUT, L), new THREE.Vector3(0, 0, -1), lw, line);
+  const backLine = new THREE.MeshBasicMaterial({ color: theme.lineColor, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+  const back = stripe(backWall, new THREE.Vector3(-HALF, COURT.BACK_OUT, L), new THREE.Vector3(HALF, COURT.BACK_OUT, L), new THREE.Vector3(0, 0, -1), lw, backLine);
+  back.name = 'line:back-out';
+  back.renderOrder = 3;
 }
 
 function glassMaterial(theme: CourtTheme): THREE.MeshPhysicalMaterial {
@@ -113,6 +117,17 @@ function addWalls(group: THREE.Group, backWall: THREE.Group, theme: CourtTheme, 
       rail.rotation.y = wall.rotY;
       parent.add(rail);
     }
+    if (wall.key === 'back') addBackPosts(backWall, wall.h, frame);
+  }
+}
+
+/** 後牆兩側立柱，與上緣框一起標出後牆玻璃的範圍 */
+function addBackPosts(backWall: THREE.Group, height: number, frame: THREE.Material): void {
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, height, 0.05), frame);
+    post.name = 'back-post';
+    post.position.set(side * HALF, height / 2, L);
+    backWall.add(post);
   }
 }
 
