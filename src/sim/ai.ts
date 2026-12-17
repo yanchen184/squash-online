@@ -28,6 +28,12 @@ export const AI_PROFILES: Record<Difficulty, AiProfile> = {
   hard: { reaction: 8, noise: 0.14, duty: 0.86, timingErr: 3.2, tactics: 0.85 },
 };
 
+/**
+ * Stand-in for a casual human player in tests and the e2e autopilot: fixed 14-tick (233 ms) reaction,
+ * average footwork and timing, mostly plain drives.
+ */
+export const HUMAN_PROXY: AiProfile = { reaction: 14, noise: 0.3, duty: 0.8, timingErr: 4.6, tactics: 0.3 };
+
 /** Exactly what a person watching the court can see: positions, the ball's flight, who hit last, bounces. */
 export interface CourtView {
   phase: Phase;
@@ -146,6 +152,19 @@ function moveBits(from: { x: number; z: number }, to: { x: number; z: number }, 
   return bits;
 }
 
+/** Opponent closer than this while it is their turn: step away from them instead of walking to the T. */
+export const CLEAR_RADIUS = 1.8;
+
+/** Where to walk while the opponent plays: the T, or straight away from the opponent when crowding them. */
+function clearSpot(view: CourtView): { x: number; z: number } {
+  if (!view.opp.active) return T_SPOT;
+  const dx = view.me.x - view.opp.x;
+  const dz = view.me.z - view.opp.z;
+  const d = Math.hypot(dx, dz);
+  if (d >= CLEAR_RADIUS || d < 1e-6) return T_SPOT;
+  return { x: view.me.x + (dx / d) * 1.5, z: view.me.z + (dz / d) * 1.5 };
+}
+
 function chooseShot(view: CourtView, mem: AiMemory): number {
   const r = mem.rng.next();
   const nearWall = view.me.x < BOAST_ZONE || view.me.x > COURT_W - BOAST_ZONE;
@@ -207,7 +226,7 @@ export function aiInput(view: CourtView, side: Side, mem: AiMemory): number {
     mem.seenHitter = 2;
     mem.pressed = false;
     if (mem.rng.next() > mem.profile.duty) return 0;
-    return moveBits(view.me, T_SPOT, 0.25);
+    return moveBits(view.me, clearSpot(view), 0.25);
   }
 
   // A new shot to answer: wait the reaction time, then commit to a plan with this shot's errors.
