@@ -13,6 +13,7 @@ import { isWeather, resolveWeather, WEATHER_LABELS, type WeatherId } from './gam
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
 import { SimpleControls, type PullCue, type SimpleView } from './game/simple';
+import { PauseGate } from './game/pausegate';
 import { PullLog } from './game/pulllog';
 import { loadTune } from './game/pulltune';
 import { mountTunePanel } from './game/tunepanel';
@@ -470,7 +471,12 @@ document.querySelectorAll<HTMLButtonElement>('[data-start]').forEach((b) =>
   b.addEventListener('click', () => (b.dataset.start === 'tutorial' ? startTutorial() : startPractice())),
 );
 document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', toMenu));
-$('#pause-btn').addEventListener('click', () => setPaused(true));
+const pauseGate = new PauseGate(() => simple.info.touching);
+window.addEventListener('pointerdown', (e) => {
+  const onButton = e.target instanceof Node && pauseBtn.contains(e.target);
+  pauseGate.press(e.clientX, e.clientY, onButton ? pauseBtn.getBoundingClientRect() : null);
+}, { capture: true });
+pauseBtn.addEventListener('click', (e) => { if (pauseGate.click(e.detail === 0)) setPaused(true); });
 $('#resume').addEventListener('click', () => setPaused(false));
 $('#restart').addEventListener('click', restart);
 $('#rematch').addEventListener('click', rematch);
@@ -553,7 +559,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' || !run || !$('#result').hidden || !$('#tutorial-done').hidden) return;
   setPaused(!paused);
 });
-window.addEventListener('blur', () => { if (run && !paused && !hud.hidden) setPaused(true); });
+function autoPause(): void {
+  if (run && !paused && !hud.hidden) setPaused(true);
+}
+/** Touch play pauses only when the page is hidden; a window blur alone pauses keyboard play. */
+window.addEventListener('blur', () => { if (scheme !== 'touch') autoPause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
 window.addEventListener('resize', () => {
   scene.resize(window.innerWidth, window.innerHeight);
   layoutTouch();
