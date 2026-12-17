@@ -1,23 +1,58 @@
 import { describe, expect, it } from 'vitest';
-import { selfPlay } from '../scripts/selfplay';
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { selfPlay, type SelfPlayReport } from '../scripts/selfplay';
+import { AI_PROFILES, HUMAN_PROXY, type Difficulty } from '../src/sim/ai';
 
-describe('AI self-play (200 rallies)', () => {
-  it('normal vs normal produces exchanges of a fun length with a mix of shots', () => {
-    const r = selfPlay(200, 'normal', 'normal');
-    console.info('selfplay normal/normal', JSON.stringify(r));
-    expect(r.rallies).toBe(200);
-    expect(r.avgShots).toBeGreaterThan(4);
-    expect(r.avgShots).toBeLessThan(12);
-    expect(r.errorRate).toBeGreaterThan(0.1);
-    expect(r.errorRate).toBeLessThan(0.45);
+const RALLIES = 300;
+const LEVELS: Difficulty[] = ['easy', 'normal', 'hard'];
+
+describe('AI difficulty parameters', () => {
+  it('get stricter from easy to hard on every axis', () => {
+    const [e, n, h] = LEVELS.map((d) => AI_PROFILES[d]);
+    expect(e.reaction).toBeGreaterThan(n.reaction);
+    expect(n.reaction).toBeGreaterThan(h.reaction);
+    expect(e.noise).toBeGreaterThan(n.noise);
+    expect(n.noise).toBeGreaterThan(h.noise);
+    expect(e.timingErr).toBeGreaterThan(n.timingErr);
+    expect(n.timingErr).toBeGreaterThan(h.timingErr);
+    expect(e.duty).toBeLessThan(n.duty);
+    expect(n.duty).toBeLessThan(h.duty);
+    expect(e.tactics).toBeLessThan(n.tactics);
+    expect(n.tactics).toBeLessThan(h.tactics);
+  });
+
+  it('human proxy has a fixed reaction between normal and easy', () => {
+    expect(HUMAN_PROXY.reaction).toBeGreaterThan(AI_PROFILES.normal.reaction);
+    expect(HUMAN_PROXY.reaction).toBeLessThan(AI_PROFILES.easy.reaction);
+  });
+});
+
+describe(`human proxy vs each difficulty (${RALLIES} rallies)`, () => {
+  const reports = new Map<Difficulty, SelfPlayReport>();
+  const report = (d: Difficulty): SelfPlayReport => {
+    if (!reports.has(d)) reports.set(d, selfPlay(RALLIES, HUMAN_PROXY, d));
+    return reports.get(d)!;
+  };
+
+  it('normal averages 5–10 shots per point with every shot type in use', () => {
+    const r = report('normal');
+    expect(r.rallies).toBe(RALLIES);
+    expect(r.avgShots).toBeGreaterThanOrEqual(5);
+    expect(r.avgShots).toBeLessThanOrEqual(10);
     for (const shot of ['drive', 'cross', 'drop', 'lob', 'boast'] as const) expect(r.shotMix[shot]).toBeGreaterThan(20);
   });
 
-  it('harder AI keeps the ball in play longer than easier AI', () => {
-    const easy = selfPlay(200, 'easy', 'easy');
-    const hard = selfPlay(200, 'hard', 'hard');
-    console.info('selfplay easy/easy', JSON.stringify(easy));
-    console.info('selfplay hard/hard', JSON.stringify(hard));
-    expect(hard.avgShots).toBeGreaterThan(easy.avgShots);
+  it('the proxy wins fewer points as the AI gets harder, and rallies get longer', () => {
+    const [e, n, h] = LEVELS.map(report);
+    expect(e.won[0]).toBeGreaterThan(n.won[0]);
+    expect(n.won[0]).toBeGreaterThan(h.won[0]);
+    expect(h.avgShots).toBeGreaterThan(e.avgShots);
+    mkdirSync('tmp', { recursive: true });
+    const rows = LEVELS.map((d, i) => {
+      const r = [e, n, h][i];
+      const pct = ((r.won[1] / r.rallies) * 100).toFixed(1);
+      return `| ${d} | ${r.avgShots.toFixed(2)} | ${r.longest} | ${r.won[0]}:${r.won[1]} | ${pct}% | ${(r.errorRate * 100).toFixed(0)}% | ${r.calls.let}/${r.calls.stroke}/${r.calls.noLet} |`;
+    });
+    appendFileSync('tmp/ai-metrics.md', ['| 難度 | 平均拍數 | 最長 | 分數 代理:AI | AI 得分率 | 失誤收尾 | let/stroke/no let |', '|---|---|---|---|---|---|---|', ...rows, ''].join('\n'));
   });
 });

@@ -3,29 +3,77 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>迴牆對決 WallRally · 灰盒</title>
+  <title>迴牆對決 WallRally</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <canvas id="court" aria-label="壁球場"></canvas>
+
   <div id="hud" class="hud" hidden>
     <div class="score" data-testid="score"></div>
-    <button id="quit" class="pill" type="button">選單</button>
+    <button id="pause-btn" class="pill" type="button" aria-label="暫停">暫停</button>
   </div>
+
+  <section id="coach" class="coach" data-testid="tutorial" hidden>
+    <div class="coach-head"><span id="coach-step" class="step"></span><button id="coach-skip" class="link" type="button">跳過這段</button></div>
+    <h2 id="coach-title"></h2>
+    <p id="coach-text" class="instr"></p>
+    <p id="coach-progress" class="prog" data-testid="tutorial-progress"></p>
+  </section>
+
+  <div id="callcard" class="callcard" data-testid="call" role="status" hidden><strong id="call-title"></strong><span id="call-detail"></span></div>
+  <div id="timing" class="timing" data-testid="timing" aria-hidden="true" hidden></div>
+
   <section id="menu" class="sheet" data-testid="menu">
     <h1>迴牆對決</h1>
-    <p class="sub">灰盒版：物理與規則測試場</p>
-    <button class="primary" type="button" data-start="match">對戰簡易 AI</button>
+    <p class="sub">原創 3D 壁球．灰盒版</p>
+    <button class="primary" type="button" data-go="difficulty">對戰 AI</button>
     <button type="button" data-start="practice">發球機練習</button>
-    <p class="keys">方向鍵／WASD 移動，空白鍵／J 揮拍<br />擊球瞬間：不按＝直線、左右＝斜線、前＝短球、後＝高球</p>
+    <button type="button" data-start="tutorial">教學</button>
+    <button type="button" data-go="settings">設定</button>
+    <p class="keys">方向鍵／WASD 移動，空白鍵／J 揮拍，Esc 暫停<br />擊球瞬間：不按＝直線、左右＝斜線、前＝短球、後＝高球</p>
   </section>
+
+  <section id="difficulty" class="sheet" data-testid="difficulty" hidden>
+    <h2>選擇難度</h2>
+    <p class="sub">三局兩勝，每局 11 分</p>
+    <button type="button" data-difficulty="easy"><span>簡單</span><small>反應慢、站位常偏、多打直線</small></button>
+    <button class="primary" type="button" data-difficulty="normal"><span>普通</span><small>會回 T 點，看你站哪裡選球路</small></button>
+    <button type="button" data-difficulty="hard"><span>困難</span><small>反應快、少失誤、專打你的空檔</small></button>
+    <button class="ghost" type="button" data-go="menu">返回</button>
+  </section>
+
+  <section id="settings" class="sheet" data-testid="settings" hidden>
+    <h2>設定</h2>
+    <label class="row"><span>音量</span><input id="set-volume" type="range" min="0" max="100" step="5" /></label>
+    <label class="row"><span>靜音</span><input id="set-muted" type="checkbox" role="switch" /></label>
+    <label class="row"><span>減少動態<small>關閉擊球停頓與鏡頭晃動</small></span><input id="set-motion" type="checkbox" role="switch" /></label>
+    <button class="ghost" type="button" data-go="menu">返回</button>
+  </section>
+
+  <section id="pause" class="sheet" data-testid="pause" hidden>
+    <h2>暫停</h2>
+    <button class="primary" type="button" id="resume">繼續</button>
+    <button type="button" id="restart">重新開始</button>
+    <button type="button" data-menu>回選單</button>
+  </section>
+
   <section id="result" class="sheet" data-testid="result" hidden>
     <h1 id="result-title"></h1>
     <p id="result-score" class="sub"></p>
-    <button class="primary" type="button" data-start="match">再來一場</button>
+    <dl id="result-stats" class="stats"></dl>
+    <button class="primary" type="button" id="rematch">再來一場</button>
     <button type="button" data-menu>回選單</button>
   </section>
+
+  <section id="tutorial-done" class="sheet" data-testid="tutorial-done" hidden>
+    <h1>教學完成</h1>
+    <p class="sub">移動、四種球路、計分與 Let 都會了</p>
+    <button class="primary" type="button" data-go="difficulty">開始對戰</button>
+    <button type="button" data-menu>回選單</button>
+  </section>
+
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ import {
 } from './constants';
 import { updateAnim } from './anim';
 import { boxCenter, inServeQuarter, other, receiverSpot, sideOutHeight } from './court';
+import { judgeInterference } from './interference';
 import { integrateBall, solveLaunch } from './physics';
 import { nextRandom } from './rng';
 import { ballOnForehand, commitReach, idlePlayer, movePlayer, reachFor, separatePlayers } from './player';
@@ -47,6 +48,9 @@ export function createMatch(opts: MatchOptions): MatchState {
     score: newScore(opts.bestOf, firstServer),
     shotsThisRally: 0,
     lastRally: null,
+    decision: null,
+    judgedShot: -1,
+    lets: 0,
     practice: { hits: 0, misses: 0, streak: 0, best: 0 },
     events: [],
   };
@@ -66,6 +70,7 @@ function setupServe(s: MatchState, newGame = false): void {
   s.phase = 'serve';
   s.phaseT = 0;
   s.shotsThisRally = 0;
+  s.judgedShot = -1;
 }
 
 function tossPoint(s: MatchState): { x: number; y: number; z: number } {
@@ -110,6 +115,23 @@ function endRally(s: MatchState, winner: Side, reason: RallyEndReason): void {
     s.phase = 'gameover';
   } else {
     s.phase = 'point';
+  }
+}
+
+/** Applies a referee call: let replays the rally with the same server and box, stroke awards it to the striker, no let plays on. */
+function applyDecision(s: MatchState, inputs: readonly [number, number]): void {
+  const d = judgeInterference(s, inputs);
+  if (d === null) return;
+  s.judgedShot = s.shotsThisRally;
+  s.decision = d;
+  s.events.push({ type: 'decision', ...d });
+  if (d.call === 'stroke') {
+    endRally(s, d.striker, 'stroke');
+  } else if (d.call === 'let') {
+    s.lastRally = null;
+    s.lets += 1;
+    s.phase = 'point';
+    s.phaseT = 0;
   }
 }
 
@@ -288,6 +310,7 @@ export function step(state: MatchState, inputs: readonly [number, number]): Matc
     }
     case 'rally':
       applyContacts(s);
+      if (s.phase === 'rally') applyDecision(s, inputs);
       if (s.phase === 'rally') tryHits(s, inputs);
       break;
     case 'feed':

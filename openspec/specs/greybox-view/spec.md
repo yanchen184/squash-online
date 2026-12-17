@@ -13,7 +13,16 @@
 #### Scenario: 開啟遊戲
 
 - **WHEN** 開啟 wallrally.yanchen.app
-- **THEN** 看到灰盒球場與主選單，可選「對戰簡易 AI」或「發球機練習」
+- **THEN** 看到灰盒球場與主選單，可選「對戰 AI」「發球機練習」「教學」「設定」
+
+### Requirement: 球員繪製介面
+
+畫面 SHALL 透過 `PlayerRenderer` 介面（`root`、`setShirt`、`pose(x, z, anim, swingT)`）畫球員；`CourtScene` 建構時可傳入 `PlayerFactory` 換成其他模型，預設為膠囊人 `PlayerModel`。
+
+#### Scenario: 換球員模型
+
+- **WHEN** 建立 `CourtScene` 時傳入另一個 `PlayerFactory`
+- **THEN** 場上球員改由該工廠產生，模擬與其他畫面不變
 
 ### Requirement: 鏡頭
 

@@ -1,10 +1,14 @@
 # 迴牆對決 WallRally（灰盒）
 
-原創 3D 壁球，目前是單機灰盒版：用來驗證物理、規則與動畫狀態。線上：https://wallrally.yanchen.app
+原創 3D 壁球單機版：對戰 AI（三種難度、三局兩勝）、練習、三段教學，自動判 let／stroke／no let。人物仍是灰盒膠囊，美術待接。線上：https://wallrally.yanchen.app
 
 鍵盤 → `src/game/keys.ts` → `step()`（`src/sim`，60 Hz 純 TS）→ `animationOf()` → three.js 灰盒（`src/render`）
 
 ![灰盒比賽畫面](docs/images/match-1440.png)
+
+| 選單 | 裁判判 Let | 結算 |
+|---|---|---|
+| ![選單](docs/images/menu-1440.png) | ![Let 判決](docs/images/let-call-1440.png) | ![結算](docs/images/result-1440.png) |
 
 ## 安裝與執行
 
@@ -24,6 +28,10 @@
 | 空白鍵／J | 揮拍 |
 | 擊球瞬間不按／左右／前／後 | 直線／斜線／短球／高球；靠側牆按前＝boast |
 
+## 音效
+
+全部在執行時用 WebAudio 合成（`src/audio/sfx.ts`：振盪器＋雜訊包絡），沒有音檔、沒有第三方素材，不涉及授權。設定頁可調音量、靜音。
+
 ## 東西放哪
 
 | 路徑 | 內容 |
@@ -34,6 +42,12 @@
 | `src/sim/shots.ts` | 球路、旋轉、揮拍時機 |
 | `src/sim/match.ts` | 規則與計分（PAR 11、10:10 領先 2 分、三局兩勝） |
 | `src/sim/anim.ts` | 給畫面層的動畫狀態 `animationOf(state, side)` |
+| `src/sim/ai.ts` | AI 三種難度參數 `AI_PROFILES`、代打用 `HUMAN_PROXY` |
+| `src/game/referee.ts` | let／stroke／no let 判決卡文字 |
+| `src/game/tutorial.ts` | 三段教學與完成條件 |
+| `src/game/stats.ts` | 結算統計（回合數、最長回合、球路次數） |
+| `src/game/feel.ts` | 擊球時機 early／perfect／late、hit-stop |
+| `src/render/player.ts` | `PlayerRenderer` 介面（灰盒膠囊；美術之後從這裡接） |
 | `openspec/specs/` | 規格（`OPENSPEC_TELEMETRY=0 npx -y @fission-ai/openspec@2.1.0 validate --specs --strict`） |
 
 ## 手感參數

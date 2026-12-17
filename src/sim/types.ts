@@ -9,7 +9,17 @@ export type ShotType = 'serve' | 'drive' | 'cross' | 'drop' | 'lob' | 'boast';
 export type BoxSide = 'L' | 'R';
 export type Phase = 'serve' | 'rally' | 'point' | 'gameover' | 'matchover' | 'feed';
 export type Mode = 'match' | 'practice';
-export type RallyEndReason = 'tin' | 'out' | 'double' | 'notFront' | 'serveFault' | 'forfeit';
+export type RallyEndReason = 'tin' | 'out' | 'double' | 'notFront' | 'serveFault' | 'forfeit' | 'stroke';
+export type Call = 'let' | 'stroke' | 'noLet';
+/** blockedPath / swingSpace: what the striker was denied; onShotLine: stroke; cleared / unreachable: no let. */
+export type DecisionReason = 'blockedPath' | 'swingSpace' | 'onShotLine' | 'cleared' | 'unreachable';
+
+export interface Decision {
+  call: Call;
+  /** Player whose turn it was to hit. */
+  striker: Side;
+  reason: DecisionReason;
+}
 
 export interface Ball {
   p: Vec3;
@@ -86,6 +96,7 @@ export type SimEvent =
   | { type: 'floor'; x: number; z: number; speed: number }
   | { type: 'tin' }
   | { type: 'rallyEnd'; winner: Side; reason: RallyEndReason }
+  | { type: 'decision'; call: Call; striker: Side; reason: DecisionReason }
   | { type: 'game'; winner: Side }
   | { type: 'match'; winner: Side };
 
@@ -107,6 +118,12 @@ export interface MatchState {
   score: Score;
   shotsThisRally: number;
   lastRally: RallyResult | null;
+  /** Last referee call of the match, null until one is made. */
+  decision: Decision | null;
+  /** `shotsThisRally` value of the shot already judged, -1 when none. */
+  judgedShot: number;
+  /** Rallies replayed after a let. */
+  lets: number;
   /** Practice counters. */
   practice: { hits: number; misses: number; streak: number; best: number };
   events: SimEvent[];

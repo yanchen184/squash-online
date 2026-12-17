@@ -5,8 +5,19 @@ import { SWING_SWEET, SWING_TICKS } from '../sim/constants';
 const LABEL_W = 256;
 const LABEL_H = 64;
 
+/**
+ * What the scene needs from a player model. The scene passes the sim's animation state; the model decides what to draw.
+ */
+export interface PlayerRenderer {
+  readonly root: THREE.Object3D;
+  setShirt(color: number): void;
+  pose(x: number, z: number, anim: PlayerAnimation, swingT: number): void;
+}
+
+export type PlayerFactory = (shirt: number) => PlayerRenderer;
+
 /** Greybox player: a capsule body with a facing nose, a racket on a shoulder pivot and its animation state as a label. */
-export class PlayerModel {
+export class PlayerModel implements PlayerRenderer {
   readonly root = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly shirt: THREE.MeshLambertMaterial;
