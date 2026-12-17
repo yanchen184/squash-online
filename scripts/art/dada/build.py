@@ -146,24 +146,46 @@ def foot_x(rgba: np.ndarray) -> float:
     return (xs.min() + xs.max() + 1) / 2
 
 
-def place(rgba: np.ndarray, name: str, warnings: list[str]) -> np.ndarray:
+def overflow(rgba: np.ndarray) -> int:
+    """依腳底對齊錨點後，超出原生格（四邊各留 1 px 空白）的像素數；0 表示放得下。"""
     alpha = rgba[..., 3] > 0
     ys, xs = np.nonzero(alpha)
     rgba = rgba[ys.min(): ys.max() + 1, xs.min(): xs.max() + 1]
     h, w = rgba.shape[:2]
-    fx = foot_x(rgba)
-    left = int(round(ANCHOR_NX - fx))
+    left = int(round(ANCHOR_NX - foot_x(rgba)))
+    top = ANCHOR_NY + 1 - h
+    return max(0, 1 - left, 1 - top, left + w - (NATIVE_W - 1))
+
+
+def place(rgba: np.ndarray) -> np.ndarray:
+    """腳底中心對到錨點放進原生格。呼叫前要先確認 overflow() == 0。"""
+    alpha = rgba[..., 3] > 0
+    ys, xs = np.nonzero(alpha)
+    rgba = rgba[ys.min(): ys.max() + 1, xs.min(): xs.max() + 1]
+    h, w = rgba.shape[:2]
+    left = int(round(ANCHOR_NX - foot_x(rgba)))
     top = ANCHOR_NY + 1 - h
     canvas = np.zeros((NATIVE_H, NATIVE_W, 4), np.uint8)
-    x0, y0 = max(0, left), max(0, top)
-    x1, y1 = min(NATIVE_W, left + w), min(NATIVE_H, top + h)
-    if (x0, y0, x1, y1) != (left, top, left + w, top + h):
-        warnings.append(f"{name}: 超出原生格，裁掉 左{x0 - left} 上{y0 - top} 右{left + w - x1}")
-    canvas[y0:y1, x0:x1] = rgba[y0 - top: y1 - top, x0 - left: x1 - left]
+    canvas[top: top + h, left: left + w] = rgba
     return canvas
 
 
-def load_sheet(state: str, facing: str) -> list[np.ndarray] | None:
+def fit_frame(cell: np.ndarray, scale: float, palette, name: str, notes: list[str]) -> np.ndarray:
+    """縮到原生尺寸並量化；超出原生格（多半是球拍）就整幀等比縮小到放得下，不裁切。"""
+    factor = 1.0
+    while True:
+        frame = outline(quantize(downscale(cell, scale * factor), palette))
+        if overflow(frame) == 0:
+            break
+        factor -= 0.01
+        if factor < 0.5:
+            raise SystemExit(f"{name}: 縮到一半仍放不進原生格")
+    if factor < 1.0:
+        notes.append(f"{name}: 超出原生格，整幀縮為 {factor:.2f} 倍")
+    return place(frame)
+
+
+def load_sheet(state: str, facing: str) -> tuple[list[np.ndarray], float] | None:
     path = RAW / f"{state}-{facing}.png"
     if not path.exists():
         return None
@@ -171,8 +193,7 @@ def load_sheet(state: str, facing: str) -> list[np.ndarray] | None:
     missing = [c for c in range(9) if c not in cells]
     if missing:
         raise SystemExit(f"{path.name}: 找不到格 {missing}")
-    scale = STAND_H / cells[8].shape[0]
-    return [downscale(cells[i], scale) for i in range(FRAMES)]
+    return [cells[i] for i in range(FRAMES)], STAND_H / cells[8].shape[0]
 
 
 def main() -> None:
@@ -181,19 +202,19 @@ def main() -> None:
     ap.add_argument("--reuse-palette", action="store_true", help="沿用 palette.json，不重算")
     args = ap.parse_args()
 
-    raw: dict[tuple[str, str], list[np.ndarray]] = {}
+    raw: dict[tuple[str, str], tuple[list[np.ndarray], float]] = {}
     for state in STATES:
         for facing in FACINGS:
-            frames = load_sheet(state, facing)
-            if frames is not None:
-                raw[(state, facing)] = frames
+            sheet = load_sheet(state, facing)
+            if sheet is not None:
+                raw[(state, facing)] = sheet
     if not raw:
         raise SystemExit("tmp/dada/raw 沒有任何動作圖")
 
     if args.reuse_palette and PALETTE_JSON.exists():
         palette = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in json.loads(PALETTE_JSON.read_text())]
     else:
-        palette = build_palette([f for fs in raw.values() for f in fs])
+        palette = build_palette([downscale(c, sc) for cs, sc in raw.values() for c in cs])
         PALETTE_JSON.write_text(json.dumps(["#%02x%02x%02x" % c for c in palette], indent=1) + "\n")
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -208,9 +229,10 @@ def main() -> None:
         sheet = Image.new("RGBA", (NATIVE_W * SCALE_UP * FRAMES, NATIVE_H * SCALE_UP * len(facings)))
         rects = []
         for row, facing in enumerate(facings):
-            for i, frame in enumerate(raw[(state, facing)]):
+            cells, scale = raw[(state, facing)]
+            for i, cell in enumerate(cells):
                 name = f"{state}-{facing}-{i}"
-                native = place(outline(quantize(frame, palette)), name, warnings)
+                native = fit_frame(cell, scale, palette, name, warnings)
                 Image.fromarray(native, "RGBA").save(NATIVE / f"{name}.png")
                 big = Image.fromarray(native, "RGBA").resize(
                     (NATIVE_W * SCALE_UP, NATIVE_H * SCALE_UP), Image.Resampling.NEAREST)
@@ -232,7 +254,7 @@ def main() -> None:
            "facings": present, "states": ordered}
     OUT_JSON.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     for w in warnings:
-        print("WARN", w)
+        print("NOTE", w)
     print(f"palette {len(palette)} colors")
 
 
