@@ -55,12 +55,17 @@
 
 ### Requirement: 速度調整播放速率
 
-`run` 與 `shuffle` 的播放速率 SHALL 為 `|speed| / 參考速度`（run 5 m/s、shuffle 2.5 m/s），並夾在 0.5 到 1.6 之間；其他狀態速率固定為 1。
+`run` 與 `shuffle` 的播放速率 SHALL 為 `|speed| / 參考速度`（run 2.5 m/s、shuffle 1 m/s），並夾在 0.3 到 1.6 之間；其他狀態速率固定為 1。參考速度取自像素角色右向幀著地腳每輪後移的距離，讓腳步與移動速度一致。
 
 #### Scenario: 慢跑放慢
 
-- **WHEN** `run` 的 `speed = 1`
-- **THEN** 播放速率為 0.5
+- **WHEN** `run` 的 `speed = 0.5`
+- **THEN** 播放速率為 0.3
+
+#### Scenario: 極速跑步不滑步
+
+- **WHEN** `run` 的 `speed` 介於跑步門檻 1.6 m/s 與極速 3.7 m/s 之間
+- **THEN** 播放速率等於 `speed / 2.5`，不被上下限截斷
 
 #### Scenario: 揮拍不受速度影響
 
@@ -89,6 +94,15 @@
 
 - **WHEN** `dx = 0, dz = 0, fallback = 'front'`
 - **THEN** 回傳 `front`
+
+### Requirement: 像素角色幀對齊
+
+四位像素角色（baobo、dada、jimmy、xiaobai）的每一幀 SHALL 經 `scripts/art/anim_normalize.py` 對齊：身體不透明像素 x 中位數等於該朝向 idle 的中位數；最低一列貼在錨點腳底列（celebrate 的跳躍幀只往上修）；不透明像素數平方根與同狀態同朝向中位數相比超出 0.86～1.16 的幀，以最近鄰縮放回中位數大小，縮放與平移都不裁切內容。`left` 為 `right` 鏡像的狀態，對齊後重新鏡像。腳本可重跑，第二次不再修改任何幀；`scripts/art/anim_audit.py` 量測身體漂移、大小偏差、腳底與頭部跳動。
+
+#### Scenario: 重跑不再修改
+
+- **WHEN** 對齊後再執行 `python scripts/art/anim_normalize.py --dry-run`
+- **THEN** 每位角色都是 0 幀有修正
 
 ### Requirement: 素材格式
 

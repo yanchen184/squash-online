@@ -66,9 +66,12 @@ export interface FrameSelection {
   finished: boolean;
 }
 
-/** run、shuffle 以此速度（m/s）播放原始 fps */
-export const REFERENCE_SPEED: Partial<Record<PlayerState, number>> = { run: 5, shuffle: 2.5 };
-const MIN_RATE = 0.5;
+/**
+ * run、shuffle 以此速度（m/s）播放原始 fps。數值取自四位像素角色右向幀著地腳每輪後移距離 × fps / 幀數
+ * （run 1.9～3.0、shuffle 0.84～1.07 m/s），讓腳步與移動速度一致、不滑步。
+ */
+export const REFERENCE_SPEED: Partial<Record<PlayerState, number>> = { run: 2.5, shuffle: 1 };
+const MIN_RATE = 0.3;
 const MAX_RATE = 1.6;
 
 export function isPlayerState(value: unknown): value is PlayerState {
