@@ -6,8 +6,10 @@ import {
   SWING_ACTIVE_TO, SWING_SWEET,
 } from './constants';
 import { updateAnim } from './anim';
+import { AUTO_REACT_TICKS, autoTarget } from './autochase';
 import { aboveServiceLine, boxCenter, inServeQuarter, other, receiverSpot, wallCall, type Wall } from './court';
 import { judgeInterference } from './interference';
+import { IN_AUTO } from './input';
 import { integrateBall, solveLaunch } from './physics';
 import { nextRandom } from './rng';
 import { scatterIn, spreadRadius, wobbleOf } from './accuracy';
@@ -121,16 +123,26 @@ function movePlayers(s: MatchState, inputs: readonly [number, number]): void {
     const locked = s.phase === 'serve' && s.score.server === side;
     const opp = s.players[other(side)];
     const myTurn = !rally || s.mode === 'practice' || s.ball.lastHitter !== side;
+    const wantsAuto = (inputs[side] & IN_AUTO) !== 0 && !pl.autoOff && pl.autoWait <= 1;
     const cleared = movePlayer(pl, inputs[side], locked, s.ball.p, {
       myTurn,
       opp: opp.active ? { x: opp.x, z: opp.z } : null,
       rally,
+      auto: wantsAuto ? autoTarget(s, side) : null,
     });
     if (cleared) s.events.push({ type: 'clear', side });
     if (!rally) pl.stamina = Math.min(staminaMaxOf(pl.style), pl.stamina + restStaminaGain(pl.style, pl.stamina));
   }
   const touch = separatePlayers(s.players[0], s.players[1]);
   if (touch === 'hard') s.events.push({ type: 'collide', hard: true });
+}
+
+/** A new ball is in play: auto-chase may run again for both players. */
+function rearmAuto(s: MatchState): void {
+  for (const pl of s.players) {
+    pl.autoOff = false;
+    pl.autoWait = AUTO_REACT_TICKS;
+  }
 }
 
 function addMomentum(pl: Player, n: number): void {
@@ -334,6 +346,7 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
       strike: { contact, offset, quality, bits, spread, scatter },
     };
     s.shotsThisRally += 1;
+    rearmAuto(s);
     if (s.mode === 'practice') {
       const streak = s.practice.streak + 1;
       s.practice = { ...s.practice, hits: s.practice.hits + 1, streak, best: Math.max(s.practice.best, streak) };
@@ -371,6 +384,7 @@ function doServe(s: MatchState, bits: number): void {
   s.shotsThisRally = 1;
   s.phase = 'rally';
   s.phaseT = 0;
+  rearmAuto(s);
   splitStep(s.players[other(server)]);
   s.events.push({
     type: 'hit', side: server, shot: 'serve', offset: 0, reach: 'normal', quality: 'good', window: 1,
@@ -384,6 +398,7 @@ function feed(s: MatchState): void {
   const from = { x: CENTER_X + side * 0.4, y: 0.9, z: 0.9 };
   const bounce = { x: CENTER_X + side * (0.6 + random(s) * 1.7), y: BALL_RADIUS, z: depth - 1.6 };
   s.ball = { ...restBall(s.ball.heat), p: from, v: solveLaunch(from, bounce, 4.6) };
+  rearmAuto(s);
   s.phase = 'rally';
   s.phaseT = 0;
   s.shotsThisRally = 0;

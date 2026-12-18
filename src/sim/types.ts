@@ -124,6 +124,10 @@ export interface Player {
   /** Ticks left of the split-step first-step boost, and its strength (1 = none). */
   split: number;
   splitBoost: number;
+  /** The player moved or swung since the last hit: auto-chase stays off until the next hit. */
+  autoOff: boolean;
+  /** Ticks left before auto-chase reacts to the last hit. */
+  autoWait: number;
 }
 
 export interface Score {

@@ -22,7 +22,9 @@ export const IN_DIVE = 4096;
 /** Swipe wobble level 0..3 (two bits), held through the swing; widens the landing circle. */
 export const IN_WOBBLE_SHIFT = 13;
 export const IN_WOBBLE = 3 << IN_WOBBLE_SHIFT;
-export const INPUT_MASK = 32767;
+/** Auto-chase allowed this tick: the player runs slowly to the predicted contact point until they move or swing themselves. */
+export const IN_AUTO = 32768;
+export const INPUT_MASK = 65535;
 
 export const IN_DIRS = IN_FORWARD | IN_BACK | IN_LEFT | IN_RIGHT;
 export const SHOT_KEYS = IN_SWING | IN_DROP | IN_LOB | IN_KILL | IN_BOAST | IN_RBOAST;

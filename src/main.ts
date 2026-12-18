@@ -2,6 +2,7 @@ import { spriteFor } from './art/assets';
 import { Sfx } from './audio/sfx';
 import { FRAME_MS, hitDetail, ringPoint, ringZones, SHOT_NAME, TIMING_TEXT, timingOf } from './game/feel';
 import { CombinedInput } from './game/input';
+import { IN_AUTO } from './sim/input';
 import { Keyboard } from './game/keys';
 import { LocalSession } from './game/local';
 import { callCard, outCard, tinCard, type CallCard } from './game/referee';
@@ -196,6 +197,7 @@ function applySettings(next: Settings): void {
   $<HTMLSelectElement>('#set-court').value = next.court;
   $<HTMLSelectElement>('#set-weather').value = next.weather;
   $<HTMLSelectElement>('#set-controls').value = next.controls;
+  $<HTMLInputElement>('#set-autochase').checked = next.autoChase;
   document.documentElement.dataset.controls = next.controls;
   layoutTouch();
   scene.setArt({ court: next.court, characters: lineup });
@@ -468,8 +470,13 @@ function rematch(): void {
 
 function frameOf(r: Run, dt: number): Frame | null {
   if (r.kind === 'tutorial') return r.tutorial.frame(dt, () => input.read());
-  if (r.kind === 'online') return r.session.frame(dt, () => online.read(() => input.read()));
-  return r.session.frame(dt, () => input.read());
+  if (r.kind === 'online') return r.session.frame(dt, () => online.read(() => input.read() | autoChaseBit()));
+  return r.session.frame(dt, () => input.read() | autoChaseBit());
+}
+
+/** Lets the sim run the player to the ball while the setting is on and no swipe is being held. */
+function autoChaseBit(): number {
+  return settings.autoChase && !simple.info.pulling ? IN_AUTO : 0;
 }
 
 function updateCoach(r: Extract<Run, { kind: 'tutorial' }>): void {
@@ -535,6 +542,9 @@ $<HTMLSelectElement>('#set-weather').addEventListener('change', (e) => {
 });
 $<HTMLSelectElement>('#set-court').addEventListener('change', (e) =>
   applySettings({ ...settings, court: oneOf(COURT_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.court }),
+);
+$<HTMLInputElement>('#set-autochase').addEventListener('change', (e) =>
+  applySettings({ ...settings, autoChase: (e.target as HTMLInputElement).checked }),
 );
 $<HTMLSelectElement>('#set-controls').addEventListener('change', (e) =>
   applySettings({ ...settings, controls: oneOf(CONTROLS_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.controls }),

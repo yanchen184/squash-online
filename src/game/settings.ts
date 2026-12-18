@@ -26,6 +26,8 @@ export interface Settings {
   readonly weather: WeatherChoice;
   /** 觸控操作方式 */
   readonly controls: ControlsChoice;
+  /** 這顆來球沒操作時，角色自己慢慢跑去接 */
+  readonly autoChase: boolean;
 }
 
 export const SETTINGS_KEY = 'wallrally.settings.v1';
@@ -41,6 +43,7 @@ export function defaultSettings(prefersReducedMotion: boolean, coarsePointer = f
     character: DEFAULT_CHARACTER,
     weather: 'random',
     controls: coarsePointer ? 'simple' : 'advanced',
+    autoChase: true,
   };
 }
 
@@ -71,6 +74,7 @@ export function parseSettings(raw: string | null, fallback: Settings): Settings 
     character: oneOf(CHARACTER_CHOICES, o.character) ?? fallback.character,
     weather: o.weather === 'random' || isWeather(o.weather) ? o.weather : fallback.weather,
     controls: oneOf(CONTROLS_CHOICES, o.controls) ?? fallback.controls,
+    autoChase: flag(o.autoChase, fallback.autoChase),
   };
 }
 
