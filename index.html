@@ -138,6 +138,7 @@
     <label class="row"><span>音效</span><input id="set-sfx" type="checkbox" role="switch" /></label>
     <label class="row"><span>音樂</span><input id="set-music" type="checkbox" role="switch" /></label>
     <label class="row"><span>減少動態<small>關閉擊球停頓與鏡頭晃動</small></span><input id="set-motion" type="checkbox" role="switch" /></label>
+    <label class="row"><span>自動鏡頭<small>依球員與球的位置自動拉近拉遠</small></span><input id="set-camera" type="checkbox" role="switch" /></label>
     <label class="row"><span>球場</span><select id="set-court"><option value="club">木地板俱樂部</option><option value="glass">玻璃展示場</option></select></label>
     <label class="row"><span>天氣</span><select id="set-weather"><option value="random">隨機</option><option value="clear">晴天</option><option value="dusk">黃昏</option><option value="night">夜晚・螢火蟲</option><option value="sakura">櫻花</option><option value="snow">下雪</option><option value="aurora">極光</option></select></label>
     <button class="ghost" type="button" data-go="menu">返回</button>
@@ -174,6 +175,7 @@
   <section id="pause" class="sheet" data-testid="pause" hidden>
     <h2>暫停</h2>
     <button class="primary" type="button" id="resume">繼續</button>
+    <label class="row"><span>自動鏡頭</span><input id="pause-camera" type="checkbox" role="switch" /></label>
     <button type="button" id="restart">重新開始</button>
     <button type="button" data-menu>回選單</button>
   </section>

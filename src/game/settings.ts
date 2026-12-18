@@ -18,6 +18,8 @@ export interface Settings {
   readonly music: boolean;
   /** Turns off hit-stop and camera shake. */
   readonly reduceMotion: boolean;
+  /** 自動鏡頭：依取景與擊球自動拉近拉遠 */
+  readonly autoCamera: boolean;
   /** 球場主題 */
   readonly court: CourtChoice;
   /** 上次選的角色，選角畫面預設選它 */
@@ -37,6 +39,7 @@ export function defaultSettings(prefersReducedMotion: boolean, coarsePointer = f
     sfx: true,
     music: true,
     reduceMotion: prefersReducedMotion,
+    autoCamera: true,
     court: 'club',
     character: DEFAULT_CHARACTER,
     weather: 'random',
@@ -67,6 +70,7 @@ export function parseSettings(raw: string | null, fallback: Settings): Settings 
     sfx: flag(o.sfx, legacyOn ?? fallback.sfx),
     music: flag(o.music, legacyOn ?? fallback.music),
     reduceMotion: flag(o.reduceMotion, fallback.reduceMotion),
+    autoCamera: flag(o.autoCamera, fallback.autoCamera),
     court: oneOf(COURT_CHOICES, o.court) ?? fallback.court,
     character: oneOf(CHARACTER_CHOICES, o.character) ?? fallback.character,
     weather: o.weather === 'random' || isWeather(o.weather) ? o.weather : fallback.weather,
