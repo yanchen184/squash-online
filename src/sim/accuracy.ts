@@ -6,7 +6,7 @@ import type { PlayStyle, Reach } from './types';
 /** Landing-circle radius multiplier per style; lower is more accurate. */
 export const SPREAD_CONTROL: Record<PlayStyle, number> = { allround: 1, power: 1.15, speed: 1.05, control: 0.7 };
 /** Radius (m) of a clean contact by an all-round player at full stamina. */
-export const SPREAD_BASE = 0.07;
+export const SPREAD_BASE = 0.08;
 export const SPREAD_MIN = 0.06;
 export const SPREAD_MAX = 1.3;
 /** Contact distance as a fraction of REACH that counts as clean. */
@@ -14,7 +14,7 @@ const SWEET_DISTANCE = 0.65;
 /** Extra radius from a tired player: this much at zero stamina. */
 const TIRED_SPREAD = 0.7;
 /** Radius multiplier at a full sprint is 1 + RUN_SPREAD; standing still adds nothing. */
-export const RUN_SPREAD = 1.3;
+export const RUN_SPREAD = 1;
 
 export interface SpreadInput {
   style: PlayStyle;

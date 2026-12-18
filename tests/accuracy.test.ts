@@ -30,11 +30,11 @@ describe('landing accuracy circle', () => {
     expect(spreadRadius({ ...clean('allround'), reach: 'dive' })).toBeGreaterThan(base);
   });
 
-  it('grows 2.3x at a full sprint and stacks with bad timing', () => {
+  it('doubles at a full sprint and stacks with bad timing', () => {
     const still = spreadRadius(clean('allround'));
     const sprint = spreadRadius({ ...clean('allround'), speed: 3.7 });
     expect(sprint / still).toBeCloseTo(1 + RUN_SPREAD, 5);
-    expect(RUN_SPREAD).toBeCloseTo(1.3, 5);
+    expect(RUN_SPREAD).toBeCloseTo(1, 5);
     expect(spreadRadius({ ...clean('allround'), speed: 1.5 })).toBeGreaterThan(still);
     expect(spreadRadius({ ...clean('allround'), speed: 1.5 })).toBeLessThan(sprint);
     const late = spreadRadius({ ...clean('allround'), offset: 0.5 });

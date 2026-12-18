@@ -249,7 +249,7 @@
 
 每次擊球 SHALL 先算準度圈半徑（`spreadRadius`，`src/sim/accuracy.ts`），再用模擬的決定性亂數在圈內均勻取一點（`scatterIn`）當落點偏移（`tryHits`，`src/sim/match.ts`）：
 
-半徑 = 0.07 m（`SPREAD_BASE`）×（1 + 時機 + 距離 + 伸展 + 手抖）× 控球係數 × 疲勞 × 跑動，夾在 0.06～1.3 m。
+半徑 = 0.08 m（`SPREAD_BASE`）×（1 + 時機 + 距離 + 伸展 + 手抖）× 控球係數 × 疲勞 × 跑動，夾在 0.06～1.3 m。
 
 - 時機：`min(1, |offset|)² × 6`。
 - 距離：`|擊球距離 / REACH − 0.65| × 1.2`。
@@ -257,18 +257,18 @@
 - 手抖：等級 0～3 × 1.2。
 - 控球係數（`SPREAD_CONTROL`）：全能 1、力量 1.15、速度 1.05、控球 0.7。
 - 疲勞：1 + 0.7 ×（1 − 體力 / 體力上限）。
-- 跑動：1 + 1.3（`RUN_SPREAD`）× 擊球瞬間速度佔該打法極速的比例（極速時 2.3 倍）。
+- 跑動：1 + 擊球瞬間速度佔該打法極速的比例（`RUN_SPREAD` 1，極速時 2 倍）。
 
 AI 用同一套規則。
 
 #### Scenario: 站穩比跑動準
 
 - **WHEN** 同一球員同樣時機擊球，一次站定、一次全速跑動
-- **THEN** 跑動那次的準度圈半徑是站定的 2.3 倍（`tests/accuracy.test.ts`）
+- **THEN** 跑動那次的準度圈半徑是站定的 2 倍（`tests/accuracy.test.ts`）
 
 ### Requirement: 落點偏移
 
-反角與逆反角的偏移 SHALL 只取深度方向。偏移 SHALL 同時移動瞄準點，並讓前牆高度每公尺深度偏移改變 0.5 m（`SCATTER_HEIGHT`，`src/sim/shots.ts`）：落得短的球也打得低、更靠近 tin。高球與救球以外的球路，前牆目標高度 SHALL 先加 0.08 m（`AIM_CLEARANCE`），偏移再從這裡往下扣。`hit` 事件帶 `spread` 與 `scatter`。
+反角與逆反角的偏移 SHALL 只取深度方向。偏移 SHALL 同時移動瞄準點，並讓前牆高度每公尺深度偏移改變 0.5 m（`SCATTER_HEIGHT`，`src/sim/shots.ts`）：落得短的球也打得低、更靠近 tin。高球與救球以外的球路，前牆目標高度 SHALL 先加 0.1 m（`AIM_CLEARANCE`），偏移再從這裡往下扣。`hit` 事件帶 `spread` 與 `scatter`。
 
 #### Scenario: 落得短也打得低
 

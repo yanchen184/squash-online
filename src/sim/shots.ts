@@ -288,7 +288,7 @@ const SHOT_SPEED: Partial<Record<ShotType, number>> = { kill: 23, retrieve: 15 }
 /** Front-wall height change (m) per metre of depth scatter: a short miss also flies lower, toward the tin. */
 export const SCATTER_HEIGHT = 0.5;
 /** Extra front-wall clearance (m) on aimed shots; the landing circle spends it, so only a wide circle reaches the tin. */
-export const AIM_CLEARANCE = 0.08;
+export const AIM_CLEARANCE = 0.1;
 
 function shaped(type: ShotType, ball: Vec3, plan: ShotPlan): ShotSpec {
   const cross = isCross(plan.bits, ball.x);
