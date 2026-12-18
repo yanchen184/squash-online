@@ -67,7 +67,7 @@ test('desktop: normal match with the human proxy to the result, pause and rematc
 
   await page.getByRole('button', { name: '再來一場' }).click();
   await expect(page.getByTestId('result')).toBeHidden();
-  await expect(page.getByTestId('score')).toContainText(/你 0 : [01] AI・普通　局 0–0/);
+  await expect(page.getByTestId('score')).toContainText(/你 0 : [01] AI・普通局 0–0/);
   expect(errors).toEqual([]);
 });
 
