@@ -49,12 +49,17 @@
 
 ### Requirement: 依模擬狀態切換動畫
 
-每位球員 SHALL 依模擬的動畫狀態從 manifest 選幀；朝向由模擬的 facing 角度換算（0 為面向前牆即 `back`，+π/2 為 `right`），切換有 0.17 rad 遲滯。`run`、`shuffle` 的播放速率依移動速度調整（見 art-animation）。揮拍與發球的第 5.5 幀 SHALL 對齊模擬的擊球甜蜜點 tick（`SWING_SWEET`），之後播完到 `SWING_TICKS`；弓步與撲救依恢復 tick 播完。
+每位球員 SHALL 依模擬的動畫狀態從 manifest 選幀；朝向由模擬的 facing 角度換算（0 為面向前牆即 `back`，+π/2 為 `right`），切換有 0.17 rad 遲滯。`run`、`shuffle` 的播放速率依移動速度調整（見 art-animation）。揮拍與發球的第 5.5 幀 SHALL 對齊模擬的擊球甜蜜點 tick（`SWING_SWEET`），之後播完到 `SWING_TICKS`；弓步與撲救依恢復 tick 播完。`idle`、`run`、`shuffle` 之間切換 SHALL 沿用目前循環的小數相位，不從第一幀重播；從單次動作或其他循環狀態進入時從頭播。準備姿勢在球靠近程度達 0.55 時擺出，降到 0.45 以下才放回。球員 sprite 每次繪製前 SHALL 把錨點投影位置對齊到繪圖緩衝區的整數像素。
 
 #### Scenario: 揮拍到擊球點
 
 - **WHEN** 揮拍進行到 `SWING_SWEET` tick
 - **THEN** 顯示接觸幀（第 5 或 6 幀）
+
+#### Scenario: 跑步轉側移不重播
+
+- **WHEN** 球員在 `run` 播到 3.375 輪時減速進入 `shuffle`
+- **THEN** `shuffle` 從 0.375 輪的位置接著播
 
 ### Requirement: 缺幀退回同角色最接近狀態
 

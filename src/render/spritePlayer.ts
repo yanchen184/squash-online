@@ -7,6 +7,7 @@ import { PlayerSprite } from '../art/playerSprite';
 import type { PlayerAnimation } from '../sim/anim';
 import { DIVE_RECOVER_TICKS, LUNGE_RECOVER_TICKS, SWING_SWEET, SWING_TICKS } from '../sim/constants';
 import { NEUTRAL, swingProgress } from './motion';
+import { snapOnRender } from './pixelSnap';
 import { PlayerModel, type PlayerMotion, type PlayerRenderer } from './player';
 
 const TICK_SECONDS = 1 / 60;
@@ -17,8 +18,11 @@ const FACING_HYSTERESIS = 0.17;
 /** 殘影張數與間隔（幀） */
 const GHOSTS = 3;
 const GHOST_GAP = 2;
-/** 準備姿勢門檻：球靠近程度超過此值才擺出引拍第一張 */
+/** 準備姿勢門檻：球靠近程度超過 READY_POSE 擺出引拍第一張，降到 READY_RELEASE 以下才放回 */
 const READY_POSE = 0.55;
+const READY_RELEASE = 0.45;
+/** 步態狀態之間切換時沿用目前相位，不從第一張重播 */
+const GAIT_STATES: ReadonlySet<PlayerState> = new Set(['idle', 'run', 'shuffle']);
 /** 首批載入、開打就會用到的狀態；其餘在背景載入，載好前先用替代狀態 */
 export const FIRST_STATES: readonly PlayerState[] = ['idle', 'run', 'shuffle'];
 
@@ -61,6 +65,12 @@ export function oneShotProgress(state: PlayerState, ticks: number, frames: numbe
   return null;
 }
 
+/** 循環動作換狀態時的起始進度：步態之間保留小數相位，其餘從頭播 */
+export function continuePhase(from: PlayerState | null, to: PlayerState, cycles: number): number {
+  if (from === null || !GAIT_STATES.has(from) || !GAIT_STATES.has(to)) return 0;
+  return cycles - Math.floor(cycles);
+}
+
 /**
  * 用美術 sprite sheet 畫球員。貼圖載好之前（或載入失敗時）顯示灰盒球員，確保場上一定看得到人。
  */
@@ -73,6 +83,7 @@ export class SpritePlayer implements PlayerRenderer {
   private cycles = 0;
   private lastState: PlayerState | null = null;
   private lastTicks = 0;
+  private readyHeld = false;
   private readonly ghosts: THREE.Sprite[] = [];
   private readonly trace: { x: number; y: number; tilt: number; sx: number; sy: number }[] = [];
 
@@ -86,6 +97,8 @@ export class SpritePlayer implements PlayerRenderer {
     this.sprite = new PlayerSprite(sheet, kitSpecOf(sheet).kits[0]!.id);
     this.sprite.onError = onError;
     this.sprite.sprite.visible = false;
+    this.sprite.sprite.onBeforeRender = (renderer, _scene, camera, _geometry, _material, _group) =>
+      snapOnRender(renderer, this.sprite.sprite, camera);
     this.shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.42, 24),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }),
@@ -133,7 +146,8 @@ export class SpritePlayer implements PlayerRenderer {
     const transform = motion?.transform ?? NEUTRAL;
     let state = anim.state as PlayerState;
     let ticks = anim.t;
-    if (motion && transform.ready >= READY_POSE && (state === 'idle' || state === 'shuffle')) {
+    this.readyHeld = transform.ready >= (this.readyHeld ? READY_RELEASE : READY_POSE);
+    if (motion && this.readyHeld && (state === 'idle' || state === 'shuffle')) {
       state = motion.hand > 0 ? 'swing_fore' : 'swing_back';
       ticks = -1;
     }
@@ -150,7 +164,7 @@ export class SpritePlayer implements PlayerRenderer {
     else progress = oneShotProgress(state, ticks, sheet.frames);
     if (progress === null) {
       const delta = state === this.lastState && anim.t >= this.lastTicks ? anim.t - this.lastTicks : anim.t;
-      if (state !== this.lastState) this.cycles = 0;
+      if (state !== this.lastState) this.cycles = continuePhase(this.lastState, state, this.cycles);
       this.cycles += (delta * TICK_SECONDS * sheet.fps * playbackRate(state, anim.speed) * transform.rate) / sheet.frames;
       progress = this.cycles;
     }

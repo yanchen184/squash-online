@@ -1,3 +1,4 @@
+import { PLAYER_SPEED, RUN_SPEED } from '../../src/sim/constants';
 import { describe, expect, it } from 'vitest';
 import {
   FACINGS,
@@ -6,6 +7,7 @@ import {
   type PlayerState,
   facingFromDirection,
   playbackRate,
+  REFERENCE_SPEED,
   selectFrame,
 } from '../../src/art/animation';
 import kai from '../../assets/art/players/kai.json';
@@ -78,11 +80,16 @@ describe('selectFrame', () => {
   });
 
   it('跑速越快播放越快，且有上下限', () => {
-    expect(playbackRate('run', 5)).toBe(1);
+    expect(playbackRate('run', REFERENCE_SPEED.run!)).toBe(1);
     expect(playbackRate('run', 100)).toBe(1.6);
-    expect(playbackRate('run', 0)).toBe(0.5);
+    expect(playbackRate('run', 0)).toBe(0.3);
     expect(playbackRate('idle', 100)).toBe(1);
-    expect(playbackRate('run', Number.NaN)).toBe(0.5);
+    expect(playbackRate('run', Number.NaN)).toBe(0.3);
+  });
+
+  it('跑步到極速、側移到跑步門檻之間，播放速率與移動速度成正比（腳不滑步）', () => {
+    for (const v of [RUN_SPEED, 2.5, PLAYER_SPEED]) expect(playbackRate('run', v)).toBeCloseTo(v / REFERENCE_SPEED.run!);
+    for (const v of [0.4, 1, RUN_SPEED]) expect(playbackRate('shuffle', v)).toBeCloseTo(v / REFERENCE_SPEED.shuffle!);
   });
 
   it('負數或非數值的 t 視為 0', () => {
