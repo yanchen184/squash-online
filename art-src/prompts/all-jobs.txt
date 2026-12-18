@@ -3,8 +3,6 @@ court-club-wall art-src/prompts/court/club-wall.txt art-src/raw/concept-kai.png
 court-club-backdrop art-src/prompts/court/club-backdrop.txt art-src/raw/concept-kai.png
 court-glass-backdrop art-src/prompts/court/glass-backdrop.txt art-src/raw/concept-kai.png
 court-glass-floor art-src/prompts/court/glass-floor.txt art-src/raw/concept-kai.png
-court-crowd-a art-src/prompts/court/crowd-a.txt art-src/raw/concept-kai.png
-court-crowd-b art-src/prompts/court/crowd-b.txt art-src/raw/concept-kai.png
 court-fx art-src/prompts/court/fx.txt art-src/raw/concept-kai.png
 kai-idle-back art-src/prompts/frames/kai-idle-back.txt art-src/raw/concept-kai.png
 kai-idle-front art-src/prompts/frames/kai-idle-front.txt art-src/raw/concept-kai.png

@@ -66,6 +66,7 @@ interface Shooter {
 export class Photographers {
   readonly group = new THREE.Group();
   private readonly shooters: Shooter[] = [];
+  private excitement = 0;
 
   constructor() {
     const body = new THREE.SpriteMaterial({ map: photographerTexture(), transparent: true, alphaTest: 0.5 });
@@ -86,7 +87,14 @@ export class Photographers {
     }
   }
 
-  update(time: number, excitement: number): void {
+  /** amount 0..1；之後每秒衰減 0.18 */
+  excite(amount: number): void {
+    this.excitement = Math.min(1, Math.max(this.excitement, amount));
+  }
+
+  update(time: number, dt: number): void {
+    this.excitement = Math.max(0, this.excitement - dt * 0.18);
+    const excitement = this.excitement;
     for (const s of this.shooters) {
       s.flash.visible = time < s.until;
       if (time < s.next) continue;

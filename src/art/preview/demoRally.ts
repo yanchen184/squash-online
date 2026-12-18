@@ -3,7 +3,7 @@ import { type Facing, type PlayerState, facingFromDirection } from '../animation
 import { COURT } from '../court/dimensions';
 import type { CourtScene } from '../court/buildCourt';
 
-/** 示範回合：球在擊球點、前牆、地板之間循環，觸發牆痕、火花、塵粒、汗滴、鏡頭震動與觀眾反應 */
+/** 示範回合：球在擊球點、前牆、地板之間循環，觸發牆痕、火花、塵粒、汗滴、鏡頭震動與攝影師閃光 */
 const CYCLE = 2.4;
 const HIT = new THREE.Vector3(0.7, 1.0, 6.6);
 const WALL = new THREE.Vector3(-1.2, 2.6, 0);
@@ -63,7 +63,7 @@ export class DemoRally {
       this.court.particles.spark(new THREE.Vector3(WALL.x, WALL.y, 0.08), hard);
       if (hard) {
         this.court.shake.kick(0.7);
-        this.court.crowd.cheer(1);
+        this.court.excite(1);
       }
     }
     if (crossed(0.7)) this.court.particles.dust(BOUNCE.clone().setY(0.03), 6);

@@ -24,7 +24,7 @@ export interface ArtFrame {
 }
 
 /**
- * 載入並掛上美術球場（分層場地、觀眾、牆痕、粒子、球與殘影），把 sim 事件轉成特效。
+ * 載入並掛上美術球場（分層場地、攝影師、牆痕、粒子、球與殘影），把 sim 事件轉成特效。
  * 球場在載入完成前不顯示；呼叫端在 ready 為 false 時繼續畫灰盒場地。
  */
 export class ArtCourtLayer {
@@ -104,7 +104,7 @@ export class ArtCourtLayer {
           const p = frame.players[e.side]!;
           court.particles.dust(this.toLocal(p.x, 0.05, p.z).clone(), e.reach === 'dive' ? 8 : 5);
           court.particles.sweat(this.toLocal(p.x, 1.5, p.z).clone(), e.reach === 'dive' ? 6 : 3);
-          court.crowd.cheer(e.reach === 'dive' ? 0.7 : 0.4);
+          court.excite(e.reach === 'dive' ? 0.7 : 0.4);
         }
         break;
       }
@@ -120,14 +120,14 @@ export class ArtCourtLayer {
         court.particles.dust(this.toLocal(e.x, 0.03, e.z).clone(), 2);
         break;
       case 'tin':
-        court.crowd.cheer(0.35);
+        court.excite(0.35);
         break;
       case 'rallyEnd':
-        court.crowd.cheer(0.75);
+        court.excite(0.75);
         break;
       case 'game':
       case 'match':
-        court.crowd.cheer(1);
+        court.excite(1);
         break;
       default:
         break;

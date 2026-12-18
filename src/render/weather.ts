@@ -98,7 +98,7 @@ interface LightBase {
 
 /**
  * 天氣的畫面層。玻璃場是戶外：天空、太陽或月亮、星星、極光與粒子；
- * 俱樂部場是室內：只改燈光色調，並在看台牆上開窗看到外面的天色。
+ * 俱樂部場是室內：只改燈光色調，並在兩側背景牆上開窗看到外面的天色。
  */
 export class WeatherLayer {
   readonly root = new THREE.Group();

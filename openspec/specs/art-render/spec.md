@@ -2,7 +2,7 @@
 
 ## Purpose
 
-把 `src/art` 的美術素材接進遊戲畫面：美術球場、觀眾、特效與 sprite 球員。實作在 `src/render/artCourt.ts`、`src/render/spritePlayer.ts`、`src/art/fallback.ts` 與 `src/render/scene.ts`。畫面只讀模擬狀態，不改模擬；連線對戰、伺服器與登入不在本規格範圍。
+把 `src/art` 的美術素材接進遊戲畫面：美術球場、攝影師、特效與 sprite 球員。實作在 `src/render/artCourt.ts`、`src/render/spritePlayer.ts`、`src/art/fallback.ts` 與 `src/render/scene.ts`。畫面只讀模擬狀態，不改模擬；連線對戰、伺服器與登入不在本規格範圍。
 
 ## Requirements
 
@@ -22,21 +22,21 @@
 
 ### Requirement: 美術球場分層
 
-美術球場載入完成後 SHALL 取代灰盒球場，依序畫背景、觀眾、球場、球員與特效；觀眾 SHALL 循環播放動作，球打中 tin、回合結束、局與比賽結束、撲救與弓步擊球時歡呼。美術球場載入前 SHALL 先顯示灰盒球場，載入失敗時 SHALL 留在灰盒並在 console 記錄錯誤。
+美術球場載入完成後 SHALL 取代灰盒球場，依序畫背景、球場、攝影師、球員與特效；場上不畫觀眾。球打中 tin、回合結束、局與比賽結束、撲救與弓步擊球時 SHALL 呼叫 `CourtScene.excite`（`src/render/artCourt.ts`），讓前牆攝影師的閃光燈變頻繁。美術球場載入前 SHALL 先顯示灰盒球場，載入失敗時 SHALL 留在灰盒並在 console 記錄錯誤。
 
 #### Scenario: 載入完成
 
 - **WHEN** 開始一場比賽且美術素材載入完成
-- **THEN** `window.__wallrallyArt.ready` 為 true，畫面顯示所選球場的背景與觀眾
+- **THEN** `window.__wallrallyArt.ready` 為 true，畫面顯示所選球場的背景與前牆兩角的攝影師，沒有觀眾
 
 ### Requirement: 開場鏡頭
 
-單機比賽（`match`）與連線對戰（`online`）開始時 SHALL 播一段開場鏡頭（`src/render/camera.ts`）：鏡頭先在前場看向後牆玻璃與看台觀眾，停 0.9 秒（`ESTABLISH_HOLD`），再以 smoothstep 緩動到比賽鏡頭，總長 2.6 秒（`ESTABLISH_SECONDS`）。開場鏡頭只用於畫面輸出（`shotCamera`）；點擊判定、`screenOf` 與 e2e 一律使用比賽鏡頭。系統設定減少動態效果（reduceMotion）時 SHALL 略過開場鏡頭。`window.__wallrally.establishing()` 回報開場鏡頭是否進行中。
+單機比賽（`match`）與連線對戰（`online`）開始時 SHALL 播一段開場鏡頭（`src/render/camera.ts`）：鏡頭先在後牆後方高處俯看整個球場（`ESTABLISH_POSE`），停 0.9 秒（`ESTABLISH_HOLD`），再以 smoothstep 緩動到比賽鏡頭，總長 2.6 秒（`ESTABLISH_SECONDS`）。開場鏡頭只用於畫面輸出（`shotCamera`）；點擊判定、`screenOf` 與 e2e 一律使用比賽鏡頭。系統設定減少動態效果（reduceMotion）時 SHALL 略過開場鏡頭。`window.__wallrally.establishing()` 回報開場鏡頭是否進行中。
 
-#### Scenario: 開場看到後牆觀眾
+#### Scenario: 開場俯看整個球場
 
 - **WHEN** 進入單機比賽
-- **THEN** `establishing()` 為 true 期間，畫面看得到後牆玻璃與後方看台上的觀眾；結束後回到比賽鏡頭
+- **THEN** `establishing()` 為 true 期間，畫面看得到整個球場的地板、四面牆與兩名球員；結束後推進到比賽鏡頭
 
 ### Requirement: 擊球與撞牆特效
 
@@ -45,7 +45,7 @@
 #### Scenario: 撲救擊球
 
 - **WHEN** 球員以 `dive` 擊中球
-- **THEN** 擊球點出現大火花與塵土，觀眾歡呼
+- **THEN** 擊球點出現大火花與塵土，攝影師閃光燈變頻繁
 
 ### Requirement: 依模擬狀態切換動畫
 

@@ -1,4 +1,4 @@
-// Screenshots the art court: an establishing shot at match start (back-wall stands in view) and play view, phone and desktop.
+// Screenshots the art court: an establishing shot at match start (whole court from above) and play view, phone and desktop.
 // Usage: node e2e/court-shots.mjs   (BASE_URL defaults to http://localhost:4417; OUT_DIR to docs/images/court; COURT to club)
 import { mkdir } from 'node:fs/promises';
 import { chromium } from '@playwright/test';

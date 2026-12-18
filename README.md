@@ -90,7 +90,7 @@
 | `src/game/feel.ts` | 擊球時機 early／perfect／late、hit-stop |
 | `src/render/player.ts` | `PlayerRenderer` 介面與灰盒膠囊 |
 | `src/render/spritePlayer.ts` | sprite 球員：依模擬狀態選幀，揮拍接觸幀對齊 `SWING_SWEET` |
-| `src/render/artCourt.ts` | 美術球場、觀眾歡呼、擊球／撞牆／落地特效 |
+| `src/render/artCourt.ts` | 美術球場、攝影師閃光、擊球／撞牆／落地特效 |
 | `src/render/motion.ts` | 各球路揮拍、步法、體力姿態與停格幀數（`STROKES`） |
 | `src/effects/` | PixelFX 特效對照（`catalog.ts`）與播放層 |
 | `src/game/weather.ts`、`src/render/weather.ts` | 天氣清單、抽選與畫面 |
@@ -141,9 +141,9 @@
 | `docs/art-direction.md` | 美術方向：鏡頭、色票、sprite 規格、各狀態 fps、兩座球場、動態元素 |
 | `docs/art-qa.md` | 幀一致性檢查（自動量測＋逐張目視） |
 | `src/art/animation.ts` | `{state, facing, speed, t}` → 幀矩形（規格：`openspec/specs/art-animation/spec.md`） |
-| `src/art/court/` | 球場場景：觀眾循環、燈光、牆面球痕淡出、粒子、球拖尾、鏡頭震動（reduce-motion 時關閉） |
+| `src/art/court/` | 球場場景：前牆攝影師、燈光、牆面球痕淡出、粒子、球拖尾、鏡頭震動（reduce-motion 時關閉） |
 | `assets/art/players/<id>/<state>.webp` | 球員 sprite sheet：8 幀 × 4 朝向，WebP q88；`<id>.json` 為幀表 |
-| `assets/art/court/` | 球場貼圖、觀眾、特效圖集與 `court.json` |
+| `assets/art/court/` | 球場貼圖、特效圖集與 `court.json` |
 | `art-src/` | 素材產線：Codex 生圖提示詞、`process_players.py`／`process_court.py` 切圖轉檔、`shoot.mjs` 截圖 |
 
 重新產生素材：

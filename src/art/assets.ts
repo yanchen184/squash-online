@@ -59,7 +59,6 @@ export interface GridSheet {
 
 export interface CourtAssetTable {
   textures: Record<string, { file: string; width: number; height: number; bytes: number }>;
-  crowd: GridSheet[];
   fx: GridSheet & { names: string[] };
 }
 

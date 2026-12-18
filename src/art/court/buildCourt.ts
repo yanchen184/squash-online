@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { COURT_ASSETS, type LoadedImage } from '../assets';
-import { Crowd, STAND, standRow } from './crowd';
 import { COURT } from './dimensions';
 import { BallTrail, CameraShake, type FxAtlas, Particles, WallMarks } from './fx';
 import { Photographers } from './photographers';
@@ -10,7 +9,8 @@ import { loadTexture } from './textures';
 export interface CourtScene {
   theme: CourtTheme;
   group: THREE.Group;
-  crowd: Crowd;
+  /** 精彩時刻（撲救、回合結束等）呼叫，amount 0..1；攝影師閃光燈隨之變頻繁 */
+  excite(amount: number): void;
   wallMarks: WallMarks;
   particles: Particles;
   trail: BallTrail;
@@ -149,27 +149,6 @@ function addGlints(glass: THREE.Mesh): void {
   });
 }
 
-/** 後牆後方的階梯看台：每排一階，兩側擋板 */
-function addStands(group: THREE.Group, theme: CourtTheme): void {
-  const step = new THREE.MeshStandardMaterial({ color: theme.standColor, roughness: 0.9 });
-  const edge = new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.standColor).multiplyScalar(0.6), roughness: 0.9 });
-  const width = W + STAND.OVERHANG * 2;
-  for (let row = 0; row < theme.standRows; row += 1) {
-    const { z, y } = standRow(row);
-    const block = new THREE.Mesh(new THREE.BoxGeometry(width, y, STAND.DEPTH), row % 2 ? edge : step);
-    block.name = 'stand-step';
-    block.position.set(0, y / 2, z);
-    group.add(block);
-  }
-  const depth = theme.standRows * STAND.DEPTH;
-  const height = standRow(theme.standRows - 1).y + 0.4;
-  for (const side of [-1, 1]) {
-    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.12, height, depth), edge);
-    cheek.position.set(side * (width / 2 + 0.06), height / 2, L + STAND.FIRST_GAP - STAND.DEPTH / 2 + depth / 2);
-    group.add(cheek);
-  }
-}
-
 /** 後牆兩側立柱，與上緣框一起標出後牆玻璃的範圍 */
 function addBackPosts(backWall: THREE.Group, height: number, frame: THREE.Material): void {
   for (const side of [-1, 1]) {
@@ -187,7 +166,6 @@ async function addBackdrop(group: THREE.Group, theme: CourtTheme): Promise<Loade
     { w: 30, pos: new THREE.Vector3(0, 6, -6), rotY: 0 },
     { w: 26, pos: new THREE.Vector3(-HALF - 6.5, 6, L / 2), rotY: Math.PI / 2 },
     { w: 26, pos: new THREE.Vector3(HALF + 6.5, 6, L / 2), rotY: -Math.PI / 2 },
-    { w: 30, pos: new THREE.Vector3(0, 6, L + 8), rotY: Math.PI },
   ];
   for (const p of placements) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.w / 1.5), material);
@@ -282,13 +260,12 @@ export async function buildCourt(themeId: CourtThemeId): Promise<CourtScene> {
   const group = new THREE.Group();
   const images: LoadedImage[] = [];
 
-  const [floor, wall, fx, crowdSheets] = await Promise.all([
+  const [floor, wall, fx] = await Promise.all([
     loadTexture(theme.floorTexture, [2, 3]),
     theme.wallTexture ? loadTexture(theme.wallTexture, [2, 1]) : Promise.resolve(null),
     loadFxAtlas(),
-    Promise.all(COURT_ASSETS.crowd.map(async (sheet) => ({ sheet, ...(await loadTexture(sheet.file)) }))),
   ]);
-  images.push(floor.image, fx.image, ...crowdSheets.map((c) => c.image));
+  images.push(floor.image, fx.image);
   if (wall) images.push(wall.image);
   images.push(await addBackdrop(group, theme));
 
@@ -319,22 +296,17 @@ export async function buildCourt(themeId: CourtThemeId): Promise<CourtScene> {
   if (theme.pendantLamps) animators.push(addPendantLamps(group));
   if (theme.beams) animators.push(addBeams(group));
 
-  addStands(group, theme);
-  const crowd = new Crowd(
-    crowdSheets.map((c) => ({ sheet: c.sheet, texture: c.texture })),
-    theme.standRows,
-  );
   const photographers = new Photographers();
   const wallMarks = new WallMarks(fx.atlas);
   const particles = new Particles(fx.atlas);
   const trail = new BallTrail(fx.atlas);
   const shake = new CameraShake();
-  group.add(crowd.group, photographers.group, wallMarks.group, particles.group, trail.group);
+  group.add(photographers.group, wallMarks.group, particles.group, trail.group);
 
   return {
     theme,
     group,
-    crowd,
+    excite: (amount) => photographers.excite(amount),
     wallMarks,
     particles,
     trail,
@@ -343,8 +315,7 @@ export async function buildCourt(themeId: CourtThemeId): Promise<CourtScene> {
     images,
     update(time, dt) {
       animators.forEach((animate) => animate(time));
-      crowd.update(time, dt);
-      photographers.update(time, crowd.excitementLevel);
+      photographers.update(time, dt);
       wallMarks.update(dt);
       particles.update(dt);
     },
