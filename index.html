@@ -11,25 +11,28 @@
   <canvas id="court" aria-label="壁球場"></canvas>
   <svg id="pull" class="pull" data-testid="pull" aria-hidden="true"></svg>
 
-  <div id="hud" class="hud" hidden>
-    <div class="score" data-testid="score"></div>
-    <div class="meters" data-testid="meters" aria-label="體力與氣勢">
-      <div class="meter" data-meter="stamina"><span>體力</span><i><b id="stamina-bar"></b></i></div>
-      <div class="meter" data-meter="momentum"><span>氣勢</span><i><b id="momentum-bar"></b></i></div>
-      <div class="meter" data-meter="opp-stamina" data-testid="opp-stamina"><span>對手</span><i><b id="opp-stamina-bar"></b></i></div>
+  <div id="top-stack" class="top-stack">
+    <div id="hud" class="hud" hidden>
+      <div class="score" data-testid="score"><span id="score-main"><span id="score-points"></span> <span id="score-who"></span></span><span id="score-sub"></span></div>
+      <div class="meters" data-testid="meters" aria-label="體力與氣勢">
+        <div class="meter" data-meter="stamina"><span>體力</span><i><b id="stamina-bar"></b></i></div>
+        <div class="meter" data-meter="momentum"><span>氣勢</span><i><b id="momentum-bar"></b></i></div>
+        <div class="meter" data-meter="opp-stamina" data-testid="opp-stamina"><span>對手</span><i><b id="opp-stamina-bar"></b></i></div>
+      </div>
+      <span id="ping" class="pill net" data-testid="ping" hidden>延遲 —</span>
+      <button id="pause-btn" class="pill" type="button" aria-label="暫停">暫停</button>
     </div>
-    <span id="ping" class="pill net" data-testid="ping" hidden>延遲 —</span>
-    <button id="pause-btn" class="pill" type="button" aria-label="暫停">暫停</button>
+    <div id="weather-tag" class="weather-tag" data-testid="weather" role="status" hidden></div>
+    <div id="net-banner" class="net-banner" data-testid="net-banner" role="status" hidden></div>
+    <section id="coach" class="coach" data-testid="tutorial" hidden>
+      <div class="coach-head"><span id="coach-step" class="step"></span><button id="coach-skip" class="link" type="button">跳過這段</button></div>
+      <h2 id="coach-title"></h2>
+      <p id="coach-text" class="instr"></p>
+      <p id="coach-progress" class="prog" data-testid="tutorial-progress"></p>
+    </section>
+    <div id="callcard" class="callcard" data-testid="call" role="status" hidden><strong id="call-title"></strong><span id="call-detail"></span></div>
   </div>
 
-  <section id="coach" class="coach" data-testid="tutorial" hidden>
-    <div class="coach-head"><span id="coach-step" class="step"></span><button id="coach-skip" class="link" type="button">跳過這段</button></div>
-    <h2 id="coach-title"></h2>
-    <p id="coach-text" class="instr"></p>
-    <p id="coach-progress" class="prog" data-testid="tutorial-progress"></p>
-  </section>
-
-  <div id="net-banner" class="net-banner" data-testid="net-banner" role="status" hidden></div>
   <div id="touch" class="touch" data-testid="touch" hidden>
     <div class="stick-zone" data-testid="stick-zone"><div class="stick-base"><div class="stick-knob"></div></div></div>
     <div class="shot-pad">
@@ -44,8 +47,6 @@
     </div>
   </div>
 
-  <div id="weather-tag" class="weather-tag" data-testid="weather" role="status" hidden></div>
-  <div id="callcard" class="callcard" data-testid="call" role="status" hidden><strong id="call-title"></strong><span id="call-detail"></span></div>
   <div id="shotcall" class="shotcall" data-testid="shotcall" aria-hidden="true" hidden></div>
   <div id="timing" class="timing" data-testid="timing" aria-hidden="true" hidden>
     <svg class="ring" viewBox="0 0 120 70" width="132" height="77">

@@ -57,7 +57,9 @@ const touchpilot = params.has('touchpilot');
 
 const canvas = $<HTMLCanvasElement>('#court');
 const hud = $('#hud');
-const score = $('[data-testid="score"]');
+const scorePoints = $('#score-points');
+const scoreWho = $('#score-who');
+const scoreSub = $('#score-sub');
 const coach = $('#coach');
 const callEl = $('#callcard');
 const timingEl = $('#timing');
@@ -307,14 +309,23 @@ function setPaused(on: boolean): void {
   else input.attach();
 }
 
-function scoreText(s: MatchState): string {
-  if (!run) return '';
-  if (run.kind === 'practice') return `練習　命中 ${s.practice.hits}　連續 ${s.practice.streak}　最佳 ${s.practice.best}`;
+/** HUD score lines: points and who is on the other side, then games (match) or streaks (practice). */
+type ScoreLines = readonly [points: string, who: string, sub: string];
+
+function scoreText(s: MatchState): ScoreLines {
+  if (!run) return ['', '', ''];
+  if (run.kind === 'practice') return [`練習　命中 ${s.practice.hits}`, '', `連續 ${s.practice.streak}　最佳 ${s.practice.best}`];
   const { points, games } = s.score;
   const me = viewer();
   const opp = me === 0 ? 1 : 0;
   const label = run.kind === 'match' ? `AI・${DIFFICULTY_TEXT[run.difficulty]}` : run.kind === 'online' ? online.opponentName() : '對手';
-  return `你 ${points[me]} : ${points[opp]} ${label}　局 ${games[me]}–${games[opp]}`;
+  return [`你 ${points[me]} : ${points[opp]}`, label, `局 ${games[me]}–${games[opp]}`];
+}
+
+function setScore([points, who, sub]: ScoreLines): void {
+  if (scorePoints.textContent !== points) scorePoints.textContent = points;
+  if (scoreWho.textContent !== who) scoreWho.textContent = who;
+  if (scoreSub.textContent !== sub) scoreSub.textContent = sub;
 }
 
 function showCall(card: CallCard): void {
@@ -697,14 +708,14 @@ function loop(now: number): void {
     updateMeters(f.curr);
     if (run.kind === 'tutorial') {
       updateCoach(run);
-      score.textContent = f.curr.mode === 'match' ? scoreText(f.curr) : '教學';
+      setScore(f.curr.mode === 'match' ? scoreText(f.curr) : ['教學', '', '']);
       if (run.tutorial.finished) {
         setPlaying(false);
         scene.setTarget(null);
         show('tutorial-done');
       }
     } else {
-      score.textContent = scoreText(f.curr);
+      setScore(scoreText(f.curr));
       if (run.kind !== 'online' && f.curr.phase === 'matchover' && $('#result').hidden) finish(f.curr);
     }
   } else {
