@@ -1,4 +1,5 @@
 import { devices, expect, test, type CDPSession, type Page } from '@playwright/test';
+import { skipVersus } from './versus';
 
 /** Touch points go through the Chrome DevTools Protocol so the page sees real touch pointer events; r is the contact radius. */
 type Point = { id: number; x: number; y: number; r?: number };
@@ -12,6 +13,7 @@ async function startMatch(page: Page): Promise<CDPSession> {
   await page.getByRole('button', { name: '對戰 AI' }).tap();
   await page.getByTestId('pick-next').tap();
   await page.getByRole('button', { name: /^簡單/ }).tap();
+  await skipVersus(page);
   await expect(page.getByTestId('score')).toContainText('你 0 : 0');
   return page.context().newCDPSession(page);
 }
@@ -100,6 +102,7 @@ test('desktop: window blur and the pause button still pause', async ({ page }) =
   await page.getByRole('button', { name: '對戰 AI' }).click();
   await page.getByTestId('pick-next').click();
   await page.getByRole('button', { name: /^簡單/ }).click();
+  await skipVersus(page);
   await expect(page.getByTestId('score')).toContainText('你 0 : 0');
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expect(pauseSheet(page)).toBeVisible();

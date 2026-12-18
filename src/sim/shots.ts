@@ -5,6 +5,9 @@ import { integrateBall, solveLaunch } from './physics';
 import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT } from './input';
 import type { BoxSide, Quality, ServeKind, ShotKeyName, ShotType, Spin, Variant, Vec3 } from './types';
 
+/** The boast key with back held plays off the back wall from this depth on; shallower it stays a side-wall boast. */
+export const BACK_BOAST_FROM = SHORT_LINE;
+
 /** Ball this far behind the player's centre (toward the back wall) can only be retrieved. */
 export const BEHIND_Z = 0.35;
 /** Contact above this height is an overhead. */
@@ -32,6 +35,7 @@ export function isCross(bits: number, ballX: number): boolean {
  * A ball already behind the player can only be retrieved.
  */
 export function shotTypeFor(key: ShotKeyName, bits: number, ball: Vec3, playerZ: number): ShotType {
+  if (key === 'boast' && (bits & IN_BACK) && ball.z >= BACK_BOAST_FROM) return 'bwboast';
   if (ball.z > playerZ + BEHIND_Z) return 'retrieve';
   if (key === 'drive') return isCross(bits, ball.x) ? 'cross' : 'drive';
   return key;
@@ -69,6 +73,8 @@ function spec(type: ShotType, ball: Vec3, cross: boolean): ShotSpec {
       return { aimX: nearWallX(ball.x, 1.3), aimZ: 3.6, frontY: 1.05 };
     case 'retrieve':
       return { aimX: CENTER_X + (ball.x < CENTER_X ? 0.5 : -0.5), aimZ: 6.2, frontY: 2.1 };
+    case 'bwboast':
+      return { aimX: CENTER_X, aimZ: 5.4, frontY: 1.5 };
     case 'drive':
     default:
       return { aimX: nearWallX(ball.x, 0.45), aimZ: SHORT_LINE + 1.5, frontY: 1.2 };
@@ -85,6 +91,7 @@ const HEIGHT_ERROR: Record<ShotType, [number, number]> = {
   kill: [0.45, 0.6],
   boast: [0.95, 0.6],
   rboast: [0.8, 0.6],
+  bwboast: [0.5, 0.6],
   retrieve: [0.6, 0.8],
 };
 
@@ -100,6 +107,7 @@ export const PERFECT_WINDOW: Record<ShotType, number> = {
   retrieve: 0.32,
   boast: 0.24,
   rboast: 0.2,
+  bwboast: 0.24,
   drop: 0.16,
   kill: 0.14,
 };
@@ -161,6 +169,7 @@ export const SHOT_SPIN: Record<ShotType, Spin> = {
   kill: { top: -0.4, side: 0 },
   boast: { top: -0.3, side: 0 },
   rboast: { top: -0.3, side: 0 },
+  bwboast: { top: 0, side: 0 },
   retrieve: { top: 0.1, side: 0 },
 };
 
@@ -208,6 +217,56 @@ export function launchForDepth(
   return solveLaunch(from, target, (lo + hi) / 2);
 }
 
+interface WallPath {
+  /** First front-wall contact, or null when the ball lands first. */
+  front: { x: number; y: number } | null;
+  /** Height of the first back-wall contact, or null. */
+  backY: number | null;
+}
+
+function pathOf(from: Vec3, v: Vec3, spin: Spin, heat: number): WallPath {
+  const body = { p: { ...from }, v: { ...v }, spin: { ...spin }, heat };
+  let backY: number | null = null;
+  for (let i = 0; i < 400; i++) {
+    for (const c of integrateBall(body)) {
+      if (c.kind === 'back') backY ??= c.y;
+      else if (c.kind === 'front') return { front: { x: c.x, y: c.y }, backY };
+      else if (c.kind === 'floor' || c.kind === 'ceiling') return { front: null, backY };
+    }
+  }
+  return { front: null, backY };
+}
+
+/**
+ * Back-wall boast: hit toward the back wall so the rebound carries to the front wall at (frontX, frontY).
+ * Horizontal pace `pace` is fixed; the launch climb is bisected over the shared physics for the front-wall height,
+ * and the back-wall aim is corrected for where the rebound meets the front wall.
+ */
+export function launchOffBackWall(from: Vec3, frontX: number, frontY: number, pace: number, spin: Spin, heat = 0): Vec3 {
+  const toBack = Math.max(0.2, COURT_L - from.z);
+  const spread = Math.max(0.4, toBack * 1.2);
+  const lowX = Math.max(0.3, from.x - spread);
+  const highX = Math.min(COURT_W - 0.3, from.x + spread);
+  const clampAim = (x: number): number => Math.max(lowX, Math.min(highX, x));
+  const gain = toBack / (toBack + COURT_L);
+  let aimX = clampAim(from.x + (frontX - from.x) * gain);
+  const launch = (vy: number): Vec3 => {
+    const dx = aimX - from.x;
+    const len = Math.hypot(dx, toBack);
+    return { x: (dx / len) * pace, y: vy, z: (toBack / len) * pace };
+  };
+  let lo = -2;
+  let hi = 14;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2;
+    const path = pathOf(from, launch(mid), spin, heat);
+    if (path.front) aimX = clampAim(aimX + (frontX - path.front.x) * gain);
+    if (!path.front || path.front.y < frontY) lo = mid;
+    else hi = mid;
+  }
+  return launch((lo + hi) / 2);
+}
+
 export interface ShotPlan {
   type: ShotType;
   /** Swing timing relative to the sweet spot, -1 (early) .. 1 (late). */
@@ -216,16 +275,27 @@ export interface ShotPlan {
   /** Direction bits held at contact: lateral picks straight or cross, forward/back sets height and depth. */
   bits: number;
   variant: Variant | null;
+  /** Offset (m) of the landing point inside the accuracy circle. */
+  scatter?: { dx: number; dz: number };
 }
+
+/** Horizontal pace (m/s) of a back-wall boast at full power. */
+const BACK_BOAST_PACE = 17;
 
 /** Pace multiplier and top speed per shot. */
 const SHOT_SPEED: Partial<Record<ShotType, number>> = { kill: 23, retrieve: 15 };
+
+/** Front-wall height change (m) per metre of depth scatter: a short miss also flies lower, toward the tin. */
+export const SCATTER_HEIGHT = 0.5;
+/** Extra front-wall clearance (m) on aimed shots; the landing circle spends it, so only a wide circle reaches the tin. */
+export const AIM_CLEARANCE = 0.1;
 
 function shaped(type: ShotType, ball: Vec3, plan: ShotPlan): ShotSpec {
   const cross = isCross(plan.bits, ball.x);
   const base = spec(type, ball, cross);
   const lift = liftOf(plan.bits);
   let { aimX, aimZ, frontY } = base;
+  if (type !== 'lob' && type !== 'retrieve') frontY += AIM_CLEARANCE;
   if (type !== 'retrieve') {
     frontY += lift > 0 ? 0.35 : lift < 0 ? -0.18 : 0;
     aimZ += lift * (type === 'drop' || type === 'kill' ? 0.4 : 0.7);
@@ -247,6 +317,11 @@ function shaped(type: ShotType, ball: Vec3, plan: ShotPlan): ShotSpec {
     aimX += (CENTER_X - aimX) * 0.65;
     aimZ += (5.9 - aimZ) * 0.6;
     frontY += LOOSE_LIFT[type] ?? 0.45;
+  }
+  if (plan.scatter) {
+    aimX += plan.scatter.dx;
+    aimZ += plan.scatter.dz;
+    frontY += plan.scatter.dz * SCATTER_HEIGHT;
   }
   aimX = Math.max(0.25, Math.min(COURT_W - 0.25, aimX));
   aimZ = Math.max(1.2, Math.min(COURT_L - 0.4, aimZ));
@@ -273,6 +348,14 @@ export function planShot(type: ShotType, ball: Vec3, offset: number, heat = 0, e
   if (plan.variant === 'slice') spin.top = -0.5;
   if (plan.quality === 'loose') spin.top = Math.max(spin.top, 0);
   const top = (plan.variant === 'smash' ? 25 : SHOT_SPEED[type] ?? SHOT_MAX_SPEED) * power;
+  if (type === 'bwboast') {
+    const lateralAim = lateral(plan.bits);
+    const side = lateralAim !== 0 ? lateralAim : ball.x < CENTER_X ? 1 : -1;
+    const fx = CENTER_X + side * 1.1 + angleShift * 0.4 + (plan.scatter?.dx ?? 0);
+    const fy = s.frontY + heightShift * 0.6 + (plan.quality === 'loose' ? 0.4 : 0);
+    const clampedX = Math.max(0.4, Math.min(COURT_W - 0.4, fx));
+    return { v: launchOffBackWall(ball, clampedX, fy, BACK_BOAST_PACE * power, spin, heat), spin };
+  }
   if (type === 'boast' || type === 'rboast') {
     // Side wall first: aim at the front-wall point mirrored behind that side wall (near wall for a boast, far wall for a reverse boast).
     const reach = Math.max(0.3, (type === 'boast' ? 0.9 : 0.7) + angleShift * 0.3);

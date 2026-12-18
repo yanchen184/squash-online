@@ -82,6 +82,7 @@ export const NO_PROGRESS: Progress = { reached: false, hits: 0, done: [], letSee
 /** Shot key group a played shot counts for; a cross is a drive played across, a retrieve counts for nothing. */
 export function shotItem(shot: ShotType): ShotKey | null {
   if (shot === 'cross') return 'drive';
+  if (shot === 'bwboast') return 'boast';
   if (shot === 'serve' || shot === 'retrieve') return null;
   return shot;
 }

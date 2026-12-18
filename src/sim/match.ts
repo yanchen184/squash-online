@@ -10,6 +10,7 @@ import { aboveServiceLine, boxCenter, inServeQuarter, other, receiverSpot, wallC
 import { judgeInterference } from './interference';
 import { integrateBall, solveLaunch } from './physics';
 import { nextRandom } from './rng';
+import { scatterIn, spreadRadius, wobbleOf } from './accuracy';
 import { allowedReach, ballOnForehand, commitReach, idlePlayer, movePlayer, separatePlayers, speedOf, splitStep } from './player';
 import { hitWeight, restStaminaGain, shotStaminaCost, staminaMaxOf, staminaWindow } from './stamina';
 import { awardPoint, forfeit, newScore } from './scoring';
@@ -272,13 +273,12 @@ export function timingWindow(type: Parameters<typeof planShot>[0], ball: Vec3, s
   return PERFECT_WINDOW[type] * placementFactor(ball) * staminaWindow(stamina);
 }
 
-/** Stretched (lunge, dive, spent, running through the ball) returns are looser even with good timing. */
-function stretched(q: Quality, pl: Player, speed: number): Quality {
+/** Stretched (lunge, dive, spent) returns are looser even with good timing. Running widens the landing circle instead. */
+function stretched(q: Quality, pl: Player): Quality {
   if (pl.reach === 'dive') return 'loose';
   let out = q;
   if (pl.reach === 'lunge') out = loosen(out);
   if (pl.stamina < STAMINA_SPENT) out = loosen(out);
-  if (speed > 3.1) out = loosen(out);
   return out;
 }
 
@@ -293,10 +293,11 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
     const speed = speedOf(pl);
     const contact = { ...s.ball.p };
     const shot = shotTypeFor(pl.key, bits, contact, pl.z);
+    const distance = Math.hypot(contact.x - pl.x, contact.z - pl.z);
     commitReach(pl, contact, reach);
     const offset = swingOffset(pl.swingT);
     const window = timingWindow(shot, contact, pl.stamina);
-    const quality = stretched(qualityOf(offset, window), pl, speed);
+    const quality = stretched(qualityOf(offset, window), pl);
     const volley = s.ball.floorBounces === 0 && s.mode === 'match';
     const overhead = contact.y >= OVERHEAD_Y;
     let variant = pl.variantHeld ? variantFor(shot, overhead) : null;
@@ -310,7 +311,10 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
     addMomentum(pl, quality === 'perfect' ? MOMENTUM_PERFECT : quality === 'good' ? MOMENTUM_GOOD : 0);
     if (s.shotsThisRally >= LONG_RALLY_FROM) addMomentum(pl, MOMENTUM_RALLY);
     const heat = Math.min(1, s.ball.heat + HEAT_PER_HIT);
-    const launch = planShot(shot, contact, offset, heat, { quality, bits, variant });
+    const spread = spreadRadius({ style: pl.style, stamina: pl.stamina, offset, distance, reach, wobble: wobbleOf(bits), speed });
+    const point = scatterIn(spread, random(s), random(s));
+    const scatter = shot === 'boast' || shot === 'rboast' ? { dx: 0, dz: point.dz } : point;
+    const launch = planShot(shot, contact, offset, heat, { quality, bits, variant, scatter });
     pl.swingHit = true;
     s.ball = {
       ...s.ball,
@@ -334,7 +338,7 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
     } else {
       splitStep(s.players[other(side)]);
     }
-    s.events.push({ type: 'hit', side, shot, offset, reach, quality, window, variant, denied, volley, overhead });
+    s.events.push({ type: 'hit', side, shot, offset, reach, quality, window, variant, denied, volley, overhead, spread, scatter });
     return;
   }
 }

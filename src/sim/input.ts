@@ -19,7 +19,10 @@ export const IN_VARIANT = 1024;
 export const IN_LUNGE = 2048;
 /** Dive (keyboard sends it on a double tap of the lunge key). */
 export const IN_DIVE = 4096;
-export const INPUT_MASK = 8191;
+/** Swipe wobble level 0..3 (two bits), held through the swing; widens the landing circle. */
+export const IN_WOBBLE_SHIFT = 13;
+export const IN_WOBBLE = 3 << IN_WOBBLE_SHIFT;
+export const INPUT_MASK = 32767;
 
 export const IN_DIRS = IN_FORWARD | IN_BACK | IN_LEFT | IN_RIGHT;
 export const SHOT_KEYS = IN_SWING | IN_DROP | IN_LOB | IN_KILL | IN_BOAST | IN_RBOAST;

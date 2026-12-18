@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { skipVersus } from './versus';
 
 /** Sim input bits, as in src/sim/input.ts. */
 const HOLD: [bit: number, key: string][] = [
@@ -89,6 +90,7 @@ test('desktop keyboard: a whole match versus AI played with arrows, shot keys, S
     await expect(page.getByTestId('difficulty')).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await page.getByRole('button', { name: /^簡單/ }).click();
+  await skipVersus(page);
   await expect(page.getByTestId('score')).toContainText('AI・簡單');
   await expect(page.locator('#touch')).toBeHidden();
 

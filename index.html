@@ -90,13 +90,15 @@
     <button class="ghost" type="button" data-go="pick">返回</button>
   </section>
 
+  <section id="versus" class="versus" data-testid="versus" tabindex="-1" aria-label="對戰資訊" hidden></section>
+
   <section id="help" class="sheet help" data-testid="help" hidden>
     <h2>操作說明</h2>
     <h3>簡單操作（手機預設）</h3>
     <ul class="tips simple-tips" data-testid="simple-help">
       <li><b>點地板</b>：跑到點的位置，藍圈標出目的地；再點一次就換地方</li>
       <li><b>按住往外拉、放開</b>：擊球，像彈弓。拉的時候會出現箭頭預覽</li>
-      <li><b>往哪拉</b>：球往哪飛。往上＝直打前牆，斜拉＝打直線或斜線，往左右橫拉＝打側牆反角</li>
+      <li><b>往哪拉</b>：球往哪飛。往上＝直打前牆，斜拉＝打直線或斜線，往左右橫拉＝打側牆反角，往自己身後拉＝打後牆再上前牆（後牆球，偏左偏右決定落在前牆哪一側）</li>
       <li><b>拉越快</b>：球越快（箭頭藍→黃→紅）。輕輕慢拉短球、快速短拉殺球</li>
       <li><b>拉越遠</b>：球越高（過第二圈虛線＝高球）</li>
       <li>放開的時機決定擊球品質，看時機圈；球太遠時會自動弓步、飛撲</li>
@@ -111,7 +113,7 @@
         <tr><td>短球</td><td>K</td><td>短球</td></tr>
         <tr><td>高球</td><td>L</td><td>高球</td></tr>
         <tr><td>殺球</td><td>I</td><td>殺球</td></tr>
-        <tr><td>反角／逆反角</td><td>U／O</td><td>反角／逆反角</td></tr>
+        <tr><td>反角／逆反角</td><td>U／O（後場按住 S 再按 U＝後牆球）</td><td>反角／逆反角</td></tr>
         <tr><td>變化球</td><td>按住 Shift 再擊球</td><td>按住「變化」</td></tr>
         <tr><td>弓步</td><td>空白鍵</td><td>弓步</td></tr>
         <tr><td>飛撲</td><td>空白鍵連按兩下</td><td>弓步連按兩下</td></tr>

@@ -1,9 +1,10 @@
 import { ticksUntilReach, viewFor, LUNGE_ZONE, NORMAL_ZONE } from '../sim/ai';
-import { SWING_ACTIVE_TO } from '../sim/constants';
+import { BALL_RADIUS, COURT_L, COURT_W, SWING_ACTIVE_TO, TIN } from '../sim/constants';
 import { step } from '../sim/match';
 import { IN_DIVE, IN_LUNGE } from '../sim/input';
-import { integrateBall } from '../sim/physics';
-import type { MatchState, Side, Spin, Vec3 } from '../sim/types';
+import { integrateBall, type Contact } from '../sim/physics';
+import { planShot } from '../sim/shots';
+import type { MatchState, ShotType, Side, Spin, Vec3 } from '../sim/types';
 import { pullKeyBit, type PullShot } from './pull';
 import { newPress, pressTick, type PressPlan } from './press';
 import type { Spot } from './steer';
@@ -21,6 +22,89 @@ export function landingOf(from: Vec3, v: Vec3, spin: Spin, heat: number): Spot |
   return null;
 }
 
+/** A shot's predicted flight: the front-wall hit, the centre and radius of the landing circle, and sampled path points. */
+export interface AimPreview {
+  readonly x: number;
+  readonly z: number;
+  /** Landing-circle radius (m); the ball lands anywhere inside it. */
+  readonly radius: number;
+  /** Where the ball meets the front wall. */
+  readonly wall: { readonly x: number; readonly y: number } | null;
+  /** Path from contact to the landing, every few ticks plus every wall rebound. */
+  readonly arc: readonly Vec3[];
+  /** Per circle cell (ring * TIN_SECTORS + sector): true when a ball landing there would hit the tin. */
+  readonly tin: readonly boolean[];
+}
+
+/** The landing circle is split into TIN_RINGS rings of TIN_SECTORS cells; sector k starts at angle k * 2π / TIN_SECTORS from +x toward +z. */
+export const TIN_SECTORS = 16;
+export const TIN_RINGS = 2;
+
+/**
+ * Which cells of the landing circle are tin: each cell's centre is flown as the sim's scatter would aim it
+ * (boasts scatter only in depth, as in the sim's hit).
+ */
+export function tinCells(shot: ShotType, contact: Vec3, plan: Omit<Parameters<typeof planShot>[4], 'scatter'>, offset: number, heat: number, radius: number): boolean[] {
+  const out: boolean[] = [];
+  for (let ring = 0; ring < TIN_RINGS; ring++) {
+    const rr = radius * (ring + 0.6) / TIN_RINGS;
+    for (let k = 0; k < TIN_SECTORS; k++) {
+      const a = ((k + 0.5) / TIN_SECTORS) * Math.PI * 2;
+      const dz = rr * Math.sin(a);
+      const dx = shot === 'boast' || shot === 'rboast' ? 0 : rr * Math.cos(a);
+      const launch = planShot(shot, contact, offset, heat, { ...plan, scatter: { dx, dz } });
+      out.push(frontTin(contact, launch.v, launch.spin, heat));
+    }
+  }
+  return out;
+}
+
+/** True when the ball's first front-wall contact is at or below the tin. */
+function frontTin(from: Vec3, v: Vec3, spin: Spin, heat: number): boolean {
+  const body = { p: { ...from }, v: { ...v }, spin: { ...spin }, heat };
+  for (let i = 0; i < 400; i++) {
+    for (const c of integrateBall(body)) {
+      if (c.kind === 'front') return c.y - BALL_RADIUS <= TIN;
+      if (c.kind === 'floor') return false;
+    }
+  }
+  return false;
+}
+
+const ARC_EVERY = 3;
+
+/** Point where a wall contact happened, so the drawn arc bends exactly at each rebound. */
+function wallPoint(c: Contact): Vec3 | null {
+  switch (c.kind) {
+    case 'front': return { x: c.x, y: c.y, z: 0 };
+    case 'back': return { x: c.x, y: c.y, z: COURT_L };
+    case 'left': return { x: 0, y: c.y, z: c.z };
+    case 'right': return { x: COURT_W, y: c.y, z: c.z };
+    default: return null;
+  }
+}
+
+/** Flight from `from` to its first bounce after the front wall, with the wall point and path samples. */
+export function flightOf(from: Vec3, v: Vec3, spin: Spin, heat: number): { landing: Spot; wall: { x: number; y: number } | null; arc: Vec3[] } | null {
+  const body = { p: { ...from }, v: { ...v }, spin: { ...spin }, heat };
+  const arc: Vec3[] = [{ ...from }];
+  let wall: { x: number; y: number } | null = null;
+  for (let i = 0; i < 400; i++) {
+    for (const c of integrateBall(body)) {
+      const bend = wallPoint(c);
+      if (bend) arc.push(bend);
+      if (c.kind === 'front') wall ??= { x: c.x, y: c.y };
+      else if (c.kind === 'floor') {
+        if (!wall) return null;
+        arc.push({ x: c.x, y: 0, z: c.z });
+        return { landing: { x: c.x, z: c.z }, wall, arc };
+      }
+    }
+    if (i % ARC_EVERY === 0) arc.push({ ...body.p });
+  }
+  return null;
+}
+
 /** Ticks a landing preview looks ahead for the contact. */
 const PREVIEW_TICKS = 90;
 
@@ -30,7 +114,7 @@ const PREVIEW_TICKS = 90;
  * still, until this player's hit, then flies the ball to its first bounce after the front wall.
  * Null outside a rally, or when the swing would miss, be dropped or end the rally first.
  */
-export function predictLanding(s: MatchState, me: Side, shot: PullShot, bufferTicks = 0, heading: Spot | null = null): Spot | null {
+export function predictLanding(s: MatchState, me: Side, shot: PullShot, bufferTicks = 0, heading: Spot | null = null): AimPreview | null {
   if (s.phase !== 'rally') return null;
   let press: PressPlan | null = newPress(pullKeyBit(shot), shot.bits, bufferTicks);
   let st = s;
@@ -39,7 +123,14 @@ export function predictLanding(s: MatchState, me: Side, shot: PullShot, bufferTi
     press = tick.press;
     st = step(st, me === 0 ? [tick.bits, 0] : [0, tick.bits]);
     for (const e of st.events) {
-      if (e.type === 'hit' && e.side === me) return landingOf(st.ball.p, st.ball.v, st.ball.spin, st.ball.heat);
+      if (e.type === 'hit' && e.side === me) {
+        const b = st.ball;
+        const plan = { quality: e.quality, bits: tick.bits, variant: e.variant };
+        const aimed = planShot(e.shot, b.p, e.offset, b.heat, plan);
+        const f = flightOf(b.p, aimed.v, aimed.spin, b.heat);
+        const radius = e.spread ?? 0;
+        return f && { ...f.landing, radius, wall: f.wall, arc: f.arc, tin: tinCells(e.shot, b.p, plan, e.offset, b.heat, radius) };
+      }
       if (e.type === 'rallyEnd') return null;
     }
   }

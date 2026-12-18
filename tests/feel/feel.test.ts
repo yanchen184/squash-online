@@ -25,12 +25,12 @@ function controlsFor(view: () => SimpleView | null, bufferMs = DEFAULT_TUNE.buff
 }
 
 /** AI vs AI until side 0 is idle, on its turn, `k` ticks before the ball is playable. */
-function stateBeforeContact(want: (k: number) => boolean): MatchState {
+function stateBeforeContact(want: (k: number, s: MatchState) => boolean): MatchState {
   let s = createMatch({ mode: 'match', bestOf: 3, seed: 5 });
   const ais = [createAi(1, 'normal'), createAi(2, 'normal')];
   for (let i = 0; i < 60 * 600; i++) {
     const pl = s.players[0];
-    if (s.phase === 'rally' && s.ball.lastHitter === 1 && pl.swingT < 0 && pl.cooldown === 0 && want(ticksToContact(s, 0))) return s;
+    if (s.phase === 'rally' && s.ball.lastHitter === 1 && pl.swingT < 0 && pl.cooldown === 0 && want(ticksToContact(s, 0), s)) return s;
     s = step(s, [aiInput(viewFor(s, 0), 0, ais[0]), aiInput(viewFor(s, 1), 1, ais[1])]);
   }
   throw new Error('no such state');
@@ -66,15 +66,17 @@ describe('release to swing', () => {
   });
 });
 
+const inNormalReach = (s: MatchState): boolean => ticksUntilReach(viewFor(s, 0), s.players[0], 17, NORMAL_ZONE) >= 0;
+
 describe('reach in simple controls', () => {
   it('sends no lunge or dive while the ball still comes within normal reach during the swing', () => {
-    const s = stateBeforeContact((k) => k > 0 && k <= SWING_SWEET);
+    const s = stateBeforeContact((k, f) => k > 0 && k <= SWING_SWEET && inNormalReach(f));
     expect(ticksUntilReach(viewFor(s, 0), s.players[0], 17, NORMAL_ZONE)).toBeGreaterThanOrEqual(0);
     expect(reachBits(s, 0) & (IN_LUNGE | IN_DIVE)).toBe(0);
   });
 
   it('adds lunge and dive once normal reach would miss the ball', () => {
-    const s = stateBeforeContact((k) => k > 0 && k <= SWING_SWEET);
+    const s = stateBeforeContact((k, f) => k > 0 && k <= SWING_SWEET && inNormalReach(f));
     const shifted = [0.8, 1.2, 1.6, 2].map((d) => ({
       ...s,
       players: [{ ...s.players[0], x: s.players[0].x + (s.players[0].x < s.ball.p.x ? -d : d) }, s.players[1]] as MatchState['players'],

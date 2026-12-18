@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { skipVersus } from './versus';
 
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -37,6 +38,7 @@ test('desktop: normal match with the human proxy to the result, pause and rematc
   await insideViewport(page, 'difficulty');
   await page.screenshot({ path: 'docs/images/difficulty-1440.png' });
   await page.getByRole('button', { name: /^普通/ }).click();
+  await skipVersus(page);
   await expect(page.getByTestId('score')).toContainText('AI・普通');
   await page.waitForTimeout(1500);
   await noScroll(page);

@@ -9,12 +9,14 @@ import { LINE_TARGETS, stageLineTest, type LineTarget } from './game/linetest';
 import type { Frame } from './game/session';
 import { type CharacterId, isCharacterId, lineupStyles, randomOpponent } from './game/characters';
 import { CharacterPicker } from './ui/characterPicker';
+import { VersusScreen } from './ui/versus';
 import { CHARACTER_CHOICES, CONTROLS_CHOICES, COURT_CHOICES, defaultSettings, oneOf, parseSettings, SETTINGS_KEY, type Settings } from './game/settings';
 import { addEvents, emptyStats, type MatchStats } from './game/stats';
 import { isWeather, resolveWeather, WEATHER_LABELS, type WeatherId } from './game/weather';
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
 import { SimpleControls, type PullCue, type SimpleView } from './game/simple';
+import type { AimPreview } from './game/aim';
 import { PauseGate } from './game/pausegate';
 import { PullLog } from './game/pulllog';
 import { loadTune } from './game/pulltune';
@@ -41,7 +43,7 @@ const $ = <T extends HTMLElement>(sel: string): T => {
 const SHEETS = ['menu', 'pick', 'difficulty', 'settings', 'help', 'pause', 'result', 'tutorial-done', 'online', 'room'] as const;
 type Sheet = (typeof SHEETS)[number];
 const DIFFICULTY_TEXT: Record<Difficulty, string> = { easy: '簡單', normal: '普通', hard: '困難' };
-const SHOT_STATS = ['drive', 'cross', 'drop', 'lob', 'kill', 'boast', 'rboast', 'retrieve'] as const;
+const SHOT_STATS = ['drive', 'cross', 'drop', 'lob', 'kill', 'boast', 'rboast', 'bwboast', 'retrieve'] as const;
 /** Cheapest variant: the momentum bar turns gold once a variant is affordable. */
 const VARIANT_MIN = Math.min(...Object.values(VARIANT_COST));
 
@@ -66,6 +68,7 @@ const oppStaminaBar = $('#opp-stamina-bar');
 const momentumBar = $('#momentum-bar');
 const pingEl = $('#ping');
 const pauseBtn = $('#pause-btn');
+const versus = new VersusScreen($('#versus'));
 const scene = new CourtScene(canvas, PALETTES[0]!, SHIRTS[0]!.color);
 /** 給 e2e 讀的美術狀態：球場是否已換成美術版、兩位球員實際播放的動畫狀態 */
 Object.defineProperty(window, '__wallrallyArt', {
@@ -251,8 +254,14 @@ function start(next: Run, weather: WeatherId = resolveWeather(settings.weather))
 
 const seed = (): number => (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
 
-function startMatch(difficulty: Difficulty): void {
-  start({ kind: 'match', difficulty, session: new LocalSession({ mode: 'match', bestOf: 3, difficulty, seed: seed(), speed, autopilot, pilotHint: touchpilot, styles: lineupStyles(lineup) }) });
+/** Seconds the versus card stays up before a match. */
+const VERSUS_SECONDS = 5;
+
+function startMatch(difficulty: Difficulty, intro = true): void {
+  const go = (): void => start({ kind: 'match', difficulty, session: new LocalSession({ mode: 'match', bestOf: 3, difficulty, seed: seed(), speed, autopilot, pilotHint: touchpilot, styles: lineupStyles(lineup) }) });
+  if (!intro) return go();
+  show(null);
+  versus.show([{ character: lineup[0], name: '你' }, { character: lineup[1], name: `AI・${DIFFICULTY_TEXT[difficulty]}` }], VERSUS_SECONDS, go);
 }
 
 function startPractice(): void {
@@ -265,12 +274,13 @@ function startTutorial(): void {
 
 function restart(): void {
   if (!run) return;
-  if (run.kind === 'match') startMatch(run.difficulty);
+  if (run.kind === 'match') startMatch(run.difficulty, false);
   else if (run.kind === 'practice') startPractice();
   else startTutorial();
 }
 
 function toMenu(): void {
+  versus.hide();
   online.leave();
   run = null;
   paused = false;
@@ -531,7 +541,7 @@ $<HTMLSelectElement>('#set-controls').addEventListener('change', (e) =>
 const online = new OnlineController(
   {
     show: (sheet) => show(sheet),
-    play: (session, weather, characters) => {
+    play: (session, weather, characters, introSeconds) => {
       lineup = characters;
       scene.setArt({ court: settings.court, characters });
       if (run?.kind === 'online' && run.session === session) {
@@ -540,6 +550,15 @@ const online = new OnlineController(
         return;
       }
       start({ kind: 'online', session }, weather);
+      if (introSeconds > 0) {
+        const { seat, names } = online.info();
+        const me = seat ?? 0;
+        const opp = me === 0 ? 1 : 0;
+        versus.show([
+          { character: characters[me], name: names[me] || '你' },
+          { character: characters[opp], name: names[opp] || '對手' },
+        ], introSeconds, () => undefined);
+      }
     },
     roomWeather: () => resolveWeather(settings.weather),
     character: () => settings.character,
@@ -563,10 +582,12 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
 }
 (window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
   simple: () => simple.info,
+  guides: () => scene.guideState,
   players: () => simpleView()?.s.players.map((p) => ({ style: p.style, stamina: p.stamina, staminaMax: staminaMaxOf(p.style) })) ?? null,
   pullLog: () => pullLog.all(),
   pullLogJson: () => pullLog.toJson(),
   screenOf: (x: number, z: number, y = 0) => scene.screenOf(x, z, y),
+  showAim: (p: AimPreview | null) => scene.setAimTarget(p),
   view: () => {
     const v = simpleView();
     if (!v) return null;

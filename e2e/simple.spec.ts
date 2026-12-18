@@ -1,4 +1,5 @@
 import { devices, expect, test, type CDPSession, type Page } from '@playwright/test';
+import { skipVersus } from './versus';
 
 /** Sim input bits, as in src/sim/input.ts. */
 const IN_FORWARD = 1;
@@ -182,6 +183,7 @@ for (const phone of PHONES) {
       await page.getByRole('button', { name: '對戰 AI' }).tap();
       await page.getByTestId('pick-next').tap();
       await page.getByRole('button', { name: /^簡單/ }).tap();
+      await skipVersus(page);
       await expect(page.getByTestId('score')).toContainText('你 0 : 0');
       await expect(page.getByTestId('touch')).toBeHidden();
 
@@ -224,6 +226,7 @@ test.describe('iPhone 13 portrait simple controls video', () => {
     await page.getByRole('button', { name: '對戰 AI' }).tap();
     await page.getByTestId('pick-next').tap();
     await page.getByRole('button', { name: /^簡單/ }).tap();
+    await skipVersus(page);
     await expect(page.getByTestId('score')).toContainText('你 0 : 0');
 
     let arrows = 0;

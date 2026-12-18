@@ -60,7 +60,7 @@
 
 ### Requirement: 拉弓擊球
 
-手指按下後拉出超過死區再放開 SHALL 算一次擊球，放開時送出球路鍵；拉的起點可在螢幕任何位置（相對拖曳），手指不必蓋住球。拉的方向是球的方向（畫面上方＝前牆），放開前 90 ms 的拉動速度決定球速，拉的長度決定高度；長度以拉弓半徑為 1（視窗短邊 30%，夾在 90～140 px），速度以半徑/秒計。偏離正上方 15°～60° 另加左或右位元打直線或斜線。放開時揮拍未就緒最多等 12 tick，送出後方向位元維持 24 tick。擊球品質仍由時機圈決定。
+手指按下後拉出超過死區再放開 SHALL 算一次擊球，放開時送出球路鍵；拉的起點可在螢幕任何位置（相對拖曳），手指不必蓋住球。拉的方向是球的方向（畫面上方＝前牆），放開前 90 ms 的拉動速度決定球速，拉的長度決定高度；長度以拉弓半徑為 1（視窗短邊 30%，夾在 90～140 px），速度以半徑/秒計。偏離正上方 15°～60° 另加左或右位元打直線或斜線；偏離超過 120°（往自己身後拉）SHALL 送出反角鍵加後退位元，打後牆球（見「後牆球」）。手指路徑偏離起點到終點直線的最大距離佔拉長的 10%、20%、32% 以上時，SHALL 在輸入位元帶上手抖等級 1～3（`wobbleLevel`，`src/game/pull.ts`）。放開時揮拍未就緒最多等 12 tick，送出後方向位元維持 24 tick。擊球品質仍由時機圈決定。
 
 #### Scenario: 拉法對應球路
 
@@ -107,12 +107,30 @@
 
 拉動途中 SHALL 即時顯示預覽：從按下點畫出箭頭，方向＝球的方向、長度＝高度、顏色＝球速（慢藍、中黃、快紅），旁邊寫出球路、高度、球速（例如「短球．低．慢」），並畫一條弧線示意高度。`#pull` 的 `data-active`、`data-shot`、`data-height`、`data-pace` 同步這些值；放開或取消後隱藏。
 
-拉動途中 SHALL 同時在地上畫落點圈：`predictLanding`（`src/game/aim.ts`）從目前的模擬狀態，用跟真的放手同一套每 tick 按鍵邏輯（`pressTick`，`src/game/press.ts`：預拉緩衝、走向移動目標、弓步／飛撲鍵）一路呼叫 `step` 往前推，最多 90 tick，取自己擊中那一刻的球，算出前牆後第一次落地點；途中回合結束或沒擊中就不畫。同一個模擬狀態、球路、緩衝、移動目標只算一次。拉到更高一級球路與拉滿時，手機震動並播放刻度音（拉滿較強）。
+拉動途中 SHALL 同時在地上畫落點圈：`predictLanding`（`src/game/aim.ts`）從目前的模擬狀態，用跟真的放手同一套每 tick 按鍵邏輯（`pressTick`，`src/game/press.ts`：預拉緩衝、走向移動目標、弓步／飛撲鍵）一路呼叫 `step` 往前推，最多 90 tick，取自己擊中那一刻的球，算出前牆接觸點、飛行弧線與前牆後第一次落地點；途中回合結束或沒擊中就不畫。同一個模擬狀態、球路、緩衝、移動目標只算一次。拉到更高一級球路與拉滿時，手機震動並播放刻度音（拉滿較強）。
 
 #### Scenario: 拉弓時看到箭頭
 
 - **WHEN** 手指按住並拉出超過死區（`PullTune.deadPx`，預設 14 px）
 - **THEN** `#pull` 的 `data-active` 為 `true` 並顯示箭頭與文字（`e2e/simple.spec.ts`）
+
+### Requirement: 落點圈即時大小
+
+落點圈半徑 SHALL 等於擊中那一刻的落點準度圈半徑（見「落點準度圈」），手指按住不動時每個 tick 依新的模擬狀態重算（`refreshAim`，`src/game/simple.ts`）：跑動中圈變大，停下來圈縮小。
+
+#### Scenario: 停下來圈縮小
+
+- **WHEN** 拉弓按住時球員從跑動停下
+- **THEN** 下一個 tick 的落點圈半徑變小
+
+### Requirement: 落點圈標出 tin 區
+
+落點圈 SHALL 切成 2 環 × 16 格（`TIN_RINGS`、`TIN_SECTORS`，`src/game/aim.ts`），每格中心照模擬的散布方式各飛一次（`tinCells`）；球碰前牆時下緣不高於 tin（0.48 m）的格子 SHALL 畫成紅色，其餘為瞄準色。高度不另外夾住：低球加上大圈本來就可能打進 tin。
+
+#### Scenario: 會打進 tin 的格子變紅
+
+- **WHEN** 落點圈有一半的格子球會打進 tin
+- **THEN** 這些格子畫成紅色，`guides().tin` 等於紅格數（`e2e/guides.spec.ts`）
 
 ### Requirement: 手感調整面板與擊球紀錄
 
@@ -125,12 +143,21 @@
 
 ### Requirement: 簡單模式手感驗收
 
-`npm run test:feel`（`tests/feel/simhuman.test.ts`）SHALL 讓模擬真人（`scripts/feel/simhuman.ts`）經由 `SimpleControls` 的點地與拉弓打簡單模式，每個情境 500 分，印出指標表並寫到 `tmp/feel/report.md` 與 `tmp/feel/landing.png`；任一門檻沒過時結束碼為 1。新手（反應 200–350 ms、角度 ±15°、速度與長度 ±20%）對簡單 AI SHALL 達到：回球率 ≥ 70%、每分平均拍數 ≥ 4、預覽落點與實際第一次落地點的誤差平均與 p90 都 < 0.3 m、玩家就緒時放開到第一次揮拍扣掉預拉緩衝 ≤ 1 tick，回合還在進行時就緒放開一定揮拍。老手（反應 150 ms、誤差減半）的回球率 SHALL 比新手高至少 5 個百分點。`npm test` 不跑 `tests/feel/`。
+`npm run test:feel`（`tests/feel/simhuman.test.ts`）SHALL 讓模擬真人（`scripts/feel/simhuman.ts`）經由 `SimpleControls` 的點地與拉弓打簡單模式，每個情境 500 分，印出指標表並寫到 `tmp/feel/report.md` 與 `tmp/feel/landing.png`；任一門檻沒過時結束碼為 1。新手（反應 200–350 ms、角度 ±15°、速度與長度 ±20%）對簡單 AI SHALL 達到：回球率 ≥ 70%、每分平均拍數 ≥ 4、預覽落點與實際第一次落地點的誤差平均與 p90 都 < 0.3 m、玩家就緒時放開到第一次揮拍扣掉預拉緩衝 ≤ 1 tick，回合還在進行時就緒放開一定揮拍。落點超出預覽圈的距離平均與 p90 SHALL < 0.3 m，落點在準度圈內 SHALL ≥ 90%。老手（反應 150 ms、誤差減半）的回球率 SHALL 在六個種子合計比新手高至少 5 個百分點。`npm test` 不跑 `tests/feel/`。
 
 #### Scenario: 新手對簡單 AI
 
 - **WHEN** 執行 `npm run test:feel`
-- **THEN** 新手對簡單 AI 的回球率 ≥ 70%、每分 ≥ 4 拍、預覽誤差 < 0.3 m、放開到揮拍 ≤ 1 tick，老手回球率高出新手 ≥ 5 個百分點，指令結束碼為 0（`tests/feel/simhuman.test.ts`）
+- **THEN** 新手對簡單 AI 的回球率 ≥ 70%、每分 ≥ 4 拍、落點超出預覽圈 < 0.3 m、放開到揮拍 ≤ 1 tick，老手回球率高出新手 ≥ 5 個百分點，指令結束碼為 0（`tests/feel/simhuman.test.ts`）
+
+### Requirement: 站位、時機與牆球手感驗收
+
+`npm run test:feel` 的模擬真人（新手與老手各三個種子）每次擊球 SHALL 用同一拍的狀態重播兩次（`replayContact`，`scripts/feel/replay.ts`）：一次站定、一次全速橫跑，站定的合法回球率 SHALL 比全速橫跑高至少 3 個百分點；時機誤差分成 0–0.25、0.25–0.6、0.6–1 三組時，回球率 SHALL 逐組下降。只打牆球（反角、逆反角、後牆球）時每種 SHALL 拉對 ≥ 90%、合法回球 ≥ 60%。報表另寫 `tmp/feel/footwork.md` 與 `tmp/feel/walls.md`。
+
+#### Scenario: 站穩比跑動回得好
+
+- **WHEN** 執行 `npm run test:feel`
+- **THEN** 站穩回球率比跑動中高 ≥ 3 個百分點，時機誤差三組回球率逐組下降，三種牆球拉對 ≥ 90%、合法回球 ≥ 60%（`tests/feel/simhuman.test.ts`）
 
 ### Requirement: 簡單模式自動動作
 
@@ -218,6 +245,45 @@
 - **WHEN** 球貼側牆且在後牆角落
 - **THEN** 完美窗為中場的 0.5 倍
 
+### Requirement: 落點準度圈
+
+每次擊球 SHALL 先算準度圈半徑（`spreadRadius`，`src/sim/accuracy.ts`），再用模擬的決定性亂數在圈內均勻取一點（`scatterIn`）當落點偏移（`tryHits`，`src/sim/match.ts`）：
+
+半徑 = 0.08 m（`SPREAD_BASE`）×（1 + 時機 + 距離 + 伸展 + 手抖）× 控球係數 × 疲勞 × 跑動，夾在 0.06～1.3 m。
+
+- 時機：`min(1, |offset|)² × 6`。
+- 距離：`|擊球距離 / REACH − 0.65| × 1.2`。
+- 伸展：飛撲 1.2、弓步 0.5、站著 0。
+- 手抖：等級 0～3 × 1.2。
+- 控球係數（`SPREAD_CONTROL`）：全能 1、力量 1.15、速度 1.05、控球 0.7。
+- 疲勞：1 + 0.7 ×（1 − 體力 / 體力上限）。
+- 跑動：1 + 擊球瞬間速度佔該打法極速的比例（`RUN_SPREAD` 1，極速時 2 倍）。
+
+AI 用同一套規則。
+
+#### Scenario: 站穩比跑動準
+
+- **WHEN** 同一球員同樣時機擊球，一次站定、一次全速跑動
+- **THEN** 跑動那次的準度圈半徑是站定的 2 倍（`tests/accuracy.test.ts`）
+
+### Requirement: 落點偏移
+
+反角與逆反角的偏移 SHALL 只取深度方向。偏移 SHALL 同時移動瞄準點，並讓前牆高度每公尺深度偏移改變 0.5 m（`SCATTER_HEIGHT`，`src/sim/shots.ts`）：落得短的球也打得低、更靠近 tin。高球與救球以外的球路，前牆目標高度 SHALL 先加 0.1 m（`AIM_CLEARANCE`），偏移再從這裡往下扣。`hit` 事件帶 `spread` 與 `scatter`。
+
+#### Scenario: 落得短也打得低
+
+- **WHEN** 偏移往前牆方向 1 m
+- **THEN** 瞄準點前移 1 m，前牆高度降低 0.5 m
+
+### Requirement: 後牆球
+
+反角鍵加後退位元、且球在短線（`BACK_BOAST_FROM`）以後時 SHALL 打後牆球 `bwboast`：往後牆打，反彈後落到前牆約 1.5 m 高、場中央 5.4 m 深（`launchOffBackWall`，`src/sim/shots.ts`，水平速度 17 m/s）。完美窗 0.24，時機誤差高度 0.5／0.6。球在短線前則仍為側牆反角。
+
+#### Scenario: 後場往身後拉
+
+- **WHEN** 球在短線後，玩家往自己身後拉弓放開
+- **THEN** 打出後牆球，球先碰後牆再碰前牆（`tests/back-wall.test.ts`）
+
 ### Requirement: 時機影響角度與力道
 
 完美擊球 SHALL 只帶 25% 的時機誤差；其餘依誤差 `q` 移動前牆高度（每單位誤差太晚往下／太早往上，m）：serve 0.6／0.45、drive 與 cross 0.95／0.55、drop 0.6／0.5、lob 0.6／2.6、kill 0.45／0.6、boast 0.95／0.6、rboast 0.8／0.6、retrieve 0.6／0.8。力道 SHALL 在 `q < 0.18` 時為 1.05，否則為 `1 − 0.3q`，loose 再乘 0.9；loose 的球不帶下旋。
@@ -229,7 +295,7 @@
 
 ### Requirement: 回球變鬆
 
-以下情況 SHALL 讓擊球品質降一級（perfect → good → loose）：弓步擊球、體力低於 15、擊球時移動速度超過 3.1 m/s；飛撲擊球一律為 loose。
+以下情況 SHALL 讓擊球品質降一級（perfect → good → loose）：弓步擊球、體力低於 15；飛撲擊球一律為 loose。擊球時跑動不降品質，改為放大準度圈（見「落點準度圈」）。
 
 #### Scenario: 弓步完美擊球
 

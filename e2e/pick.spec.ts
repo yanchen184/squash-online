@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
+import { skipVersus } from './versus';
 
 interface ArtProbe { characters: string[]; sprites: string[] }
 
@@ -30,6 +31,7 @@ async function pickAndPlay(page: Page, id: string, act: 'click' | 'tap'): Promis
   for (const other of ROSTER.filter((o) => o !== id)) await expect(page.getByTestId(`pick-${other}`)).toHaveAttribute('aria-checked', 'false');
   await page.getByTestId('pick-next')[act]();
   await page.getByRole('button', { name: /^普通/ })[act]();
+  await skipVersus(page);
   await expect.poll(async () => (await probe(page)).characters[0]).toBe(id);
   const { characters } = await probe(page);
   expect(ROSTER).toContain(characters[1]);

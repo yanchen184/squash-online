@@ -7,7 +7,7 @@ export interface Vec3 {
 export type Side = 0 | 1;
 /** Play style: sets stamina and footwork factors (see stamina.ts) and the render layer's motion scale. */
 export type PlayStyle = 'allround' | 'power' | 'speed' | 'control';
-export type ShotType = 'serve' | 'drive' | 'cross' | 'drop' | 'lob' | 'kill' | 'boast' | 'rboast' | 'retrieve';
+export type ShotType = 'serve' | 'drive' | 'cross' | 'drop' | 'lob' | 'kill' | 'boast' | 'rboast' | 'bwboast' | 'retrieve';
 /** Shot keys, matching `ShotKey` in input.ts. */
 export type ShotKeyName = 'drive' | 'drop' | 'lob' | 'kill' | 'boast' | 'rboast';
 /** slice: low, flat, tight; disguise: drop that looks like a drive; smash: jumping overhead; deception: shows a drive, plays another shot. */
@@ -127,6 +127,8 @@ export type SimEvent =
     type: 'hit'; side: Side; shot: ShotType; offset: number; reach: Reach;
     quality: Quality; window: number; variant: Variant | null; denied: boolean; volley: boolean; overhead: boolean;
     serveKind?: ServeKind;
+    /** Landing-circle radius (m) and where inside it this shot was sent; absent on serves. */
+    spread?: number; scatter?: { dx: number; dz: number };
   }
   | { type: 'clear'; side: Side }
   | { type: 'collide'; hard: boolean }

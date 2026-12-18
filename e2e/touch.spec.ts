@@ -1,4 +1,5 @@
 import { devices, expect, test, type CDPSession, type Page } from '@playwright/test';
+import { skipVersus } from './versus';
 
 /** Sim input bits, as in src/sim/input.ts. */
 const IN_FORWARD = 1;
@@ -132,6 +133,7 @@ for (const phone of PHONES) {
 
       await page.getByTestId('pick-next').tap();
       await page.getByRole('button', { name: /^簡單/ }).tap();
+      await skipVersus(page, 'tap');
       await expect(page.getByTestId('touch')).toBeVisible();
       await expect(page.getByTestId('score')).toContainText('你 0 : 0');
       for (const shot of ['抽球', '高球', '殺球', '短球', '反角', '逆反角', '變化（按住）', '弓步（連按兩下飛撲）']) {
@@ -171,6 +173,7 @@ test.describe('Pixel 7 full match', () => {
     await page.getByRole('button', { name: '對戰 AI' }).tap();
     await page.getByTestId('pick-next').tap();
     await page.getByRole('button', { name: /^普通/ }).tap();
+    await skipVersus(page, 'tap');
     await expect(page.getByTestId('touch')).toBeVisible();
     await expect(page.getByTestId('result')).toBeVisible({ timeout: 170_000 });
     await expect(page.getByTestId('touch')).toBeHidden();
