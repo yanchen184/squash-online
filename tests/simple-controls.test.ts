@@ -3,7 +3,7 @@ import { PULL_FAST, PULL_LONG, PULL_SHORT, PULL_SLOW, PullTracker, pullLabel, sh
 import { arrived, ARRIVE_RADIUS, clampSpot, steerBits } from '../src/game/steer';
 import { defaultSettings, parseSettings } from '../src/game/settings';
 import { instructionFor, LESSONS } from '../src/game/tutorial';
-import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT } from '../src/sim/input';
+import { IN_BACK, IN_FORWARD, IN_GLIDE, IN_LEFT, IN_RIGHT } from '../src/sim/input';
 import { idlePlayer, movePlayer, speedOf } from '../src/sim/player';
 import { COURT_L, COURT_W, TICK_RATE } from '../src/sim/constants';
 
@@ -46,10 +46,10 @@ describe('tap to move', () => {
 
   test('steers with absolute court directions', () => {
     const pl = idlePlayer(3, 5, true);
-    expect(steerBits(pl, { x: 5, z: 5 })).toBe(IN_RIGHT);
-    expect(steerBits(pl, { x: 1, z: 5 })).toBe(IN_LEFT);
-    expect(steerBits(pl, { x: 3, z: 2 })).toBe(IN_FORWARD);
-    expect(steerBits(pl, { x: 3, z: 8 })).toBe(IN_BACK);
+    expect(steerBits(pl, { x: 5, z: 5 })).toBe(IN_RIGHT | IN_GLIDE);
+    expect(steerBits(pl, { x: 1, z: 5 })).toBe(IN_LEFT | IN_GLIDE);
+    expect(steerBits(pl, { x: 3, z: 2 })).toBe(IN_FORWARD | IN_GLIDE);
+    expect(steerBits(pl, { x: 3, z: 8 })).toBe(IN_BACK | IN_GLIDE);
     expect(steerBits(pl, { x: 3.05, z: 5.05 })).toBe(0);
   });
 

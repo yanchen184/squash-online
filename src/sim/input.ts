@@ -24,7 +24,9 @@ export const IN_WOBBLE_SHIFT = 13;
 export const IN_WOBBLE = 3 << IN_WOBBLE_SHIFT;
 /** Auto-chase allowed this tick: the player runs slowly to the predicted contact point until they move or swing themselves. */
 export const IN_AUTO = 32768;
-export const INPUT_MASK = 65535;
+/** Held with the direction bits while running to a tapped spot: turns curve at a capped rate instead of skidding. */
+export const IN_GLIDE = 65536;
+export const INPUT_MASK = 131071;
 
 export const IN_DIRS = IN_FORWARD | IN_BACK | IN_LEFT | IN_RIGHT;
 export const SHOT_KEYS = IN_SWING | IN_DROP | IN_LOB | IN_KILL | IN_BOAST | IN_RBOAST;

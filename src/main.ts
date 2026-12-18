@@ -600,6 +600,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
 (window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, establishing: () => scene.establishing, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
   simple: () => simple.info,
   guides: () => scene.guideState,
+  moveMarker: () => scene.moveMarkerState,
   players: () => simpleView()?.s.players.map((p) => ({ style: p.style, stamina: p.stamina, staminaMax: staminaMaxOf(p.style) })) ?? null,
   pullLog: () => pullLog.all(),
   pullLogJson: () => pullLog.toJson(),
@@ -611,7 +612,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
     if (!v) return null;
     const me = v.s.players[v.me];
     const them = v.s.players[v.me === 0 ? 1 : 0];
-    return { me: v.me, phase: v.s.phase, x: me.x, z: me.z, swingT: me.swingT, ox: them.x, oz: them.z, ball: { ...v.s.ball.p }, lastHitter: v.s.ball.lastHitter, score: v.s.score };
+    return { me: v.me, phase: v.s.phase, x: me.x, z: me.z, vx: me.vx, vz: me.vz, anim: me.anim, animT: me.animT, swingT: me.swingT, ox: them.x, oz: them.z, ball: { ...v.s.ball.p }, lastHitter: v.s.ball.lastHitter, score: v.s.score };
   },
 };
 

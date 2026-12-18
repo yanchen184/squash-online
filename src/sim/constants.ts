@@ -80,6 +80,12 @@ export const PLAYER_BRAKE = 0.3;
 export const SKID_SPEED = 2.4;
 export const SKID_TICKS = 8;
 export const SKID_BRAKE = 0.12;
+/** IN_GLIDE runs: the velocity heading turns at most this many radians per tick. */
+export const GLIDE_TURN = 0.2;
+/** IN_GLIDE runs: speed (m/s) kept through a sharp turn, capped by the run's own top speed. */
+export const GLIDE_CORNER_SPEED = 2.2;
+/** IN_GLIDE runs: below this speed (m/s) there is no heading to turn and the run starts like a key press. */
+export const GLIDE_MIN_SPEED = 0.3;
 /** Speed multiplier while a swing is in progress. */
 export const SWING_MOVE_FACTOR = 0.55;
 
