@@ -2,14 +2,14 @@ import {
   CLEAR_MOVE_SPEED, CLEAR_TICKS, COLLIDE_BRUSH_FACTOR, COLLIDE_HARD_FACTOR, COLLIDE_HARD_SPEED, DIVE_ARM_TICKS,
   LATERAL_SPEED_FACTOR, LUNGE_ARM_TICKS, SETTLE_FULL, SETTLE_MIN, SETTLE_SPEED, SPLIT_MAX_BOOST, SPLIT_TICKS,
   STAMINA_CLEAR_COST, STAMINA_COLLIDE_COST, STAMINA_DIVE_COST, STAMINA_LUNGE_COST,
-  COURT_L, COURT_W, DIVE_MAX_Y, DIVE_REACH, DIVE_RECOVER_TICKS, DIVE_STEP, DT, LUNGE_MAX_Y, LUNGE_REACH,
+  COURT_L, COURT_W, DIVE_MAX_Y, GLIDE_CORNER_SPEED, GLIDE_MIN_SPEED, GLIDE_TURN, DIVE_REACH, DIVE_RECOVER_TICKS, DIVE_STEP, DT, LUNGE_MAX_Y, LUNGE_REACH,
   LUNGE_RECOVER_SPEED, LUNGE_RECOVER_TICKS, LUNGE_STEP, PLAYER_ACCEL, PLAYER_BRAKE, PLAYER_RADIUS, PLAYER_SPEED,
   REACH, REACH_MAX_Y, REACH_MIN_Y, SKID_BRAKE, SKID_SPEED, SKID_TICKS, SWING_COOLDOWN, SWING_MOVE_FACTOR,
   SWING_TICKS, TURN_RATE,
 } from './constants';
 import { AUTO_SPEED_FACTOR, autoBits, type AutoSpot } from './autochase';
 import {
-  IN_AUTO, IN_BACK, IN_DIRS, IN_DIVE, IN_FORWARD, IN_LEFT, IN_LUNGE, IN_RIGHT, IN_VARIANT, SHOT_KEYS, pressed, pressedShotKey,
+  IN_AUTO, IN_BACK, IN_DIRS, IN_DIVE, IN_FORWARD, IN_GLIDE, IN_LEFT, IN_LUNGE, IN_RIGHT, IN_VARIANT, SHOT_KEYS, pressed, pressedShotKey,
 } from './input';
 import { rallyStaminaDelta, staminaAccel, staminaMaxOf, staminaSpeed, STAMINA_STYLES } from './stamina';
 import type { Player, PlayStyle, Reach, Vec3 } from './types';
@@ -34,10 +34,15 @@ function angleOf(dx: number, dz: number): number {
   return Math.atan2(dx, -dz);
 }
 
-function turnToward(from: number, to: number): number {
-  let d = to - from;
+function wrapAngle(a: number): number {
+  let d = a;
   while (d > Math.PI) d -= 2 * Math.PI;
   while (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+
+function turnToward(from: number, to: number): number {
+  const d = wrapAngle(to - from);
   const out = from + Math.max(-TURN_RATE, Math.min(TURN_RATE, d));
   return Math.atan2(Math.sin(out), Math.cos(out));
 }
@@ -79,6 +84,25 @@ function steerClear(pl: Player, ctx: MoveContext): void {
   pl.vz += (dz * CLEAR_MOVE_SPEED - pl.vz) * 0.45;
 }
 
+/**
+ * IN_GLIDE step: the velocity heading turns toward (tx, tz) by at most GLIDE_TURN, and the speed eases toward the
+ * run's top speed, or toward GLIDE_CORNER_SPEED while the heading is still more than 90 degrees off. Never skids;
+ * slowing down uses the skid's own SKID_BRAKE rate.
+ */
+function glide(pl: Player, tx: number, tz: number, accel: number, brake: number): void {
+  const sp = speedOf(pl);
+  const want = Math.hypot(tx, tz);
+  const heading = Math.atan2(pl.vz, pl.vx);
+  const err = wrapAngle(Math.atan2(tz, tx) - heading);
+  const step = Math.max(-GLIDE_TURN, Math.min(GLIDE_TURN, err));
+  const left = Math.abs(err - step);
+  const corner = Math.min(want, GLIDE_CORNER_SPEED);
+  const goal = left < Math.PI / 2 ? Math.max(corner, want * Math.cos(left)) : corner;
+  const next = sp + (goal - sp) * (goal < sp ? brake : accel);
+  pl.vx = Math.cos(heading + step) * next;
+  pl.vz = Math.sin(heading + step) * next;
+}
+
 function steer(pl: Player, bits: number, locked: boolean, ctx: MoveContext, pace = 1): void {
   if (pl.clearT > 0 && pl.swingT < 0) {
     pl.skid = 0;
@@ -91,28 +115,35 @@ function steer(pl: Player, bits: number, locked: boolean, ctx: MoveContext, pace
     pl.skid = 0;
     return;
   }
-  if (pl.skid > 0) {
+  const dx = locked ? 0 : ((bits & IN_RIGHT) ? 1 : 0) - ((bits & IN_LEFT) ? 1 : 0);
+  const dz = locked ? 0 : ((bits & IN_BACK) ? 1 : 0) - ((bits & IN_FORWARD) ? 1 : 0);
+  const gliding = (bits & IN_GLIDE) !== 0 && (dx !== 0 || dz !== 0);
+  if (pl.skid > 0 && !gliding) {
     pl.skid -= 1;
     pl.vx *= 1 - SKID_BRAKE * staminaAccel(pl.stamina);
     pl.vz *= 1 - SKID_BRAKE * staminaAccel(pl.stamina);
     return;
   }
-  const dx = locked ? 0 : ((bits & IN_RIGHT) ? 1 : 0) - ((bits & IN_LEFT) ? 1 : 0);
-  const dz = locked ? 0 : ((bits & IN_BACK) ? 1 : 0) - ((bits & IN_FORWARD) ? 1 : 0);
+  if (gliding) pl.skid = 0;
   const diag = dx !== 0 && dz !== 0 ? Math.SQRT1_2 : 1;
   const slow = pace * (pl.swingT >= 0 ? SWING_MOVE_FACTOR : 1) * (pl.recover > 0 ? LUNGE_RECOVER_SPEED : 1)
     * staminaSpeed(pl.stamina) * STAMINA_STYLES[pl.style].speed;
   const legs = staminaAccel(pl.stamina);
   const tx = dx * PLAYER_SPEED * LATERAL_SPEED_FACTOR * slow * diag;
   const tz = dz * PLAYER_SPEED * slow * diag;
+  const accel = Math.min(0.6, PLAYER_ACCEL * (pl.split > 0 ? pl.splitBoost : 1)) * legs;
   const braking = (dx === 0 && dz === 0) || tx * pl.vx + tz * pl.vz < 0;
-  if (braking && speedOf(pl) > SKID_SPEED) {
+  if (gliding && braking && speedOf(pl) >= GLIDE_MIN_SPEED) {
+    glide(pl, tx, tz, accel, SKID_BRAKE * legs);
+    return;
+  }
+  if (braking && !gliding && speedOf(pl) > SKID_SPEED) {
     pl.skid = SKID_TICKS - 1;
     pl.vx *= 1 - SKID_BRAKE * legs;
     pl.vz *= 1 - SKID_BRAKE * legs;
     return;
   }
-  const k = (braking ? PLAYER_BRAKE : Math.min(0.6, PLAYER_ACCEL * (pl.split > 0 ? pl.splitBoost : 1))) * legs;
+  const k = braking ? PLAYER_BRAKE * legs : accel;
   pl.vx += (tx - pl.vx) * k;
   pl.vz += (tz - pl.vz) * k;
 }

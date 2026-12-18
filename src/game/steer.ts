@@ -1,5 +1,5 @@
 import { COURT_L, COURT_W, PLAYER_RADIUS } from '../sim/constants';
-import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT } from '../sim/input';
+import { IN_BACK, IN_FORWARD, IN_GLIDE, IN_LEFT, IN_RIGHT } from '../sim/input';
 
 /** Distance (m) from the target at which a run to it ends. */
 export const ARRIVE_RADIUS = 0.22;
@@ -32,9 +32,13 @@ function axisBit(delta: number, v: number, plus: number, minus: number): number 
   return delta > 0 ? plus : minus;
 }
 
-/** Direction bits for one tick of running to `target`, released early enough that the player stops on it. */
+/**
+ * Direction bits for one tick of running to `target`, released early enough that the player stops on it.
+ * IN_GLIDE rides along with any direction, so a new target mid-run curves the run instead of skidding.
+ */
 export function steerBits(pl: Mover, target: Spot): number {
-  return axisBit(target.x - pl.x, pl.vx, IN_RIGHT, IN_LEFT) | axisBit(target.z - pl.z, pl.vz, IN_BACK, IN_FORWARD);
+  const dirs = axisBit(target.x - pl.x, pl.vx, IN_RIGHT, IN_LEFT) | axisBit(target.z - pl.z, pl.vz, IN_BACK, IN_FORWARD);
+  return dirs === 0 ? 0 : dirs | IN_GLIDE;
 }
 
 /** True once the player stands on the target. */

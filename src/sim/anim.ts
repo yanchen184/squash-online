@@ -1,4 +1,5 @@
 import { RUN_SPEED, SHUFFLE_SPEED } from './constants';
+import { IN_GLIDE } from './input';
 import { speedOf } from './player';
 import type { AnimState, MatchState, Side } from './types';
 
@@ -29,6 +30,8 @@ export function deriveAnim(s: MatchState, side: Side): AnimState {
   if (pl.swingT >= 0) return pl.fore ? 'swing_fore' : 'swing_back';
   const v = speedOf(pl);
   if (v >= RUN_SPEED) return 'run';
+  // A tapped run that turns stays in the run cycle until it actually stops, so the cycle does not restart.
+  if (pl.anim === 'run' && (pl.prevBits & IN_GLIDE) !== 0 && v > SHUFFLE_SPEED) return 'run';
   if (v > SHUFFLE_SPEED) return 'shuffle';
   return 'idle';
 }

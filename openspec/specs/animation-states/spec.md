@@ -17,7 +17,7 @@
 
 ### Requirement: 狀態判定順序
 
-狀態 SHALL 依下列優先序判定：回合或比賽剛結束時，勝方 `celebrate`、敗方 `dejected`；倒地恢復中為 `dive`；lunge 中為 `lunge`；發球揮拍為 `serve`；揮拍中依球在身體右側或左側為 `swing_fore` 或 `swing_back`；速度 1.6 m/s 以上為 `run`；速度大於 0.15 m/s 為 `shuffle`；其餘為 `idle`。
+狀態 SHALL 依下列優先序判定：回合或比賽剛結束時，勝方 `celebrate`、敗方 `dejected`；倒地恢復中為 `dive`；lunge 中為 `lunge`；發球揮拍為 `serve`；揮拍中依球在身體右側或左側為 `swing_fore` 或 `swing_back`；速度 1.6 m/s 以上為 `run`；已在 `run`、上一 tick 帶著轉彎位元（`IN_GLIDE`）且速度大於 0.15 m/s 時維持 `run`，動畫計時不歸零；速度大於 0.15 m/s 為 `shuffle`；其餘為 `idle`。
 
 #### Scenario: 正手揮拍
 
@@ -38,6 +38,11 @@
 
 - **WHEN** 回合結束的停頓中
 - **THEN** 得分方為 `celebrate`、失分方為 `dejected`
+
+#### Scenario: 點地板掉頭不換動作
+
+- **WHEN** 點地板跑步中改點身後的位置，轉彎時速度短暫降到 1.6 m/s 以下
+- **THEN** 狀態一直是 `run`，`t` 持續累加（`tests/retarget.test.ts`）
 
 ### Requirement: 朝向
 

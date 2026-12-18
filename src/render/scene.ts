@@ -18,6 +18,7 @@ import type { EffectName } from '../effects/catalog';
 import type { WeatherId } from '../game/weather';
 import { WeatherLayer } from './weather';
 import { SweatLayer } from './sweat';
+import { MoveMarker } from './moveMarker';
 import { ESTABLISH_POSE, ESTABLISH_SECONDS, establishBlend, playPose } from './camera';
 import { aimOffset, desiredZoom, type FrameScene, fitZoom, fovFor, framePoints, type ZoomKick, ZoomRig, type ZoomTuning, zoomTuning } from './autoCamera';
 import { type LastHit, motionOf, STROKES, strokeOf } from './motion';
@@ -143,7 +144,7 @@ export class CourtScene {
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
   private court: THREE.Group | null = null;
   private readonly players: [PlayerRenderer, PlayerRenderer];
-  private readonly moveMarker: THREE.Mesh;
+  private readonly moveMarker = new MoveMarker();
   private readonly guides = new CourtGuides();
   private readonly raycaster = new THREE.Raycaster();
   private readonly floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -232,13 +233,7 @@ export class CourtScene {
 
     this.scene.add(this.guides.root);
 
-    this.moveMarker = new THREE.Mesh(
-      new THREE.RingGeometry(0.2, 0.3, 32),
-      new THREE.MeshBasicMaterial({ color: 0x5ab4ff, transparent: true, opacity: 0.9, depthWrite: false }),
-    );
-    this.moveMarker.rotation.x = -Math.PI / 2;
-    this.moveMarker.visible = false;
-    this.scene.add(this.moveMarker);
+    this.scene.add(this.moveMarker.root);
 
     this.target = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 0.06, 24, 1, true),
@@ -362,10 +357,14 @@ export class CourtScene {
     return this.guides.state;
   }
 
-  /** Tap-to-move marker on the floor; null hides it. */
+  /** Tap-to-move marker on the floor; null fades it out. */
   setMoveTarget(spot: { x: number; z: number } | null): void {
-    this.moveMarker.visible = spot !== null;
-    if (spot) this.moveMarker.position.set(spot.x, 0.02, spot.z);
+    this.moveMarker.set(spot);
+  }
+
+  /** What the tap-to-move marker shows now. */
+  get moveMarkerState(): MoveMarker['state'] {
+    return this.moveMarker.state;
   }
 
   /** Floor point (court coordinates) under a client pixel, or null when the ray misses the floor. */
@@ -482,7 +481,8 @@ export class CourtScene {
 
     this.feeder.visible = curr.mode === 'practice';
     if (this.target.visible) this.target.rotation.y += dt * 1.5;
-    if (this.moveMarker.visible) this.moveMarker.scale.setScalar(this.reduceMotion ? 1 : 1 + Math.sin(this.time * 6) * 0.08);
+    this.moveMarker.reduceMotion = this.reduceMotion;
+    this.moveMarker.update(dt);
 
     this.guides.reduceMotion = this.reduceMotion;
     this.guides.update(curr, viewer, { x: this.shown.x[viewer]!, z: this.shown.z[viewer]! }, events, dt);
@@ -719,6 +719,7 @@ export class CourtScene {
 
   dispose(): void {
     this.guides.dispose();
+    this.moveMarker.dispose();
     this.fx.dispose();
     this.sweat.dispose();
     if (this.court) disposeTree(this.court);
