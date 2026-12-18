@@ -41,8 +41,10 @@ export class RoomCore {
   queues: [InputQueue, InputQueue] = [new InputQueue(), new InputQueue()];
   result: { winner: Side; reason: 'score' | 'forfeit' } | null = null;
   private rematchVotes: [boolean, boolean] = [false, false];
+  /** Ticks left before the match starts stepping, while both clients show the versus screen. */
+  private introLeft = 0;
 
-  constructor(readonly code: string, readonly speed = 1, readonly weather: WeatherId = 'clear') {}
+  constructor(readonly code: string, readonly speed = 1, readonly weather: WeatherId = 'clear', readonly introTicks = 0) {}
 
   seatOf(id: string): Side | null {
     if (this.seats[0]?.id === id) return 0;
@@ -134,7 +136,7 @@ export class RoomCore {
   }
 
   get paused(): boolean {
-    return this.seats.some((s) => s !== null && !s.connected);
+    return this.introLeft > 0 || this.seats.some((s) => s !== null && !s.connected);
   }
 
   /** Advances one tick. */
@@ -145,6 +147,10 @@ export class RoomCore {
       const winner = (1 - gone) as Side;
       this.match = forfeitMatch(this.match, winner);
       return this.finish(winner, 'forfeit');
+    }
+    if (this.introLeft > 0) {
+      this.introLeft -= 1;
+      return this.introLeft === 0 ? [this.stateMsg()] : [];
     }
     if (this.paused) return [];
     this.match = step(this.match, [this.queues[0].take(), this.queues[1].take()]);
@@ -177,7 +183,10 @@ export class RoomCore {
     this.result = null;
     this.queues = [new InputQueue(), new InputQueue()];
     this.match = createMatch({ mode: 'match', bestOf: this.bestOf, seed, firstServer: (seed & 1) as Side, styles: lineupStyles(this.lineup()) });
-    return [{ to: 'all', msg: this.startMsg(seed) }];
+    this.introLeft = this.introTicks;
+    const out: Outgoing[] = [{ to: 'all', msg: this.startMsg(seed) }];
+    if (this.introLeft > 0) out.push(this.stateMsg());
+    return out;
   }
 
   private lineup(): [CharacterId, CharacterId] {
@@ -186,7 +195,7 @@ export class RoomCore {
   }
 
   private startMsg(seed: number): ServerMessage {
-    return { t: 'start', seed, bestOf: this.bestOf, speed: this.speed, weather: this.weather, characters: this.lineup() };
+    return { t: 'start', seed, bestOf: this.bestOf, speed: this.speed, weather: this.weather, characters: this.lineup(), intro: this.introLeft };
   }
 
   private finish(winner: Side, reason: 'score' | 'forfeit'): Outgoing[] {

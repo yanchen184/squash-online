@@ -214,7 +214,7 @@ export function moveBits(from: { x: number; z: number }, to: { x: number; z: num
 /** Opponent closer than this while it is their turn: step away from them instead of walking to the T. */
 export const CLEAR_RADIUS = 1.8;
 
-const SHORT_SHOTS: readonly ShotType[] = ['drop', 'kill', 'boast', 'rboast'];
+const SHORT_SHOTS: readonly ShotType[] = ['drop', 'kill', 'boast', 'rboast', 'bwboast'];
 
 /** Share of `item` among the last `n` entries of `list`. */
 function shareOf<T>(list: readonly T[], item: T, n: number): number {
@@ -283,16 +283,17 @@ function chooseShot(view: CourtView, mem: AiMemory, contact: Vec3): number {
   const deepCourt = contact.z > 7.6;
   const drive = IN_SWING;
   const cross = IN_SWING | crossDir;
+  const backBoast = IN_BOAST | IN_BACK | crossDir;
   let options: readonly Pick[];
   if (tactical && view.ball.loose && !deepCourt) {
     options = [[IN_KILL, 3], [IN_DROP | straightDir, 3], [IN_KILL | crossDir, 1.5], [cross, 1.5], [IN_BOAST, 1]];
   } else if (tactical && oppDeep) {
     options = [[IN_DROP, 3], [IN_DROP | crossDir, 1.2], [IN_BOAST, deepCourt ? 2.2 : 1], [IN_KILL, frontCourt ? 2 : 0.8],
-      [IN_RBOAST, frontCourt ? 0.6 : 0.2], [cross, 1.4], [drive, 1.4]];
+      [IN_RBOAST, frontCourt ? 0.6 : 0.2], [backBoast, deepCourt ? 0.8 : 0], [cross, 1.4], [drive, 1.4]];
   } else if (tactical && oppFront) {
     options = [[IN_LOB, frontCourt ? 3 : 1.6], [IN_LOB | crossDir, 1.2], [drive | IN_BACK, 2.4], [cross, 2.4]];
   } else if (deepCourt) {
-    options = [[drive, 3], [cross, 2.4], [IN_LOB, 1.6], [IN_BOAST, 1.4], [IN_DROP, 0.6]];
+    options = [[drive, 3], [cross, 2.4], [IN_LOB, 1.6], [IN_BOAST, 1.4], [backBoast, 0.6], [IN_DROP, 0.6]];
   } else if (frontCourt) {
     options = [[drive, 2], [cross, 1.8], [IN_LOB, 2], [IN_DROP, 1.6], [IN_KILL, 1], [IN_RBOAST, 0.7], [IN_BOAST, 0.5]];
   } else {

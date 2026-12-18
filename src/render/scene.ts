@@ -10,7 +10,8 @@ import { backLineOpacity, buildCourt, disposeTree } from './court';
 import { type Palette, paletteById } from './palettes';
 import { type PlayerFactory, type PlayerRenderer } from './player';
 import { SpritePlayer } from './spritePlayer';
-import { predictLanding } from '../game/feel';
+import type { AimPreview } from '../game/aim';
+import { CourtGuides, type GuideState } from './guides';
 import { AdaptiveResolution } from './resolution';
 import { EffectLayer } from '../effects/layer';
 import type { EffectName } from '../effects/catalog';
@@ -128,12 +129,10 @@ export class CourtScene {
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
   private court: THREE.Group | null = null;
   private readonly players: [PlayerRenderer, PlayerRenderer];
-  private readonly landing: THREE.Mesh;
   private readonly moveMarker: THREE.Mesh;
-  private readonly aimMarker: THREE.Mesh;
+  private readonly guides = new CourtGuides();
   private readonly raycaster = new THREE.Raycaster();
   private readonly floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  private landingSpot: { x: number; z: number } | null = null;
   private shakeAmp = 0;
   private shakeT = 0;
   /** When true, camera shake is off. */
@@ -207,13 +206,7 @@ export class CourtScene {
     this.ring.rotation.x = -Math.PI / 2;
     this.scene.add(this.ring);
 
-    this.landing = new THREE.Mesh(
-      new THREE.RingGeometry(0.16, 0.24, 28),
-      new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, depthWrite: false }),
-    );
-    this.landing.rotation.x = -Math.PI / 2;
-    this.landing.visible = false;
-    this.scene.add(this.landing);
+    this.scene.add(this.guides.root);
 
     this.moveMarker = new THREE.Mesh(
       new THREE.RingGeometry(0.2, 0.3, 32),
@@ -222,14 +215,6 @@ export class CourtScene {
     this.moveMarker.rotation.x = -Math.PI / 2;
     this.moveMarker.visible = false;
     this.scene.add(this.moveMarker);
-
-    this.aimMarker = new THREE.Mesh(
-      new THREE.RingGeometry(0.1, 0.26, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }),
-    );
-    this.aimMarker.rotation.x = -Math.PI / 2;
-    this.aimMarker.visible = false;
-    this.scene.add(this.aimMarker);
 
     this.target = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 0.06, 24, 1, true),
@@ -343,13 +328,17 @@ export class CourtScene {
     if (spot) this.target.position.set(spot.x, 0.03, spot.z);
   }
 
-  /** Tap-to-move marker on the floor; null hides it. */
-  /** Predicted first bounce of the shot being pulled. */
-  setAimTarget(spot: { x: number; z: number } | null): void {
-    this.aimMarker.visible = spot !== null;
-    if (spot) this.aimMarker.position.set(spot.x, 0.025, spot.z);
+  /** Predicted flight of the shot being pulled; null hides it. */
+  setAimTarget(preview: AimPreview | null): void {
+    this.guides.setAim(preview);
   }
 
+  /** What the court guides show, for tests. */
+  get guideState(): GuideState {
+    return this.guides.state;
+  }
+
+  /** Tap-to-move marker on the floor; null hides it. */
   setMoveTarget(spot: { x: number; z: number } | null): void {
     this.moveMarker.visible = spot !== null;
     if (spot) this.moveMarker.position.set(spot.x, 0.02, spot.z);
@@ -468,12 +457,8 @@ export class CourtScene {
     if (this.target.visible) this.target.rotation.y += dt * 1.5;
     if (this.moveMarker.visible) this.moveMarker.scale.setScalar(this.reduceMotion ? 1 : 1 + Math.sin(this.time * 6) * 0.08);
 
-    if (events.some((e) => e.type === 'hit' || e.type === 'wall' || e.type === 'floor') || (ballVisible && !this.landingSpot && curr.phase === 'rally')) {
-      this.landingSpot = curr.phase === 'rally' && curr.ball.floorBounces === 0 ? predictLanding(curr.ball) : null;
-    }
-    if (curr.phase !== 'rally') this.landingSpot = null;
-    this.landing.visible = this.landingSpot !== null && ballVisible;
-    if (this.landingSpot) this.landing.position.set(this.landingSpot.x, 0.015, this.landingSpot.z);
+    this.guides.reduceMotion = this.reduceMotion;
+    this.guides.update(curr, viewer, { x: this.shown.x[viewer]!, z: this.shown.z[viewer]! }, events, dt);
 
     for (const e of events) {
       if (e.type === 'hit') this.flash(bx, by, bz, 0xffffff);
@@ -636,6 +621,7 @@ export class CourtScene {
   }
 
   dispose(): void {
+    this.guides.dispose();
     this.fx.dispose();
     this.sweat.dispose();
     if (this.court) disposeTree(this.court);

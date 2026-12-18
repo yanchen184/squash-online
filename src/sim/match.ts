@@ -10,6 +10,7 @@ import { aboveServiceLine, boxCenter, inServeQuarter, other, receiverSpot, wallC
 import { judgeInterference } from './interference';
 import { integrateBall, solveLaunch } from './physics';
 import { nextRandom } from './rng';
+import { scatterIn, spreadRadius, wobbleOf } from './accuracy';
 import { allowedReach, ballOnForehand, commitReach, idlePlayer, movePlayer, separatePlayers, speedOf, splitStep } from './player';
 import { hitWeight, restStaminaGain, shotStaminaCost, staminaMaxOf, staminaWindow } from './stamina';
 import { awardPoint, forfeit, newScore } from './scoring';
@@ -293,6 +294,7 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
     const speed = speedOf(pl);
     const contact = { ...s.ball.p };
     const shot = shotTypeFor(pl.key, bits, contact, pl.z);
+    const distance = Math.hypot(contact.x - pl.x, contact.z - pl.z);
     commitReach(pl, contact, reach);
     const offset = swingOffset(pl.swingT);
     const window = timingWindow(shot, contact, pl.stamina);
@@ -310,7 +312,10 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
     addMomentum(pl, quality === 'perfect' ? MOMENTUM_PERFECT : quality === 'good' ? MOMENTUM_GOOD : 0);
     if (s.shotsThisRally >= LONG_RALLY_FROM) addMomentum(pl, MOMENTUM_RALLY);
     const heat = Math.min(1, s.ball.heat + HEAT_PER_HIT);
-    const launch = planShot(shot, contact, offset, heat, { quality, bits, variant });
+    const spread = spreadRadius({ style: pl.style, stamina: pl.stamina, offset, distance, reach, wobble: wobbleOf(bits) });
+    const point = scatterIn(spread, random(s), random(s));
+    const scatter = shot === 'boast' || shot === 'rboast' ? { dx: 0, dz: point.dz } : point;
+    const launch = planShot(shot, contact, offset, heat, { quality, bits, variant, scatter });
     pl.swingHit = true;
     s.ball = {
       ...s.ball,
@@ -334,7 +339,7 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
     } else {
       splitStep(s.players[other(side)]);
     }
-    s.events.push({ type: 'hit', side, shot, offset, reach, quality, window, variant, denied, volley, overhead });
+    s.events.push({ type: 'hit', side, shot, offset, reach, quality, window, variant, denied, volley, overhead, spread, scatter });
     return;
   }
 }

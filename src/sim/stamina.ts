@@ -94,7 +94,7 @@ export type HitWeight = 'heavy' | 'medium' | 'light';
 /** How heavy a shot is for the legs and arm. */
 export function hitWeight(type: ShotType, overhead: boolean, variant: Variant | null): HitWeight {
   if (type === 'kill' || overhead || variant === 'smash') return 'heavy';
-  if (type === 'drop' || type === 'lob' || type === 'boast' || type === 'rboast' || type === 'serve') return 'light';
+  if (type === 'drop' || type === 'lob' || type === 'boast' || type === 'rboast' || type === 'bwboast' || type === 'serve') return 'light';
   return 'medium';
 }
 

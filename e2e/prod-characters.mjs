@@ -42,6 +42,7 @@ try {
       if ((await page.getByTestId(`pick-${id}`).getAttribute('aria-checked')) !== 'true') throw new Error('card not checked');
       await page.getByTestId('pick-next').click();
       await page.getByRole('button', { name: /^普通/ }).click();
+      await page.getByTestId('versus').press('Enter');
       const start = await until(() => probe(page), (v) => v.players?.length === 2, 15_000, 'match started');
       if (JSON.stringify(start.characters) !== JSON.stringify([id, opponent])) throw new Error(`characters ${JSON.stringify(start.characters)}`);
       const styles = start.players.map((p) => p.style);

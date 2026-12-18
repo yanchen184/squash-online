@@ -11,6 +11,8 @@ export const INPUT_QUEUE_CAP = 6;
 /** Inputs a client may send in one message. */
 export const MAX_INPUT_BATCH = 12;
 export const RECONNECT_GRACE_MS = 30_000;
+/** Ticks the room holds a new match while both clients show the versus screen. */
+export const VS_INTRO_TICKS = 300;
 export const ROOM_CODE_LENGTH = 4;
 /** Room code alphabet without look-alike characters (0/O, 1/I/L). */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -44,7 +46,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { t: 'welcome'; seat: Side; code: string }
   | { t: 'lobby'; phase: RoomPhase; seats: [SeatInfo | null, SeatInfo | null]; bestOf: 1 | 3; host: Side }
-  | { t: 'start'; seed: number; bestOf: 1 | 3; speed: number; weather: WeatherId; characters: [CharacterId, CharacterId] }
+  | { t: 'start'; seed: number; bestOf: 1 | 3; speed: number; weather: WeatherId; characters: [CharacterId, CharacterId]; intro: number }
   | { t: 'state'; ack: [number, number]; last: [number, number]; paused: boolean; state: MatchState }
   | { t: 'peer'; seat: Side; connected: boolean; graceMs: number }
   | { t: 'result'; winner: Side; reason: 'score' | 'forfeit' }

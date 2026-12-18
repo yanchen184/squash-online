@@ -12,6 +12,7 @@ async function shoot(page, court, weather) {
   await page.click('[data-go="pick"]');
   await page.click('[data-testid="pick-next"]');
   await page.click('[data-difficulty="normal"]');
+  await page.getByTestId('versus').press('Enter');
   await page.waitForFunction(() => window.__wallrallyArt?.ready === true, null, { timeout: 15000 });
   const tag = await page.locator('[data-testid="weather"]').textContent();
   if (weather === 'snow' && court === 'glass') await page.screenshot({ path: `${OUT}/announce.png` });

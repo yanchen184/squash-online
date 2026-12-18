@@ -1,6 +1,6 @@
 import type { WeatherId } from '../src/game/weather';
 import { DurableObject } from 'cloudflare:workers';
-import { HELLO_TIMEOUT_MS, MAX_STRIKES, MESSAGE_BURST, MESSAGES_PER_SECOND, parseClientMessage, RateLimiter, type ServerMessage } from '../src/net/protocol';
+import { HELLO_TIMEOUT_MS, MAX_STRIKES, MESSAGE_BURST, MESSAGES_PER_SECOND, parseClientMessage, RateLimiter, type ServerMessage, VS_INTRO_TICKS } from '../src/net/protocol';
 import { JOIN_ERROR_TEXT, RoomCore, type Outgoing } from '../src/net/room';
 import type { Side } from '../src/sim/types';
 import { redeemTicket } from './auth';
@@ -65,7 +65,7 @@ export class RoomDO extends DurableObject<Env> {
     const meta = await this.ctx.storage.get<Meta>(META_KEY);
     if (!meta || meta.expiresAt < Date.now()) return json(404, { error: '找不到這個房間' });
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json(426, { error: '需要 WebSocket' });
-    this.room ??= new RoomCore(meta.code, speedOf(this.env), meta.weather ?? 'clear');
+    this.room ??= new RoomCore(meta.code, speedOf(this.env), meta.weather ?? 'clear', VS_INTRO_TICKS);
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
     this.attach(server);

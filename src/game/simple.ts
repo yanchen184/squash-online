@@ -3,7 +3,7 @@ import { HOLD_KEYS } from './keys';
 import { IN_DIRS, IN_LUNGE } from '../sim/input';
 import type { MatchState, Side } from '../sim/types';
 import type { InputSource } from './input';
-import { landingOf, predictLanding } from './aim';
+import { landingOf, predictLanding, type AimPreview } from './aim';
 import { myTurn, newPress, pressTick, type PressPlan } from './press';
 import { PullTracker, pullKeyBit, shotFromPull, type Pull, type PullShot } from './pull';
 import type { PullLog, PullRecord } from './pulllog';
@@ -24,8 +24,8 @@ export interface SimpleView {
 export interface FloorScene {
   floorAt(clientX: number, clientY: number): Spot | null;
   setMoveTarget(spot: Spot | null): void;
-  /** Predicted first bounce of the shot being pulled; null hides it. */
-  setAimTarget(spot: Spot | null): void;
+  /** Predicted flight of the shot being pulled (wall point, arc, landing circle); null hides it. */
+  setAimTarget(preview: AimPreview | null): void;
 }
 
 /** Pull feedback: 'step' when the pull crosses into a higher shot, 'full' when it reaches a full pull. */
@@ -72,7 +72,7 @@ export interface SimpleInfo {
   readonly lastShot: PullShot | null;
   readonly shots: number;
   /** Landing preview of the pull in progress. */
-  readonly preview: Spot | null;
+  readonly preview: AimPreview | null;
   /** Ticks the last release waited for the ball. */
   readonly waited: number;
   /** True while any finger or button is down on the court. */
@@ -93,8 +93,8 @@ export class SimpleControls implements InputSource {
   private lastShot: PullShot | null = null;
   private shots = 0;
   private clearedShot = -1;
-  private preview: Spot | null = null;
-  private previewCache: { s: MatchState; key: string; bits: number; buffer: number; target: Spot | null; spot: Spot | null } | null = null;
+  private preview: AimPreview | null = null;
+  private previewCache: { s: MatchState; key: string; bits: number; buffer: number; target: Spot | null; spot: AimPreview | null } | null = null;
   /** Record of the last swing, until the sim says how it went. */
   private pending: { record: PullRecord; swung: boolean } | null = null;
   private seenEvents: unknown = null;
@@ -261,7 +261,7 @@ export class SimpleControls implements InputSource {
     const shot = this.shotOf(pull);
     const len = Math.hypot(pull.dx, pull.dy);
     const rad = (shot.angle * Math.PI) / 180;
-    this.arrow.show(f.tracker.x0, f.tracker.y0, len * Math.sin(rad), -len * Math.cos(rad), this.opts.radius(), shot);
+    this.arrow.show(f.tracker.x0, f.tracker.y0, len * Math.sin(rad), -len * Math.cos(rad), this.opts.radius(), shot, f.tracker.points);
     this.cue(f, shot);
     this.preview = this.previewOf(shot);
     this.scene.setAimTarget(this.preview);
@@ -275,7 +275,7 @@ export class SimpleControls implements InputSource {
   }
 
   /** Landing preview of `shot`, computed once per sim state, shot and run target (it runs the sim forward). */
-  private previewOf(shot: PullShot): Spot | null {
+  private previewOf(shot: PullShot): AimPreview | null {
     const v = this.opts.view();
     if (!v) return null;
     const c = this.previewCache;
@@ -329,12 +329,12 @@ export class SimpleControls implements InputSource {
     if (spot) this.setTarget(clampSpot(spot));
   }
 
-  private fire(shot: PullShot, pull: Pull, preview: Spot | null): void {
+  private fire(shot: PullShot, pull: Pull, preview: AimPreview | null): void {
     if (this.press?.plan.waiting) this.dropPress();
     const record: PullRecord = {
       at: Date.now(), dx: Math.round(pull.dx), dy: Math.round(pull.dy), speed: Math.round(pull.speed), radius: this.opts.radius(),
       length: shot.length, power: shot.power, angle: shot.angle, snap: this.opts.snap(), key: shot.key, bits: shot.bits,
-      waited: 0, result: 'pending', preview,
+      waited: 0, result: 'pending', preview: preview && { x: preview.x, z: preview.z },
     };
     this.opts.log?.add(record);
     this.press = { plan: newPress(pullKeyBit(shot), shot.bits, this.bufferTicks()), record };

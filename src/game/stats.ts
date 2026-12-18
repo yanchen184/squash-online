@@ -17,7 +17,7 @@ export interface MatchStats {
 }
 
 export const NO_SHOTS: ShotCounts = {
-  serve: 0, drive: 0, cross: 0, drop: 0, lob: 0, kill: 0, boast: 0, rboast: 0, retrieve: 0,
+  serve: 0, drive: 0, cross: 0, drop: 0, lob: 0, kill: 0, boast: 0, rboast: 0, bwboast: 0, retrieve: 0,
 };
 
 export function emptyStats(): MatchStats {
@@ -49,5 +49,5 @@ export function addEvents(stats: MatchStats, events: readonly SimEvent[]): Match
 /** Hits of one side, serves excluded. */
 export function rallyShots(stats: MatchStats, side: Side): number {
   const c = stats.shots[side];
-  return c.drive + c.cross + c.drop + c.lob + c.kill + c.boast + c.rboast + c.retrieve;
+  return c.drive + c.cross + c.drop + c.lob + c.kill + c.boast + c.rboast + c.bwboast + c.retrieve;
 }

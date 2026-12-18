@@ -1,6 +1,6 @@
 import { aiInput, createAi, predictIntercept, viewFor, type Difficulty } from '../../src/sim/ai';
 import {
-  CENTER_X, DIVE_MAX_Y, DIVE_REACH, LUNGE_MAX_Y, LUNGE_REACH, REACH_MIN_Y, SWING_SWEET, TICK_RATE,
+  CENTER_X, DIVE_MAX_Y, DIVE_REACH, LUNGE_MAX_Y, LUNGE_REACH, REACH_MIN_Y, SHORT_LINE, SWING_SWEET, TICK_RATE,
 } from '../../src/sim/constants';
 import { T_SPOT } from '../../src/sim/court';
 import { createMatch, step } from '../../src/sim/match';
@@ -31,22 +31,24 @@ export interface HumanModel {
   timingErr: number;
   /** Error of a floor tap, ± metres on each axis. */
   tapErr: number;
+  /** Wobble level of the pull path (0..3), uniform integer in [min, max]. */
+  wobble: [number, number];
 }
 
 /** Novice: 200–350 ms reaction, ±15° aim, ±20 % speed, ±20 % length, ±150 ms release timing, ±0.3 m taps. */
 export const NOVICE_HUMAN: HumanModel = {
-  reaction: [12, 21], angleErr: 15, speedJitter: 0.2, lengthJitter: 0.2, timingErr: 9, tapErr: 0.3,
+  reaction: [12, 21], angleErr: 15, speedJitter: 0.2, lengthJitter: 0.2, timingErr: 9, tapErr: 0.3, wobble: [0, 2],
 };
 
 /** Expert: half the novice's errors and a 150 ms reaction. */
 export const EXPERT_HUMAN: HumanModel = {
-  reaction: [9, 9], angleErr: 7.5, speedJitter: 0.1, lengthJitter: 0.1, timingErr: 4.5, tapErr: 0.15,
+  reaction: [9, 9], angleErr: 7.5, speedJitter: 0.1, lengthJitter: 0.1, timingErr: 4.5, tapErr: 0.15, wobble: [0, 1],
 };
 
 export const CASUAL_HUMAN = NOVICE_HUMAN;
 
 /** A person with perfect timing and footwork: isolates the preview's own error from the player's. */
-export const STEADY_HUMAN: HumanModel = { reaction: [12, 12], angleErr: 0, speedJitter: 0, lengthJitter: 0, timingErr: 0, tapErr: 0 };
+export const STEADY_HUMAN: HumanModel = { reaction: [12, 12], angleErr: 0, speedJitter: 0, lengthJitter: 0, timingErr: 0, tapErr: 0, wobble: [0, 0] };
 
 /**
  * Why the simulated player lost a point: never got within reach of the ball, swung before or after it passed,
@@ -58,6 +60,10 @@ export const MISS_REASONS: readonly MissReason[] = ['unreached', 'late', 'early'
 
 export const SHOT_KEYS: readonly ShotKey[] = ['drive', 'lob', 'drop', 'kill', 'boast', 'rboast'];
 
+/** What the person means to play: a shot key, or a back-wall boast (a pull back toward themselves). */
+export type IntentKey = ShotKey | 'backwall';
+export const INTENT_KEYS: readonly IntentKey[] = [...SHOT_KEYS, 'backwall'];
+
 /** Released pulls of one intended shot: how many, how many the pull mapped to that shot, how many made contact, how many were legal returns. */
 export interface IntentStats {
   released: number;
@@ -67,7 +73,7 @@ export interface IntentStats {
 }
 
 export interface Landing {
-  readonly intent: ShotKey;
+  readonly intent: IntentKey;
   readonly x: number;
   readonly z: number;
   /** Preview shown at release; null when the preview had no landing. */
@@ -90,15 +96,20 @@ export interface HumanReport {
   /** Release to the first swing after it, minus buffered ticks, for releases with the player ready: mean and max in ticks; unswung counts those releases that never swung while the rally went on. */
   swingLag: { mean: number; max: number; n: number; unswung: number };
   /** Per intended shot. */
-  intents: Record<ShotKey, IntentStats>;
+  intents: Record<IntentKey, IntentStats>;
   /** Returned shots that bounced after the front wall. */
   landings: Landing[];
-  /** Distance (m) between the landing preview at release and where the ball really bounced. */
+  /** Landing preview at release against where the ball really bounced. */
   landingErrors: LandingError[];
 }
 
 export interface LandingError {
+  /** How far (m) the bounce fell outside the accuracy circle drawn around the preview centre. */
   readonly metres: number;
+  /** Bounce against the preview centre. */
+  readonly offCentre: number;
+  /** Radius of the accuracy circle for that hit. */
+  readonly spread: number;
   readonly result: string;
 }
 
@@ -109,15 +120,17 @@ export interface HumanRunOptions {
   snap?: number;
   model?: HumanModel;
   seed?: number;
+  /** Share of each intended shot; defaults to INTENT_MIX. */
+  mix?: readonly [IntentKey, number][];
 }
 
 const stubScene: FloorScene = { floorAt: () => null, setMoveTarget: () => {}, setAimTarget: () => {} };
 const stubArrow = { show: () => {}, hide: () => {} } as unknown as PullView;
 
 /** Screen pull for a court angle (deg, 0 = straight at the front wall), a length in px and a speed in radii/s. */
-function pullOf(angleDeg: number, lengthPx: number, speedR: number): Pull {
+function pullOf(angleDeg: number, lengthPx: number, speedR: number, wobble = 0): Pull {
   const a = (angleDeg * Math.PI) / 180;
-  return { dx: Math.sin(a) * lengthPx, dy: -Math.cos(a) * lengthPx, speed: speedR * RADIUS };
+  return { dx: Math.sin(a) * lengthPx, dy: -Math.cos(a) * lengthPx, speed: speedR * RADIUS, wobble };
 }
 
 /** Pull length in px that gives `length` (0..1) through the tune's length curve. */
@@ -133,31 +146,38 @@ function pxForLength(length: number, tune: PullTune): number {
 }
 
 /** Intended length and power of each shot: the middle of its band under the default tune. */
-const INTENT_SHAPE: Record<ShotKey, { length: number; power: number }> = {
+const INTENT_SHAPE: Record<IntentKey, { length: number; power: number }> = {
   drive: { length: 0.58, power: 0.57 },
   lob: { length: 0.92, power: 0.5 },
   drop: { length: 0.2, power: 0.2 },
   kill: { length: 0.2, power: 0.88 },
   boast: { length: 0.58, power: 0.57 },
   rboast: { length: 0.58, power: 0.57 },
+  backwall: { length: 0.58, power: 0.57 },
 };
 
 /** Share of each intended shot; drives and lobs aim cross court about half the time. */
-const INTENT_MIX: readonly [ShotKey, number][] = [['drive', 0.4], ['lob', 0.15], ['drop', 0.15], ['kill', 0.1], ['boast', 0.1], ['rboast', 0.1]];
+export const INTENT_MIX: readonly [IntentKey, number][] = [['drive', 0.4], ['lob', 0.15], ['drop', 0.15], ['kill', 0.1], ['boast', 0.1], ['rboast', 0.1]];
 
-function pickIntent(rng: Rng): ShotKey {
-  let r = rng.next();
-  for (const [key, share] of INTENT_MIX) {
-    if (r < share) return key;
+/** Wall shots only: side-wall boasts, reverse boasts and back-wall boasts. */
+export const WALL_MIX: readonly [IntentKey, number][] = [['boast', 1 / 3], ['rboast', 1 / 3], ['backwall', 1 / 3]];
+
+/** Intended shot from `mix`; a back-wall boast needs the ball behind the short line, otherwise the person plays a side-wall boast. */
+function pickIntent(rng: Rng, mix: readonly [IntentKey, number][], ballZ: number): IntentKey {
+  const total = mix.reduce((a, [, w]) => a + w, 0);
+  let r = rng.next() * total;
+  for (const [key, share] of mix) {
+    if (r < share) return key === 'backwall' && ballZ < SHORT_LINE ? 'boast' : key;
     r -= share;
   }
-  return 'drive';
+  return mix[mix.length - 1][0];
 }
 
 /** Court angle the person means for a shot with the ball at `ballX`. */
-function intentAngle(key: ShotKey, ballX: number, rng: Rng): number {
+function intentAngle(key: IntentKey, ballX: number, rng: Rng): number {
   const towardFar = ballX < CENTER_X ? 1 : -1;
   switch (key) {
+    case 'backwall': return rng.next() < 0.5 ? 180 : towardFar * 150;
     case 'boast': return -towardFar * 80;
     case 'rboast': return towardFar * 80;
     case 'drive':
@@ -170,12 +190,13 @@ function intentAngle(key: ShotKey, ballX: number, rng: Rng): number {
  * The pull a person makes for an intended shot: the canonical pull plus their aim, speed and length error.
  * The canonical pull is fixed in px and px/s (the default tune's band middles), so runs under other tunes compare the same hand.
  */
-export function intendedPull(key: ShotKey, ballX: number, model: HumanModel, rng: Rng): Pull {
+export function intendedPull(key: IntentKey, ballX: number, model: HumanModel, rng: Rng): Pull {
   const shape = INTENT_SHAPE[key];
   const angle = intentAngle(key, ballX, rng) + rng.range(-model.angleErr, model.angleErr);
   const px = pxForLength(shape.length, DEFAULT_TUNE) * (1 + rng.range(-model.lengthJitter, model.lengthJitter));
   const speed = speedForPower(shape.power, DEFAULT_TUNE) * (1 + rng.range(-model.speedJitter, model.speedJitter));
-  return pullOf(angle, Math.min(RADIUS * 1.2, px), Math.max(0, speed));
+  const wobble = Math.floor(rng.range(model.wobble[0], model.wobble[1] + 1 - 1e-9));
+  return pullOf(angle, Math.min(RADIUS * 1.2, px), Math.max(0, speed), wobble);
 }
 
 /** True when the ball is somewhere a lunge or a dive could still meet it from the player. */
@@ -186,9 +207,9 @@ function inRescueReach(s: MatchState, me: Side): boolean {
   return (d <= LUNGE_REACH && b.y >= REACH_MIN_Y && b.y <= LUNGE_MAX_Y) || (d <= DIVE_REACH && b.y <= DIVE_MAX_Y);
 }
 
-function emptyIntents(): Record<ShotKey, IntentStats> {
-  const out = {} as Record<ShotKey, IntentStats>;
-  for (const k of SHOT_KEYS) out[k] = { released: 0, mapped: 0, contact: 0, legal: 0 };
+function emptyIntents(): Record<IntentKey, IntentStats> {
+  const out = {} as Record<IntentKey, IntentStats>;
+  for (const k of INTENT_KEYS) out[k] = { released: 0, mapped: 0, contact: 0, legal: 0 };
   return out;
 }
 
@@ -206,7 +227,7 @@ interface Turn {
 }
 
 interface Pending {
-  intent: ShotKey;
+  intent: IntentKey;
   shot: PullShot;
   at: number;
   /** True when the player could swing at once on release. */
@@ -218,10 +239,11 @@ interface Pending {
 
 /** A shot of the simulated player in flight. */
 interface Flight {
-  intent: ShotKey | null;
+  intent: IntentKey | null;
   preview: { x: number; z: number } | null;
   result: string;
   front: boolean;
+  spread: number;
 }
 
 /**
@@ -265,14 +287,14 @@ export function playHuman(o: HumanRunOptions): HumanReport {
   const cur: { pending: Pending | null } = { pending: null };
   let flight: Flight | null = null;
 
-  const release = (pull: Pull, intent: ShotKey | null): void => {
+  const release = (pull: Pull, intent: IntentKey | null): void => {
     const pl = s.players[me];
     const ready = pl.swingT < 0 && pl.cooldown === 0;
     const shot = controls.release(pull);
     const record = log.all()[log.all().length - 1];
     if (intent) {
       intents[intent].released += 1;
-      if (shot.key === intent) intents[intent].mapped += 1;
+      if (intent === 'backwall' ? shot.back : shot.key === intent && !shot.back) intents[intent].mapped += 1;
       cur.pending = { intent, shot, at: tick, ready, preview: record?.preview ?? null, swung: false };
       if (ready) readyReleases += 1;
     }
@@ -313,7 +335,7 @@ export function playHuman(o: HumanRunOptions): HumanReport {
         const contact = ticksToContact(s, me);
         const arriving = contact >= 0 ? contact : target?.k ?? -1;
         if (arriving >= 0 && !turn.released && arriving - SWING_SWEET <= turn.releaseErr) {
-          const intent = pickIntent(rng);
+          const intent = pickIntent(rng, o.mix ?? INTENT_MIX, s.ball.p.z);
           release(intendedPull(intent, s.ball.p.x, model, rng), intent);
           turn.released = true;
         }
@@ -345,7 +367,10 @@ export function playHuman(o: HumanRunOptions): HumanReport {
     for (const e of s.events) {
       if (e.type === 'hit' && e.side === me && !e.serveKind) {
         if (p) intents[p.intent].contact += 1;
-        flight = { intent: p?.intent ?? null, preview: p?.preview ?? null, result: e.quality, front: false };
+        flight = {
+          intent: p?.intent ?? null, preview: p?.preview ?? null, result: e.quality, front: false,
+          spread: e.spread ?? 0,
+        };
         cur.pending = null;
       } else if (e.type === 'hit') {
         if (flight && e.side !== me) legal(flight);
@@ -356,7 +381,12 @@ export function playHuman(o: HumanRunOptions): HumanReport {
       if (flight && e.type === 'floor' && flight.front) {
         if (flight.intent) landings.push({ intent: flight.intent, x: e.x, z: e.z, preview: flight.preview, result: flight.result });
         if (flight.preview) {
-          landingErrors.push({ metres: Math.hypot(e.x - flight.preview.x, e.z - flight.preview.z), result: flight.result });
+          landingErrors.push({
+            metres: Math.max(0, Math.hypot(e.x - flight.preview.x, e.z - flight.preview.z) - flight.spread),
+            offCentre: Math.hypot(e.x - flight.preview.x, e.z - flight.preview.z),
+            spread: flight.spread,
+            result: flight.result,
+          });
         }
         legal(flight);
         flight = null;

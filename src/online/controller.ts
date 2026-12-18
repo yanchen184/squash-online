@@ -3,6 +3,7 @@ import type { WeatherId } from '../game/weather';
 import { CharacterPicker } from '../ui/characterPicker';
 import { isRoomCode, RECONNECT_GRACE_MS, type SeatInfo, type ServerMessage } from '../net/protocol';
 import { aiInput, createAi, HUMAN_PROXY, viewFor, type AiMemory } from '../sim/ai';
+import { TICK_RATE } from '../sim/constants';
 import type { Side } from '../sim/types';
 import { RoomClient } from './client';
 import { Lobby, type LobbyUser } from './lobby';
@@ -19,8 +20,8 @@ export type OnlineSheet = 'online' | 'room';
 /** What the controller needs from the page that owns the court and the menus. */
 export interface OnlineHost {
   show(sheet: OnlineSheet | null): void;
-  /** The match started (or resumed after a reconnect): render `session` from now on. */
-  play(session: OnlineSession, weather: WeatherId, characters: [CharacterId, CharacterId]): void;
+  /** The match started (or resumed after a reconnect): render `session` from now on; `introSeconds` > 0 shows the versus card first. */
+  play(session: OnlineSession, weather: WeatherId, characters: [CharacterId, CharacterId], introSeconds: number): void;
   /** 玩家上次選的角色，進房後預設送出 */
   character(): CharacterId;
   /** 玩家在房內換了角色，存回設定 */
@@ -204,7 +205,7 @@ export class OnlineController {
           this.lastResult = null;
         }
         this.phase = 'playing';
-        this.host.play(this.session, m.weather, m.characters);
+        this.host.play(this.session, m.weather, m.characters, m.intro / TICK_RATE);
         return;
       case 'state':
         if (this.seat === null || !this.session) return;

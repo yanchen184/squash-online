@@ -2,6 +2,28 @@ import { PULL_LONG, PULL_SHORT, pullLabel, type PullShot } from './pull';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const POWER_COLORS = ['#5ab4ff', '#ffd23f', '#ff5a4f'] as const;
+/** Trail width (px) at the finger and at its tail. */
+const TRAIL_HEAD = 16;
+const TRAIL_TAIL = 1.5;
+
+/** Closed outline of a stroke along `points` whose width grows from `TRAIL_TAIL` at the first point to `TRAIL_HEAD` at the last. */
+export function taperedPath(points: readonly { x: number; y: number }[]): string {
+  if (points.length < 2) return '';
+  const n = points.length;
+  const left: string[] = [];
+  const right: string[] = [];
+  points.forEach((p, i) => {
+    const a = points[Math.max(0, i - 1)]!;
+    const b = points[Math.min(n - 1, i + 1)]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const half = (TRAIL_TAIL + ((TRAIL_HEAD - TRAIL_TAIL) * i) / (n - 1)) / 2;
+    const nx = (-(b.y - a.y) / len) * half;
+    const ny = ((b.x - a.x) / len) * half;
+    left.push(`${(p.x + nx).toFixed(1)} ${(p.y + ny).toFixed(1)}`);
+    right.push(`${(p.x - nx).toFixed(1)} ${(p.y - ny).toFixed(1)}`);
+  });
+  return `M${left.join(' L')} L${right.reverse().join(' L')} Z`;
+}
 
 function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVG_NS, tag);
@@ -25,6 +47,7 @@ export class PullView {
   private readonly head: SVGPathElement;
   private readonly arc: SVGPathElement;
   private readonly label: SVGTextElement;
+  private readonly trail: SVGPathElement;
   private hideTimer = 0;
 
   constructor(private readonly svg: SVGSVGElement) {
@@ -34,14 +57,16 @@ export class PullView {
     this.head = el('path', { class: 'pull-head' });
     this.arc = el('path', { class: 'pull-arc' });
     this.label = el('text', { class: 'pull-label' });
-    this.root.append(...this.zones, this.shaft, this.head, this.arc, this.label);
+    this.trail = el('path', { class: 'pull-trail', 'data-testid': 'pull-trail' });
+    this.root.append(this.trail, ...this.zones, this.shaft, this.head, this.arc, this.label);
     this.svg.append(this.root);
     this.svg.dataset.active = 'false';
   }
 
   /** Draws the preview for a pull from (x0, y0) by (dx, dy) px; `radius` is a full pull. */
-  show(x0: number, y0: number, dx: number, dy: number, radius: number, shot: PullShot): void {
+  show(x0: number, y0: number, dx: number, dy: number, radius: number, shot: PullShot, path: readonly { x: number; y: number }[] = []): void {
     window.clearTimeout(this.hideTimer);
+    this.trail.setAttribute('d', taperedPath(path));
     const shares = [PULL_SHORT, PULL_LONG, 1];
     this.zones.forEach((c, i) => {
       c.setAttribute('cx', String(x0));

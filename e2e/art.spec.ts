@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { skipVersus } from './versus';
 
 interface ArtProbe { ready: boolean; states: (string | null)[]; requested: (string | null)[]; court: string; character: string; characters: string[]; sprites: string[] }
 
@@ -20,6 +21,7 @@ for (const { court, character, opponent } of RUNS) {
     await page.getByRole('button', { name: '對戰 AI' }).click();
     await page.getByTestId('pick-next').click();
     await page.getByRole('button', { name: /^普通/ }).click();
+    await skipVersus(page);
     await expect.poll(async () => (await probe(page)).ready, { timeout: 30_000 }).toBe(true);
     expect(await probe(page)).toMatchObject({ court, character, characters: [character, opponent] });
     // 還沒交揮拍幀的角色畫面會退回同角色的其他狀態，所以看動畫邏輯要求的狀態

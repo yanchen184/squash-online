@@ -118,4 +118,23 @@ describe('online room', () => {
     expect(r.phase).toBe('lobby');
     expect(r.seats.every((s) => s && !s.ready)).toBe(true);
   });
+
+  it('holds a new match for the versus intro, then steps from the same state on both seats', () => {
+    const r = new RoomCore('ABCD', 1, 'clear', 3);
+    r.join('a', 'Ann');
+    r.join('b', 'Bo');
+    r.setReady('a', true, 7);
+    const out = r.setReady('b', true, 7);
+    expect(out.find((o) => o.msg.t === 'start')?.msg).toMatchObject({ intro: 3 });
+    expect(r.paused).toBe(true);
+    const tick0 = r.match!.tick;
+    expect(r.tick(0)).toEqual([]);
+    expect(r.tick(0)).toEqual([]);
+    const released = r.tick(0);
+    expect(released.map((o) => o.msg.t)).toEqual(['state']);
+    expect(r.match!.tick).toBe(tick0);
+    expect(r.paused).toBe(false);
+    r.tick(0);
+    expect(r.match!.tick).toBe(tick0 + 1);
+  });
 });
