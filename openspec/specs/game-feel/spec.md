@@ -84,6 +84,33 @@
 - **WHEN** 設定開啟「減少動態」
 - **THEN** 擊球不停頓，鏡頭不晃動
 
+### Requirement: 自動鏡頭取景
+
+比賽、練習與連線對戰時，比賽鏡頭 SHALL 以改變視角（FOV，`fovFor`）自動拉近拉遠，鏡頭位置不變（`src/render/autoCamera.ts`，由 `src/render/scene.ts:538` 的 `autoZoom` 套用）。取景點包含前牆四角、雙方球員、自己身邊的點地移動範圍、球與球影，縮放不得讓任何取景點超出畫面安全框（`framePoints`、`fitZoom`），直式時畫面底部扣掉控制列。構圖目標（`desiredZoom`）：雙方都在前場時拉近，有人退到後場（z ≥ 9 m）時回到 1，球升高（2.4 m 起、5 m 全額）時拉遠。看向點依球員與球的位置平滑偏移（`aimOffset`）。縮放以臨界阻尼彈簧逼近目標並限制每秒變化量（`ZoomRig`）。
+
+#### Scenario: 縮放中點地移動
+
+- **WHEN** 手機直式 390×844 比賽中縮放值不為 1 時點擊地板
+- **THEN** 移動目標與點擊位置誤差小於 0.15 m（`e2e/camera.spec.ts`）
+
+### Requirement: 擊球拉近
+
+擊球、搶救、kill、得分時鏡頭 SHALL 短暫拉近再回到取景（`KICKS`：hit 0.35 s、save 0.45 s、kill 0.55 s 且幅度最大、point 0.6 s）。直式畫面縮放範圍 0.84–1.26；橫式（含桌機）0.88–1.14，拉近幅度與平移較小；系統要求減少動態時範圍、拉近幅度、變化速度與平移都減半以下（`zoomTuning`）。
+
+#### Scenario: kill 拉近
+
+- **WHEN** 打出 kill
+- **THEN** 拉近幅度大於一般擊球，0.55 秒後回到取景縮放（`tests/render/auto-camera.test.ts`）
+
+### Requirement: 自動鏡頭開關
+
+設定與暫停選單 SHALL 有「自動鏡頭」開關（`autoCamera`，預設開，`src/game/settings.ts:42`），關閉時縮放固定為 1。鏡頭只影響本機畫面，不影響模擬與連線同步；點地判定（`floorAt`）與 `screenOf` 使用縮放後的比賽鏡頭。`window.__wallrally.camera()` 回報 `{ zoom, kick, on }`。
+
+#### Scenario: 關閉自動鏡頭
+
+- **WHEN** 在暫停選單關閉「自動鏡頭」
+- **THEN** 縮放回到 1，重新載入後設定仍為關閉
+
 ### Requirement: 擊球特效
 
 sim 事件 SHALL 在事件位置播放 PixelFX 特效（`EFFECTS`，`src/effects/catalog.ts`），每種一個模組：球拍 `impacts/hit-flash`（完美時改金色、線條較多）、前牆 `impacts/hit-spark`、側牆 `impacts/ricochet`、擦邊 `impacts/crit-hit`、tin `impacts/parry`、出界 `ui/exclamation`（紅色）。重擊型態且時機不是失準時加播 `impacts/blunt-hit` 與沿球速方向的速度線；擦邊也加速度線。特效為表現層，不影響模擬。
