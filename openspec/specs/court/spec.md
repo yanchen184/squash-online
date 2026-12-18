@@ -90,6 +90,24 @@
 - **WHEN** 球碰到後牆出界線
 - **THEN** 後牆出界線全亮，接觸點出現紅圈與紅條，裁判卡顯示「Out 出界／你的球碰到後牆出界線，你失分」
 
+### Requirement: 實心側牆與後牆看台
+
+美術球場兩面側牆與前牆 SHALL 是實心牆，只有後牆是玻璃（各主題 `glassWalls` 皆為 `{ left: false, right: false, back: true, front: false }`，`src/art/court/themes.ts`）。後牆玻璃上 SHALL 有三道淡白斜向反光條（`glass-glint`，透明度 0.04）。後牆後方 SHALL 有階梯看台（`stand-step`，排數 `standRows`），觀眾坐在看台上（`src/art/court/crowd.ts` 的 `STAND`、`standRow`）；每排觀眾頭頂 SHALL 低於比賽鏡頭看向後牆牆腳的視線（`tests/render/stands.test.ts`）。只改外觀，後牆擊打、反彈與出界判定不變。
+
+#### Scenario: 比賽中的看台
+
+- **WHEN** 手機直式 390×844 進入比賽、開場鏡頭結束
+- **THEN** 左右側牆皆為實心，前牆清楚；後牆後方的看台觀眾只出現在畫面下緣、在後牆牆腳以下
+
+### Requirement: 前牆上方的攝影師
+
+前牆上緣左右兩角後方 SHALL 各有一名程式繪製的像素攝影師（`photographer`，`src/art/court/photographers.ts`），只露出上半身，不遮 tin、發球線與落點圈。閃光燈每 3～8 秒閃一次，觀眾興奮度大於 0.3 時改為 0.25～0.85 秒。
+
+#### Scenario: 手機比賽畫面
+
+- **WHEN** 手機直式 390×844 進入比賽
+- **THEN** 前牆上緣兩角看得到兩名拿相機的像素攝影師，前牆牆面與 tin 不被遮住
+
 ### Requirement: 地板界線與發球區
 
 地板 SHALL 有短線（距前牆 5.44 m，`SHORT_LINE`）、從短線到後牆的中線，與左右兩個邊長 1.6 m 的發球區，發球區貼著短線後方與側牆。

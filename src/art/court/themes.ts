@@ -17,8 +17,9 @@ export interface CourtTheme {
   fog: number;
   ambient: number;
   keyLight: number;
-  /** 觀眾分布：每側排數，0 表示該側沒有觀眾 */
-  crowdRows: { left: number; right: number };
+  /** 後牆後方階梯看台的排數 */
+  standRows: number;
+  standColor: number;
   beams: boolean;
   pendantLamps: boolean;
 }
@@ -35,12 +36,13 @@ export const COURT_THEMES: Record<CourtThemeId, CourtTheme> = {
     wallTint: 0xfff6e8,
     glassTint: 0xcfe9f2,
     glassOpacity: 0.12,
-    glassWalls: { left: true, right: false, back: true, front: false },
+    glassWalls: { left: false, right: false, back: true, front: false },
     background: 0x2a1d16,
     fog: 0x2a1d16,
     ambient: 0.9,
     keyLight: 2.2,
-    crowdRows: { left: 3, right: 0 },
+    standRows: 2,
+    standColor: 0x4a3326,
     beams: false,
     pendantLamps: true,
   },
@@ -55,12 +57,13 @@ export const COURT_THEMES: Record<CourtThemeId, CourtTheme> = {
     wallTint: 0xffffff,
     glassTint: 0xb9d8ff,
     glassOpacity: 0.1,
-    glassWalls: { left: true, right: true, back: true, front: true },
+    glassWalls: { left: false, right: false, back: true, front: false },
     background: 0x070b1c,
     fog: 0x070b1c,
     ambient: 0.55,
     keyLight: 2.6,
-    crowdRows: { left: 5, right: 5 },
+    standRows: 2,
+    standColor: 0x1d2440,
     beams: true,
     pendantLamps: false,
   },

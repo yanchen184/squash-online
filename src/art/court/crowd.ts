@@ -14,6 +14,24 @@ interface Spectator {
   phase: number;
 }
 
+/**
+ * 後牆後方的階梯看台：第一排離後牆 FIRST_GAP，每排往後 DEPTH、往上 RISE。
+ * 觀眾是半身像（約 0.7 m 高），每排頭頂都低於「比賽鏡頭 → 後牆底緣」的視線，所以比賽中只出現在後牆下緣以下，不會疊到後場球員。
+ */
+export const STAND = {
+  FIRST_GAP: 0.75,
+  DEPTH: 0.75,
+  RISE: 0.45,
+  BASE: 0.2,
+  /** 看台比球場寬度兩側各多出的長度 */
+  OVERHANG: 0.8,
+} as const;
+
+/** 第 row 排（0 起算）觀眾坐的位置：z 為該階中線，y 為座面高度 */
+export function standRow(row: number): { z: number; y: number } {
+  return { z: COURT.LENGTH + STAND.FIRST_GAP + row * STAND.DEPTH, y: STAND.BASE + row * STAND.RISE };
+}
+
 /** 觀眾動作：0 平靜、1/2 拍手兩拍（或緊張／抱頭）、3 歡呼（或揮手） */
 const CALM_PATTERN = [0, 0, 0, 1, 2, 0];
 const EXCITED_PATTERN = [1, 2, 1, 2, 3, 3];
@@ -31,46 +49,44 @@ export class Crowd {
   private readonly spectators: Spectator[] = [];
   private excitement = 0;
 
-  constructor(sheets: { sheet: GridSheet; texture: THREE.Texture }[], rows: { left: number; right: number }, seed = 7) {
+  constructor(sheets: { sheet: GridSheet; texture: THREE.Texture }[], rows: number, seed = 7) {
     const random = rng(seed);
-    const sides: [number, number][] = [
-      [-1, rows.left],
-      [1, rows.right],
-    ];
-    for (const [side, count] of sides) {
-      for (let row = 0; row < count; row += 1) {
-        const x = side * (COURT.WIDTH / 2 + 1.1 + row * 0.85);
-        const y = 0.55 + row * 0.6;
-        for (let z = 0.6; z < COURT.LENGTH + 1.5; z += 0.72 + random() * 0.25) {
-          if (random() < 0.12) continue;
-          const pick = sheets[Math.floor(random() * sheets.length)];
-          const texture = pick.texture.clone();
-          const material = new THREE.SpriteMaterial({ map: texture, transparent: true, alphaTest: 0.2, fog: true });
-          const sprite = new THREE.Sprite(material);
-          const width = 1.05;
-          sprite.scale.set(width, (width * pick.sheet.cellHeight) / pick.sheet.cellWidth, 1);
-          sprite.center.set(0.5, 0);
-          sprite.position.set(x + (random() - 0.5) * 0.15, y, z);
-          const spectator: Spectator = {
-            sprite,
-            sheet: pick.sheet,
-            person: Math.floor(random() * pick.sheet.rows),
-            frame: 0,
-            nextChange: random() * 1.5,
-            tempo: 0.16 + random() * 0.14,
-            baseY: y,
-            phase: random() * Math.PI * 2,
-          };
-          this.setFrame(spectator, 0);
-          this.spectators.push(spectator);
-          this.group.add(sprite);
-        }
+    const halfSpan = COURT.WIDTH / 2 + STAND.OVERHANG - 0.4;
+    for (let row = 0; row < rows; row += 1) {
+      const { z, y } = standRow(row);
+      for (let x = -halfSpan; x <= halfSpan; x += 0.72 + random() * 0.25) {
+        if (random() < 0.12) continue;
+        const pick = sheets[Math.floor(random() * sheets.length)];
+        const texture = pick.texture.clone();
+        const material = new THREE.SpriteMaterial({ map: texture, transparent: true, alphaTest: 0.2, fog: true });
+        const sprite = new THREE.Sprite(material);
+        const width = 1.05;
+        sprite.scale.set(width, (width * pick.sheet.cellHeight) / pick.sheet.cellWidth, 1);
+        sprite.center.set(0.5, 0);
+        sprite.position.set(x, y, z + (random() - 0.5) * 0.1);
+        const spectator: Spectator = {
+          sprite,
+          sheet: pick.sheet,
+          person: Math.floor(random() * pick.sheet.rows),
+          frame: 0,
+          nextChange: random() * 1.5,
+          tempo: 0.16 + random() * 0.14,
+          baseY: y,
+          phase: random() * Math.PI * 2,
+        };
+        this.setFrame(spectator, 0);
+        this.spectators.push(spectator);
+        this.group.add(sprite);
       }
     }
   }
 
   get count(): number {
     return this.spectators.length;
+  }
+
+  get excitementLevel(): number {
+    return this.excitement;
   }
 
   /** 0 = 平靜，1 = 全場沸騰；得分、精彩球時調高，會自然衰減 */

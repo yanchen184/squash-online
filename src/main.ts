@@ -249,6 +249,7 @@ function start(next: Run, weather: WeatherId = resolveWeather(settings.weather))
   coach.hidden = next.kind !== 'tutorial';
   scene.setTarget(null);
   scene.setWeather(weather);
+  if (next.kind === 'match' || next.kind === 'online') scene.establish();
   announceWeather(weather);
 }
 
@@ -580,7 +581,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   run.session.reset(t.state);
   return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
 }
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, establishing: () => scene.establishing, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
   simple: () => simple.info,
   guides: () => scene.guideState,
   players: () => simpleView()?.s.players.map((p) => ({ style: p.style, stamina: p.stamina, staminaMax: staminaMaxOf(p.style) })) ?? null,
