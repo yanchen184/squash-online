@@ -28,6 +28,7 @@ export function rallyWith(ball: Partial<Ball>, serveBox: 'L' | 'R' = 'R'): Match
       variant: null,
       loose: false,
       serveKind: null,
+      strike: null,
       ...ball,
     },
   };

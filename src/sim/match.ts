@@ -44,6 +44,7 @@ function restBall(heat = 0): Ball {
     variant: null,
     loose: false,
     serveKind: null,
+    strike: null,
   };
 }
 
@@ -330,6 +331,7 @@ function tryHits(s: MatchState, inputs: readonly [number, number]): void {
       variant,
       loose: quality === 'loose',
       serveKind: null,
+      strike: { contact, offset, quality, bits, spread, scatter },
     };
     s.shotsThisRally += 1;
     if (s.mode === 'practice') {

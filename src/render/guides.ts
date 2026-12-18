@@ -4,15 +4,22 @@ import { REACH } from '../sim/constants';
 import { canHit } from '../sim/match';
 import { staminaMaxOf } from '../sim/stamina';
 import type { MatchState, Side, SimEvent, Vec3 } from '../sim/types';
-import { predictLanding, timingOf, TIMING_TEXT, type Timing } from '../game/feel';
-import { TIN_RINGS, TIN_SECTORS, type AimPreview } from '../game/aim';
+import { timingOf, TIMING_TEXT, type Timing } from '../game/feel';
+import { strikePreview, TIN_RINGS, TIN_SECTORS, type AimPreview } from '../game/aim';
 
-const AIM_COLOR = 0x40e0ff;
 const MINE_COLOR = 0x40e0ff;
-const THEIRS_COLOR = 0xffb347;
+const THEIRS_COLOR = 0xff6a13;
 const TIN_COLOR = 0xff3b3b;
-/** Radius drawn when a hit carries no spread (serves before the accuracy model, old replays). */
-const DEFAULT_RADIUS = 0.2;
+/** Same shot as far as the guides care: its number in the rally, striker and strike. */
+function shotKeyOf(s: MatchState): string {
+  const b = s.ball;
+  const st = b.strike;
+  const how = st ? `${st.contact.x},${st.contact.y},${st.contact.z},${st.bits},${st.scatter.dx},${st.scatter.dz}` : b.serveKind;
+  return `${s.shotsThisRally}:${b.lastHitter}:${b.shot}:${how}`;
+}
+
+/** Smallest circle drawn, so a near-perfect shot still shows a ring. */
+const MIN_RADIUS = 0.08;
 const BAR_H = 0.55;
 const BAR_W = 0.07;
 /** Stand-spot arrow sits this share of reach short of the ball, on the player's side. */
@@ -35,7 +42,10 @@ export interface GuideState {
   readonly tin: number;
   readonly wall: boolean;
   readonly arc: number;
+  /** Landing circle of the last shot in play, coloured by its striker. */
   readonly incoming: Circle | null;
+  /** The last shot's own wall point, arc samples and tin cells, drawn with the same parts as `aim`. */
+  readonly shot: { readonly wall: boolean; readonly arc: number; readonly tin: number; readonly serve: boolean } | null;
   readonly stand: { readonly x: number; readonly z: number } | null;
   readonly stamina: number;
   /** Timing word shown beside the viewer after their last hit, null when hidden. */
@@ -46,34 +56,20 @@ function basic(color: number, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
 }
 
-/** Flat disk + rim lying on the floor, unit radius, scaled to the circle radius. */
-function floorCircle(color: number): THREE.Group {
-  const g = new THREE.Group();
-  const disk = new THREE.Mesh(new THREE.CircleGeometry(1, 40), basic(color, 0.22));
-  const rim = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), basic(color, 0.85));
-  disk.rotation.x = -Math.PI / 2;
-  rim.rotation.x = -Math.PI / 2;
-  disk.renderOrder = 3;
-  rim.renderOrder = 3;
-  g.add(disk, rim);
-  g.visible = false;
-  return g;
-}
-
 /** Landing circle split into the preview's tin cells, unit radius, plus a rim; sector angles run from +x toward +z. */
-function cellCircle(): { group: THREE.Group; cells: THREE.Mesh[]; rim: THREE.Mesh } {
+function cellCircle(color: number): { group: THREE.Group; cells: THREE.Mesh[]; rim: THREE.Mesh } {
   const group = new THREE.Group();
   const cells: THREE.Mesh[] = [];
   const step = (Math.PI * 2) / TIN_SECTORS;
   for (let ring = 0; ring < TIN_RINGS; ring++) {
     for (let k = 0; k < TIN_SECTORS; k++) {
       const geo = new THREE.RingGeometry(ring / TIN_RINGS, (ring + 1) / TIN_RINGS, 3, 1, k * step, step);
-      const cell = new THREE.Mesh(geo, basic(AIM_COLOR, 0.22));
+      const cell = new THREE.Mesh(geo, basic(color, 0.22));
       cell.renderOrder = 3;
       cells.push(cell);
     }
   }
-  const rim = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), basic(AIM_COLOR, 0.85));
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), basic(color, 0.85));
   rim.renderOrder = 3;
   group.add(...cells, rim);
   group.rotation.x = Math.PI / 2;
@@ -81,66 +77,46 @@ function cellCircle(): { group: THREE.Group; cells: THREE.Mesh[]; rim: THREE.Mes
   return { group, cells, rim };
 }
 
-/**
- * Court guides that read the sim and never change it: the pulled shot's flight (front-wall point, arc, landing circle),
- * the landing circle of the last hit, a floor arrow at the spot to stand while the ball comes to the viewer,
- * and a stamina bar at the viewer's feet.
- */
-export class CourtGuides {
+/** One shot's flight drawn on the court: front-wall point, arc, and a landing circle whose tin cells turn red. */
+class ShotGuide {
   readonly root = new THREE.Group();
-  private readonly aimCircle = cellCircle();
-  private readonly aim = this.aimCircle.group;
+  private readonly circle: ReturnType<typeof cellCircle>;
   private readonly wall: THREE.Mesh;
   private readonly arcMat = basic(0xffffff, 0.45);
   private arc: THREE.Mesh | null = null;
-  private readonly incoming = floorCircle(THEIRS_COLOR);
-  private readonly stand: THREE.Mesh;
-  private readonly barBack: THREE.Mesh;
-  private readonly barFill: THREE.Mesh;
-  private aimState: GuideState['aim'] = null;
-  private tinCount = 0;
-  private arcPoints = 0;
-  private circle: Circle | null = null;
-  private standSpot: GuideState['stand'] = null;
-  private staminaShare = 1;
-  private time = 0;
-  private readonly label: TimingLabel;
-  reduceMotion = false;
+  private color: number;
+  private lastTin: readonly boolean[] = [];
+  tinCount = 0;
+  arcPoints = 0;
 
-  constructor() {
-    this.wall = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.15, 28), basic(AIM_COLOR, 0.95));
+  constructor(color: number) {
+    this.color = color;
+    this.circle = cellCircle(color);
+    this.wall = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.15, 28), basic(color, 0.95));
     this.wall.visible = false;
     this.wall.renderOrder = 4;
-
-    const tri = new THREE.Shape();
-    tri.moveTo(0, 0.22);
-    tri.lineTo(0.2, -0.16);
-    tri.lineTo(-0.2, -0.16);
-    tri.closePath();
-    this.stand = new THREE.Mesh(new THREE.ShapeGeometry(tri), basic(0xffffff, 0.92));
-    this.stand.rotation.x = -Math.PI / 2;
-    this.stand.visible = false;
-    this.stand.renderOrder = 4;
-
-    this.barBack = new THREE.Mesh(new THREE.PlaneGeometry(BAR_W, BAR_H), basic(0x0b1220, 0.55));
-    const fill = new THREE.PlaneGeometry(BAR_W * 0.7, BAR_H * 0.94);
-    fill.translate(0, (BAR_H * 0.94) / 2, 0);
-    this.barFill = new THREE.Mesh(fill, basic(0x3fa9ff, 0.95));
-    this.barBack.renderOrder = 5;
-    this.barFill.renderOrder = 6;
-
-    this.label = new TimingLabel();
-    this.root.add(this.label.sprite, this.aim, this.wall, this.incoming, this.stand, this.barBack, this.barFill);
+    this.root.add(this.circle.group, this.wall);
   }
 
-  /** The pulled shot's predicted flight; null hides it. */
-  setAim(p: AimPreview | null): void {
-    this.aimState = p && { x: p.x, z: p.z, r: p.radius };
-    this.aim.visible = p !== null;
+  get wallShown(): boolean {
+    return this.wall.visible;
+  }
+
+  /** Recolours the guide; tin cells stay red. */
+  setColor(color: number): void {
+    if (color === this.color) return;
+    this.color = color;
+    (this.wall.material as THREE.MeshBasicMaterial).color.setHex(color);
+    this.paintTin(this.lastTin);
+  }
+
+  /** Shows `p`, or hides everything when null. */
+  show(p: AimPreview | null): void {
+    this.circle.group.visible = p !== null;
     if (p) {
-      const r = Math.max(p.radius, 0.08);
-      this.aim.position.set(p.x, 0.022, p.z);
-      this.aim.scale.set(r, r, 1);
+      const r = Math.max(p.radius, MIN_RADIUS);
+      this.circle.group.position.set(p.x, 0.022, p.z);
+      this.circle.group.scale.set(r, r, 1);
     }
     this.paintTin(p?.tin ?? []);
     this.wall.visible = p?.wall != null;
@@ -148,17 +124,19 @@ export class CourtGuides {
     this.setArc(p?.arc ?? null);
   }
 
-  /** Tin cells red and more opaque, the rest the aim colour. */
+  /** Tin cells red and more opaque, the rest the guide colour. */
   private paintTin(tin: readonly boolean[]): void {
+    this.lastTin = tin;
     this.tinCount = 0;
-    this.aimCircle.cells.forEach((cell, i) => {
+    this.circle.cells.forEach((cell, i) => {
       const red = tin[i] === true;
       if (red) this.tinCount += 1;
       const m = cell.material as THREE.MeshBasicMaterial;
-      m.color.setHex(red ? TIN_COLOR : AIM_COLOR);
+      m.color.setHex(red ? TIN_COLOR : this.color);
       m.opacity = red ? 0.5 : 0.22;
     });
-    (this.aimCircle.rim.material as THREE.MeshBasicMaterial).color.setHex(this.tinCount === tin.length && tin.length > 0 ? TIN_COLOR : AIM_COLOR);
+    const allTin = this.tinCount === tin.length && tin.length > 0;
+    (this.circle.rim.material as THREE.MeshBasicMaterial).color.setHex(allTin ? TIN_COLOR : this.color);
   }
 
   private setArc(points: readonly Vec3[] | null): void {
@@ -181,9 +159,72 @@ export class CourtGuides {
     this.root.add(this.arc);
   }
 
+  dispose(): void {
+    this.setArc(null);
+    this.root.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
+    });
+    this.arcMat.dispose();
+  }
+}
+
+/**
+ * Court guides that read the sim and never change it: the pulled shot's flight (front-wall point, arc, landing circle),
+ * the last shot's flight drawn the same way in its striker's colour until the rally moves on, a floor arrow at the spot
+ * to stand while the ball comes to the viewer, and a stamina bar at the viewer's feet.
+ */
+export class CourtGuides {
+  readonly root = new THREE.Group();
+  private readonly aim = new ShotGuide(MINE_COLOR);
+  private readonly shot = new ShotGuide(THEIRS_COLOR);
+  /** Identifies the shot `shot` shows, so it is rebuilt only when a new shot is struck. */
+  private shotKey: string | null = null;
+  private readonly stand: THREE.Mesh;
+  private readonly barBack: THREE.Mesh;
+  private readonly barFill: THREE.Mesh;
+  private aimState: GuideState['aim'] = null;
+  private circle: Circle | null = null;
+  private shotServe = false;
+  private standSpot: GuideState['stand'] = null;
+  private staminaShare = 1;
+  private time = 0;
+  private readonly label: TimingLabel;
+  reduceMotion = false;
+
+  constructor() {
+    const tri = new THREE.Shape();
+    tri.moveTo(0, 0.22);
+    tri.lineTo(0.2, -0.16);
+    tri.lineTo(-0.2, -0.16);
+    tri.closePath();
+    this.stand = new THREE.Mesh(new THREE.ShapeGeometry(tri), basic(0xffffff, 0.92));
+    this.stand.rotation.x = -Math.PI / 2;
+    this.stand.visible = false;
+    this.stand.renderOrder = 4;
+
+    this.barBack = new THREE.Mesh(new THREE.PlaneGeometry(BAR_W, BAR_H), basic(0x0b1220, 0.55));
+    const fill = new THREE.PlaneGeometry(BAR_W * 0.7, BAR_H * 0.94);
+    fill.translate(0, (BAR_H * 0.94) / 2, 0);
+    this.barFill = new THREE.Mesh(fill, basic(0x3fa9ff, 0.95));
+    this.barBack.renderOrder = 5;
+    this.barFill.renderOrder = 6;
+
+    this.label = new TimingLabel();
+    this.root.add(this.label.sprite, this.shot.root, this.aim.root, this.stand, this.barBack, this.barFill);
+  }
+
+  /** The pulled shot's predicted flight; null hides it. */
+  setAim(p: AimPreview | null): void {
+    this.aimState = p && { x: p.x, z: p.z, r: p.radius };
+    this.aim.show(p);
+  }
+
   update(curr: MatchState, viewer: Side, feet: { x: number; z: number }, events: readonly SimEvent[], dt: number): void {
     this.time += dt;
-    this.updateCircle(curr, viewer, events);
+    this.updateCircle(curr, viewer);
     this.updateStand(curr, viewer);
     for (const e of events) {
       if (e.type === 'hit' && e.side === viewer && e.shot !== 'serve') this.label.show(timingOf(e.offset, e.window));
@@ -200,27 +241,20 @@ export class CourtGuides {
     (this.barFill.material as THREE.MeshBasicMaterial).color.setHex(this.staminaShare < 0.3 ? 0xff6b5a : 0x3fa9ff);
   }
 
-  /** On each hit the circle moves to the shot's true aim (the ball's coming bounce minus its scatter), sized by its spread. */
-  private updateCircle(curr: MatchState, viewer: Side, events: readonly SimEvent[]): void {
-    for (const e of events) {
-      if (e.type === 'hit') {
-        const land = predictLanding(curr.ball);
-        this.circle = land && {
-          x: land.x - (e.scatter?.dx ?? 0),
-          z: land.z - (e.scatter?.dz ?? 0),
-          r: e.spread ?? DEFAULT_RADIUS,
-          side: e.side,
-        };
-      } else if (e.type === 'floor' || e.type === 'rallyEnd') this.circle = null;
-    }
-    if (curr.phase !== 'rally') this.circle = null;
-    const c = this.circle;
-    this.incoming.visible = c !== null;
-    if (!c) return;
-    const color = c.side === viewer ? MINE_COLOR : THEIRS_COLOR;
-    this.incoming.children.forEach((m) => ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(color));
-    this.incoming.position.set(c.x, 0.016, c.z);
-    this.incoming.scale.set(c.r, 1, c.r);
+  /**
+   * On each new shot the guide rebuilds that shot's flight from the ball's strike record, which every client holds the
+   * same, and keeps it until the rally ends or the next shot replaces it.
+   */
+  private updateCircle(curr: MatchState, viewer: Side): void {
+    const striker = curr.ball.lastHitter;
+    const key = curr.phase === 'rally' && striker !== -1 ? shotKeyOf(curr) : null;
+    if (key === this.shotKey) return;
+    this.shotKey = key;
+    const p = key !== null && striker !== -1 ? strikePreview(curr.ball) : null;
+    this.circle = p && striker !== -1 ? { x: p.x, z: p.z, r: p.radius, side: striker } : null;
+    this.shotServe = curr.ball.serve;
+    this.shot.setColor(striker === viewer ? MINE_COLOR : THEIRS_COLOR);
+    this.shot.show(p);
   }
 
   /** While the viewer must play the ball next, the arrow marks where to stand for the first playable point. */
@@ -247,12 +281,22 @@ export class CourtGuides {
 
   get state(): GuideState {
     return {
-      aim: this.aimState, tin: this.tinCount, wall: this.wall.visible, arc: this.arcPoints, incoming: this.circle, stand: this.standSpot, stamina: this.staminaShare, timing: this.label.shown,
+      aim: this.aimState,
+      tin: this.aim.tinCount,
+      wall: this.aim.wallShown,
+      arc: this.aim.arcPoints,
+      incoming: this.circle,
+      shot: this.circle && { wall: this.shot.wallShown, arc: this.shot.arcPoints, tin: this.shot.tinCount, serve: this.shotServe },
+      stand: this.standSpot,
+      stamina: this.staminaShare,
+      timing: this.label.shown,
     };
   }
 
   dispose(): void {
-    this.setArc(null);
+    this.root.remove(this.aim.root, this.shot.root);
+    this.aim.dispose();
+    this.shot.dispose();
     this.root.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         o.geometry.dispose();

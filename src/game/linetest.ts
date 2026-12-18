@@ -89,6 +89,7 @@ export function stageLineTest(base: MatchState, target: LineTarget): LineTest {
     variant: null,
     loose: false,
     serveKind: null,
+    strike: null,
   };
   const state: MatchState = {
     ...base,

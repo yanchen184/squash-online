@@ -4,7 +4,7 @@ import { step } from '../sim/match';
 import { IN_DIVE, IN_LUNGE } from '../sim/input';
 import { integrateBall, type Contact } from '../sim/physics';
 import { planShot } from '../sim/shots';
-import type { MatchState, ShotType, Side, Spin, Vec3 } from '../sim/types';
+import type { Ball, MatchState, ShotType, Side, Spin, Vec3 } from '../sim/types';
 import { pullKeyBit, type PullShot } from './pull';
 import { newPress, pressTick, type PressPlan } from './press';
 import type { Spot } from './steer';
@@ -84,11 +84,15 @@ function wallPoint(c: Contact): Vec3 | null {
   }
 }
 
-/** Flight from `from` to its first bounce after the front wall, with the wall point and path samples. */
-export function flightOf(from: Vec3, v: Vec3, spin: Spin, heat: number): { landing: Spot; wall: { x: number; y: number } | null; arc: Vec3[] } | null {
+/**
+ * Flight from `from` to its first bounce after the front wall, with the wall point and path samples.
+ * The arc runs on to the `bounces`-th floor bounce; `landing` stays the first.
+ */
+export function flightOf(from: Vec3, v: Vec3, spin: Spin, heat: number, bounces = 1): { landing: Spot; wall: { x: number; y: number } | null; arc: Vec3[] } | null {
   const body = { p: { ...from }, v: { ...v }, spin: { ...spin }, heat };
   const arc: Vec3[] = [{ ...from }];
   let wall: { x: number; y: number } | null = null;
+  let landing: Spot | null = null;
   for (let i = 0; i < 400; i++) {
     for (const c of integrateBall(body)) {
       const bend = wallPoint(c);
@@ -97,12 +101,40 @@ export function flightOf(from: Vec3, v: Vec3, spin: Spin, heat: number): { landi
       else if (c.kind === 'floor') {
         if (!wall) return null;
         arc.push({ x: c.x, y: 0, z: c.z });
-        return { landing: { x: c.x, z: c.z }, wall, arc };
+        landing ??= { x: c.x, z: c.z };
+        bounces -= 1;
+        if (bounces <= 0) return { landing, wall, arc };
       }
     }
     if (i % ARC_EVERY === 0) arc.push({ ...body.p });
   }
-  return null;
+  return landing && { landing, wall, arc };
+}
+
+/** Circle radius for a shot that carries no spread (serves). */
+export const SERVE_RADIUS = 0.2;
+
+/**
+ * The last shot's flight as every client can rebuild it from the ball alone: the circle sits on the shot's aim and is
+ * sized by its spread, with the same tin cells as the striker's own preview; the wall point and the arc follow the
+ * ball's real path on to its second bounce. Serves, which carry no strike, are flown from where the ball is now.
+ */
+export function strikePreview(ball: Ball): AimPreview | null {
+  const st = ball.strike;
+  if (!st || !ball.shot || ball.shot === 'serve') {
+    const f = flightOf(ball.p, ball.v, ball.spin, ball.heat, 2);
+    return f && { ...f.landing, radius: SERVE_RADIUS, wall: f.wall, arc: f.arc, tin: [] };
+  }
+  const plan = { quality: st.quality, bits: st.bits, variant: ball.variant };
+  const sent = planShot(ball.shot, st.contact, st.offset, ball.heat, { ...plan, scatter: st.scatter });
+  const real = flightOf(st.contact, sent.v, sent.spin, ball.heat, 2);
+  if (!real) return null;
+  const aimed = planShot(ball.shot, st.contact, st.offset, ball.heat, plan);
+  const centre = landingOf(st.contact, aimed.v, aimed.spin, ball.heat) ?? real.landing;
+  return {
+    ...centre, radius: st.spread, wall: real.wall, arc: real.arc,
+    tin: tinCells(ball.shot, st.contact, plan, st.offset, ball.heat, st.spread),
+  };
 }
 
 /** Ticks a landing preview looks ahead for the contact. */

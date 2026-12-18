@@ -52,6 +52,20 @@ export interface Ball {
   /** The last shot was struck loose (sits up near the middle). */
   loose: boolean;
   serveKind: ServeKind | null;
+  /** How the last rally shot was struck; null before the first hit and on serves and feeds. */
+  strike: Strike | null;
+}
+
+/** Everything the sim used to launch a rally shot, so any client can replay its aim and flight. */
+export interface Strike {
+  readonly contact: Vec3;
+  readonly offset: number;
+  readonly quality: Quality;
+  readonly bits: number;
+  /** Landing-circle radius (m). */
+  readonly spread: number;
+  /** Where inside the landing circle the shot was sent. */
+  readonly scatter: { readonly dx: number; readonly dz: number };
 }
 
 export interface Spin {
