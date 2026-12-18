@@ -13,10 +13,10 @@ export function playPose(portrait: boolean, camX: number): CameraPose {
   };
 }
 
-/** 開場鏡頭：站在前場往後牆看，看得到玻璃後的看台 */
+/** 開場鏡頭：在後牆後方高處俯看整個球場 */
 export const ESTABLISH_POSE: CameraPose = {
-  position: { x: CENTER_X + 1.2, y: 2.6, z: 1.4 },
-  target: { x: CENTER_X, y: 1.6, z: COURT_L + 1.5 },
+  position: { x: CENTER_X, y: 9.5, z: COURT_L + 6.5 },
+  target: { x: CENTER_X, y: 0, z: COURT_L * 0.45 },
 };
 
 /** 開場鏡頭總長（秒）與停在開場位置的秒數 */

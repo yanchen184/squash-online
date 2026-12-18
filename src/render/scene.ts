@@ -572,7 +572,7 @@ export class CourtScene {
     this.camera.updateProjectionMatrix();
   }
 
-  /** 開場鏡頭：從前場往後牆看（看得到看台觀眾），再移到比賽鏡頭；減少動態時不播 */
+  /** 開場鏡頭：從後牆後方高處俯看整個球場，再推進到比賽鏡頭；減少動態時不播 */
   establish(): void {
     this.establishT = this.reduceMotion ? null : 0;
   }

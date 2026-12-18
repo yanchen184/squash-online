@@ -50,9 +50,8 @@ describe('素材檔與幀表一致', () => {
     }
   });
 
-  it('球場貼圖、觀眾、特效圖集的尺寸與大小相符', () => {
+  it('球場貼圖與特效圖集的尺寸與大小相符', () => {
     for (const tex of Object.values(court.textures)) expectMatches(tex.file, tex.width, tex.height, tex.bytes);
-    for (const sheet of court.crowd) expectMatches(sheet.file, sheet.width, sheet.height, sheet.bytes);
     expectMatches(court.fx.file, court.fx.width, court.fx.height, court.fx.bytes);
   });
 });

@@ -31,28 +31,6 @@
    "bytes": 118338
   }
  },
- "crowd": [
-  {
-   "file": "court/crowd-a.webp",
-   "cellWidth": 192,
-   "cellHeight": 128,
-   "cols": 4,
-   "rows": 4,
-   "width": 768,
-   "height": 512,
-   "bytes": 103658
-  },
-  {
-   "file": "court/crowd-b.webp",
-   "cellWidth": 192,
-   "cellHeight": 128,
-   "cols": 4,
-   "rows": 4,
-   "width": 768,
-   "height": 512,
-   "bytes": 119602
-  }
- ],
  "fx": {
   "file": "court/fx.webp",
   "cellWidth": 128,

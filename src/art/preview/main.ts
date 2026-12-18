@@ -249,7 +249,7 @@ async function main(): Promise<void> {
         drawInspector(canvas('frameView'), canvas('strip'), s.texture.image as HTMLCanvasElement, PLAYER_TABLES[view.player], selection),
       );
     }
-    hud.textContent = `${court?.theme.label ?? ''} · 觀眾 ${court?.crowd.count ?? 0} · 粒子 ${court?.particles.count ?? 0} · 牆痕 ${court?.wallMarks.count ?? 0}${view.reduced ? ' · 減少動態' : ''}`;
+    hud.textContent = `${court?.theme.label ?? ''} · 粒子 ${court?.particles.count ?? 0} · 牆痕 ${court?.wallMarks.count ?? 0}${view.reduced ? ' · 減少動態' : ''}`;
 
     if (Math.floor(sceneTime) !== lastAssetRefresh) {
       lastAssetRefresh = Math.floor(sceneTime);
