@@ -188,11 +188,14 @@ if (weatherParam === 'random' || isWeather(weatherParam)) settings = { ...settin
 function applySettings(next: Settings): void {
   settings = next;
   scene.reduceMotion = next.reduceMotion;
+  scene.autoCamera = next.autoCamera;
   sfx.setVolume(next.volume, next.sfx, next.music);
   $<HTMLInputElement>('#set-volume').value = String(Math.round(next.volume * 100));
   $<HTMLInputElement>('#set-sfx').checked = next.sfx;
   $<HTMLInputElement>('#set-music').checked = next.music;
   $<HTMLInputElement>('#set-motion').checked = next.reduceMotion;
+  $<HTMLInputElement>('#set-camera').checked = next.autoCamera;
+  $<HTMLInputElement>('#pause-camera').checked = next.autoCamera;
   $<HTMLSelectElement>('#set-court').value = next.court;
   $<HTMLSelectElement>('#set-weather').value = next.weather;
   $<HTMLSelectElement>('#set-controls').value = next.controls;
@@ -529,6 +532,9 @@ $<HTMLInputElement>('#set-music').addEventListener('change', (e) => {
   applySettings({ ...settings, music: (e.target as HTMLInputElement).checked });
 });
 $<HTMLInputElement>('#set-motion').addEventListener('change', (e) => applySettings({ ...settings, reduceMotion: (e.target as HTMLInputElement).checked }));
+for (const id of ['#set-camera', '#pause-camera']) {
+  $<HTMLInputElement>(id).addEventListener('change', (e) => applySettings({ ...settings, autoCamera: (e.target as HTMLInputElement).checked }));
+}
 $<HTMLSelectElement>('#set-weather').addEventListener('change', (e) => {
   const v = (e.target as HTMLSelectElement).value;
   if (v === 'random' || isWeather(v)) applySettings({ ...settings, weather: v });
@@ -588,6 +594,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   pullLog: () => pullLog.all(),
   pullLogJson: () => pullLog.toJson(),
   screenOf: (x: number, z: number, y = 0) => scene.screenOf(x, z, y),
+  camera: () => scene.zoomState,
   showAim: (p: AimPreview | null) => scene.setAimTarget(p),
   view: () => {
     const v = simpleView();

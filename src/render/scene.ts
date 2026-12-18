@@ -19,6 +19,7 @@ import type { WeatherId } from '../game/weather';
 import { WeatherLayer } from './weather';
 import { SweatLayer } from './sweat';
 import { ESTABLISH_POSE, ESTABLISH_SECONDS, establishBlend, playPose } from './camera';
+import { aimOffset, desiredZoom, type FrameScene, fitZoom, fovFor, framePoints, type ZoomKick, ZoomRig, type ZoomTuning, zoomTuning } from './autoCamera';
 import { type LastHit, motionOf, STROKES, strokeOf } from './motion';
 import { DEFAULT_CHARACTER, styleOf } from '../game/characters';
 import { facingFromAngle } from './spritePlayer';
@@ -123,6 +124,18 @@ export function incomingOf(s: MatchState, side: Side): number {
   return Math.max(0, Math.min(1, 1 - (d - REACH) / 1.8));
 }
 
+/** 視線偏移的跟隨速度（每秒） */
+const AIM_FOLLOW = 2.5;
+
+/** sim 事件對應的強調拉近：殺球／高壓最明顯、飛撲救球、得分、自己擊球 */
+function kickOf(e: SimEvent, curr: MatchState, viewer: Side): ZoomKick | null {
+  if (e.type === 'rallyEnd') return 'point';
+  if (e.type !== 'hit' || e.shot === 'serve') return null;
+  if (STROKES[strokeOf(curr.players[e.side].key, e)].heavy && e.quality !== 'loose') return 'kill';
+  if (e.reach === 'dive') return 'save';
+  return e.side === viewer ? 'hit' : null;
+}
+
 /** The 3D view of a match. Reads states only; never changes them. */
 export class CourtScene {
   readonly renderer: THREE.WebGLRenderer;
@@ -138,6 +151,12 @@ export class CourtScene {
   private shakeT = 0;
   /** When true, camera shake is off. */
   reduceMotion = false;
+  /** 自動鏡頭（拉近拉遠）；只影響畫面 */
+  autoCamera = true;
+  private readonly zoomRig = new ZoomRig();
+  private baseFov = 50;
+  /** 平順後的視線偏移（m） */
+  private readonly aim = { dy: 0, dz: 0 };
   private readonly resolution: AdaptiveResolution;
   private size = { w: 1, h: 1 };
   private bottomInset = 0;
@@ -371,7 +390,8 @@ export class CourtScene {
     const framed = Math.max(1, h - this.bottomInset);
     const aspect = w / framed;
     this.camera.aspect = aspect;
-    this.camera.fov = aspect >= 1.2 ? 50 : Math.min(82, 50 * (1.2 / aspect) ** 0.75);
+    this.baseFov = aspect >= 1.2 ? 50 : Math.min(82, 50 * (1.2 / aspect) ** 0.75);
+    this.camera.fov = fovFor(this.baseFov, this.zoomRig.zoom);
     if (this.bottomInset > 0) this.camera.setViewOffset(w, framed, 0, 0, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
@@ -397,6 +417,8 @@ export class CourtScene {
         const pl = curr.players[e.side];
         this.lastHit[e.side] = { stroke: strokeOf(pl.key, e), quality: e.quality, offset: e.offset, reach: e.reach, age: 0 };
       }
+      const kick = kickOf(e, curr, viewer);
+      if (kick) this.zoomRig.kick(kick);
     }
     for (const side of [0, 1] as const) {
       const a = prev.players[side];
@@ -504,10 +526,50 @@ export class CourtScene {
       this.camera.position.y += Math.cos(this.shakeT * 2.3) * this.shakeAmp * 0.6;
     }
     this.shakeAmp *= Math.exp(-dt * 14);
-    this.camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+    const tuning = zoomTuning({ enabled: this.autoCamera, reduced: this.reduceMotion, portrait });
+    const framing = this.framing(curr, viewer, ballVisible);
+    const goal = aimOffset(framing);
+    const follow = Math.min(1, dt * AIM_FOLLOW);
+    this.aim.dy += (goal.dy * tuning.pan - this.aim.dy) * follow;
+    this.aim.dz += (goal.dz * tuning.pan - this.aim.dz) * follow;
+    const target = { x: pose.target.x, y: pose.target.y + this.aim.dy, z: pose.target.z + this.aim.dz };
+    this.camera.lookAt(target.x, target.y, target.z);
     this.camera.updateMatrixWorld();
-    this.frameShot(pose.target, dt);
+    this.autoZoom(framing, tuning, dt);
+    this.frameShot(target, dt);
     this.renderer.render(this.scene, this.shotCamera);
+  }
+
+  /** 自動鏡頭目前的縮放與強調拉近（給 e2e 讀） */
+  get zoomState(): { zoom: number; kick: ZoomKick | null; on: boolean } {
+    return { zoom: this.zoomRig.zoom, kick: this.zoomRig.kicking, on: this.autoCamera };
+  }
+
+  private framing(curr: MatchState, viewer: Side, ballVisible: boolean): FrameScene {
+    const other = viewer === 0 ? 1 : 0;
+    return {
+      me: { x: this.shown.x[viewer]!, z: this.shown.z[viewer]! },
+      them: curr.players[other].active ? { x: this.shown.x[other]!, z: this.shown.z[other]! } : null,
+      ball: ballVisible ? { x: this.ball.position.x, y: this.ball.position.y, z: this.ball.position.z } : null,
+      courtW: COURT_W,
+      courtL: COURT_L,
+      frontOut: FRONT_OUT,
+    };
+  }
+
+  /** 構圖縮放夾在「所有取景點看得到」之內，平順套到比賽鏡頭的視角；點擊與 screenOf 用同一支鏡頭 */
+  private autoZoom(framing: FrameScene, tuning: ZoomTuning, dt: number): void {
+    let frame = 1;
+    let tight = 1;
+    if (this.autoCamera) {
+      const points = framePoints(framing);
+      const box = { bottom: -1 + (2 * this.bottomInset) / Math.max(1, this.size.h) };
+      frame = Math.min(desiredZoom(framing, tuning), fitZoom(this.camera, this.baseFov, points, box, tuning.min, tuning.max));
+      tight = fitZoom(this.camera, this.baseFov, points, box, tuning.min, tuning.max * 1.2, 0.25);
+    }
+    const zoom = this.zoomRig.update(dt, frame, tight, tuning);
+    this.camera.fov = fovFor(this.baseFov, zoom);
+    this.camera.updateProjectionMatrix();
   }
 
   /** 開場鏡頭：從前場往後牆看（看得到看台觀眾），再移到比賽鏡頭；減少動態時不播 */
