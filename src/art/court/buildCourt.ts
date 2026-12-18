@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { COURT_ASSETS, type LoadedImage } from '../assets';
-import { Crowd } from './crowd';
+import { Crowd, STAND, standRow } from './crowd';
 import { COURT } from './dimensions';
 import { BallTrail, CameraShake, type FxAtlas, Particles, WallMarks } from './fx';
+import { Photographers } from './photographers';
 import { COURT_THEMES, type CourtTheme, type CourtThemeId } from './themes';
 import { loadTexture } from './textures';
 
@@ -116,8 +117,56 @@ function addWalls(group: THREE.Group, backWall: THREE.Group, theme: CourtTheme, 
       rail.position.copy(wall.pos).setY(wall.h);
       rail.rotation.y = wall.rotY;
       parent.add(rail);
+      addGlints(mesh);
     }
     if (wall.key === 'back') addBackPosts(backWall, wall.h, frame);
+  }
+}
+
+/** 玻璃面上幾道斜向淡反光，只放在上半部 */
+function addGlints(glass: THREE.Mesh): void {
+  const params = (glass.geometry as THREE.PlaneGeometry).parameters;
+  const material = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.04,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  [
+    { u: -0.3, width: 0.1 },
+    { u: -0.22, width: 0.03 },
+    { u: 0.28, width: 0.07 },
+  ].forEach(({ u, width }) => {
+    const glint = new THREE.Mesh(new THREE.PlaneGeometry(width, params.height * 0.45), material);
+    glint.name = 'glass-glint';
+    glint.position.set(u * params.width, params.height * 0.22, 0.003);
+    glint.rotation.z = 0.5;
+    glint.renderOrder = 3;
+    glass.add(glint);
+  });
+}
+
+/** 後牆後方的階梯看台：每排一階，兩側擋板 */
+function addStands(group: THREE.Group, theme: CourtTheme): void {
+  const step = new THREE.MeshStandardMaterial({ color: theme.standColor, roughness: 0.9 });
+  const edge = new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.standColor).multiplyScalar(0.6), roughness: 0.9 });
+  const width = W + STAND.OVERHANG * 2;
+  for (let row = 0; row < theme.standRows; row += 1) {
+    const { z, y } = standRow(row);
+    const block = new THREE.Mesh(new THREE.BoxGeometry(width, y, STAND.DEPTH), row % 2 ? edge : step);
+    block.name = 'stand-step';
+    block.position.set(0, y / 2, z);
+    group.add(block);
+  }
+  const depth = theme.standRows * STAND.DEPTH;
+  const height = standRow(theme.standRows - 1).y + 0.4;
+  for (const side of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.12, height, depth), edge);
+    cheek.position.set(side * (width / 2 + 0.06), height / 2, L + STAND.FIRST_GAP - STAND.DEPTH / 2 + depth / 2);
+    group.add(cheek);
   }
 }
 
@@ -138,6 +187,7 @@ async function addBackdrop(group: THREE.Group, theme: CourtTheme): Promise<Loade
     { w: 30, pos: new THREE.Vector3(0, 6, -6), rotY: 0 },
     { w: 26, pos: new THREE.Vector3(-HALF - 6.5, 6, L / 2), rotY: Math.PI / 2 },
     { w: 26, pos: new THREE.Vector3(HALF + 6.5, 6, L / 2), rotY: -Math.PI / 2 },
+    { w: 30, pos: new THREE.Vector3(0, 6, L + 8), rotY: Math.PI },
   ];
   for (const p of placements) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.w / 1.5), material);
@@ -269,15 +319,17 @@ export async function buildCourt(themeId: CourtThemeId): Promise<CourtScene> {
   if (theme.pendantLamps) animators.push(addPendantLamps(group));
   if (theme.beams) animators.push(addBeams(group));
 
+  addStands(group, theme);
   const crowd = new Crowd(
     crowdSheets.map((c) => ({ sheet: c.sheet, texture: c.texture })),
-    theme.crowdRows,
+    theme.standRows,
   );
+  const photographers = new Photographers();
   const wallMarks = new WallMarks(fx.atlas);
   const particles = new Particles(fx.atlas);
   const trail = new BallTrail(fx.atlas);
   const shake = new CameraShake();
-  group.add(crowd.group, wallMarks.group, particles.group, trail.group);
+  group.add(crowd.group, photographers.group, wallMarks.group, particles.group, trail.group);
 
   return {
     theme,
@@ -292,6 +344,7 @@ export async function buildCourt(themeId: CourtThemeId): Promise<CourtScene> {
     update(time, dt) {
       animators.forEach((animate) => animate(time));
       crowd.update(time, dt);
+      photographers.update(time, crowd.excitementLevel);
       wallMarks.update(dt);
       particles.update(dt);
     },

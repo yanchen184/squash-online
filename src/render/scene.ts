@@ -18,6 +18,7 @@ import type { EffectName } from '../effects/catalog';
 import type { WeatherId } from '../game/weather';
 import { WeatherLayer } from './weather';
 import { SweatLayer } from './sweat';
+import { ESTABLISH_POSE, ESTABLISH_SECONDS, establishBlend, playPose } from './camera';
 import { type LastHit, motionOf, STROKES, strokeOf } from './motion';
 import { DEFAULT_CHARACTER, styleOf } from '../game/characters';
 import { facingFromAngle } from './spritePlayer';
@@ -155,6 +156,10 @@ export class CourtScene {
   private readonly marks: { obj: THREE.Group; life: number }[] = [];
   private palette: Palette;
   private camX = CENTER_X;
+  /** 實際拿來畫的鏡頭；平時等於比賽鏡頭，開場時從前場往後牆的鏡頭移過來。點擊與投影一律用比賽鏡頭。 */
+  private readonly shotCamera = new THREE.PerspectiveCamera();
+  /** 開場鏡頭已經過的秒數；null 表示沒有開場鏡頭 */
+  private establishT: number | null = null;
   private readonly shown = { x: [0, 0], z: [0, 0] };
   private readonly art = new ArtCourtLayer();
   private readonly ballWorld = new THREE.Vector3();
@@ -491,15 +496,45 @@ export class CourtScene {
     const px = this.shown.x[viewer]!;
     this.camX += (CENTER_X + (px - CENTER_X) * 0.45 - this.camX) * Math.min(1, dt * 4);
     const portrait = this.camera.aspect < 1.2;
-    this.camera.position.set(this.camX, portrait ? 6.2 : 5.1, COURT_L + (portrait ? 4.6 : 3.9));
+    const pose = playPose(portrait, this.camX);
+    this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
     if (this.shakeAmp > 0.001 && !this.reduceMotion) {
       this.shakeT += dt * 60;
       this.camera.position.x += Math.sin(this.shakeT * 1.7) * this.shakeAmp;
       this.camera.position.y += Math.cos(this.shakeT * 2.3) * this.shakeAmp * 0.6;
     }
     this.shakeAmp *= Math.exp(-dt * 14);
-    this.camera.lookAt(CENTER_X + (this.camX - CENTER_X) * 0.5, 0.9, portrait ? 3.6 : 3.2);
-    this.renderer.render(this.scene, this.camera);
+    this.camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+    this.camera.updateMatrixWorld();
+    this.frameShot(pose.target, dt);
+    this.renderer.render(this.scene, this.shotCamera);
+  }
+
+  /** 開場鏡頭：從前場往後牆看（看得到看台觀眾），再移到比賽鏡頭；減少動態時不播 */
+  establish(): void {
+    this.establishT = this.reduceMotion ? null : 0;
+  }
+
+  /** 開場鏡頭是否還在播（給 e2e 讀） */
+  get establishing(): boolean {
+    return this.establishT !== null;
+  }
+
+  private frameShot(target: { x: number; y: number; z: number }, dt: number): void {
+    this.shotCamera.copy(this.camera);
+    if (this.establishT === null) return;
+    const k = establishBlend(this.establishT);
+    const from = ESTABLISH_POSE;
+    const mix = (a: number, b: number): number => a + (b - a) * k;
+    this.shotCamera.position.set(
+      mix(from.position.x, this.camera.position.x),
+      mix(from.position.y, this.camera.position.y),
+      mix(from.position.z, this.camera.position.z),
+    );
+    this.shotCamera.lookAt(mix(from.target.x, target.x), mix(from.target.y, target.y), mix(from.target.z, target.z));
+    this.shotCamera.updateMatrixWorld();
+    this.establishT += dt;
+    if (this.establishT >= ESTABLISH_SECONDS) this.establishT = null;
   }
 
   /** sim 事件對應的 PixelFX 特效：球拍、前牆、側牆、擦邊（nick）、tin、出界各一種 */

@@ -29,6 +29,15 @@
 - **WHEN** 開始一場比賽且美術素材載入完成
 - **THEN** `window.__wallrallyArt.ready` 為 true，畫面顯示所選球場的背景與觀眾
 
+### Requirement: 開場鏡頭
+
+單機比賽（`match`）與連線對戰（`online`）開始時 SHALL 播一段開場鏡頭（`src/render/camera.ts`）：鏡頭先在前場看向後牆玻璃與看台觀眾，停 0.9 秒（`ESTABLISH_HOLD`），再以 smoothstep 緩動到比賽鏡頭，總長 2.6 秒（`ESTABLISH_SECONDS`）。開場鏡頭只用於畫面輸出（`shotCamera`）；點擊判定、`screenOf` 與 e2e 一律使用比賽鏡頭。系統設定減少動態效果（reduceMotion）時 SHALL 略過開場鏡頭。`window.__wallrally.establishing()` 回報開場鏡頭是否進行中。
+
+#### Scenario: 開場看到後牆觀眾
+
+- **WHEN** 進入單機比賽
+- **THEN** `establishing()` 為 true 期間，畫面看得到後牆玻璃與後方看台上的觀眾；結束後回到比賽鏡頭
+
 ### Requirement: 擊球與撞牆特效
 
 畫面 SHALL 依模擬事件播放特效：擊球出現火花（撲救、弓步或強力抽球用大火花，並揚起塵土）；球撞牆留下會淡出的牆痕，速度大於 9 m/s 時加火花；落地揚起塵土；球帶殘影拖尾，換回合或瞬移時清除拖尾。
