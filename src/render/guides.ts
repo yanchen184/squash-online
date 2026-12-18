@@ -7,8 +7,13 @@ import type { MatchState, Side, SimEvent, Vec3 } from '../sim/types';
 import { timingOf, TIMING_TEXT, type Timing } from '../game/feel';
 import { strikePreview, TIN_RINGS, TIN_SECTORS, type AimPreview } from '../game/aim';
 
-const MINE_COLOR = 0x40e0ff;
-const THEIRS_COLOR = 0xff6a13;
+/** Colours of one side's shot guide: wall point and circle (`mark`), flight arc (`arc`). */
+interface Palette {
+  readonly mark: number;
+  readonly arc: number;
+}
+const MINE: Palette = { mark: 0x40e0ff, arc: 0xffffff };
+const THEIRS: Palette = { mark: 0xff6a13, arc: 0xff6a13 };
 const TIN_COLOR = 0xff3b3b;
 /** Same shot as far as the guides care: its number in the rally, striker and strike. */
 function shotKeyOf(s: MatchState): string {
@@ -45,7 +50,16 @@ export interface GuideState {
   /** Landing circle of the last shot in play, coloured by its striker. */
   readonly incoming: Circle | null;
   /** The last shot's own wall point, arc samples and tin cells, drawn with the same parts as `aim`. */
-  readonly shot: { readonly wall: boolean; readonly arc: number; readonly tin: number; readonly serve: boolean } | null;
+  readonly shot: {
+    readonly wall: boolean;
+    readonly arc: number;
+    readonly tin: number;
+    readonly serve: boolean;
+    /** Wall point and circle colour as `#rrggbb`. */
+    readonly mark: string;
+    /** Arc colour as `#rrggbb`. */
+    readonly arcColor: string;
+  } | null;
   readonly stand: { readonly x: number; readonly z: number } | null;
   readonly stamina: number;
   /** Timing word shown beside the viewer after their last hit, null when hidden. */
@@ -82,17 +96,18 @@ class ShotGuide {
   readonly root = new THREE.Group();
   private readonly circle: ReturnType<typeof cellCircle>;
   private readonly wall: THREE.Mesh;
-  private readonly arcMat = basic(0xffffff, 0.45);
+  private readonly arcMat: THREE.MeshBasicMaterial;
   private arc: THREE.Mesh | null = null;
-  private color: number;
+  private palette: Palette;
   private lastTin: readonly boolean[] = [];
   tinCount = 0;
   arcPoints = 0;
 
-  constructor(color: number) {
-    this.color = color;
-    this.circle = cellCircle(color);
-    this.wall = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.15, 28), basic(color, 0.95));
+  constructor(palette: Palette) {
+    this.palette = palette;
+    this.arcMat = basic(palette.arc, 0.45);
+    this.circle = cellCircle(palette.mark);
+    this.wall = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.15, 28), basic(palette.mark, 0.95));
     this.wall.visible = false;
     this.wall.renderOrder = 4;
     this.root.add(this.circle.group, this.wall);
@@ -102,11 +117,16 @@ class ShotGuide {
     return this.wall.visible;
   }
 
+  get colors(): { readonly mark: string; readonly arcColor: string } {
+    return { mark: `#${this.palette.mark.toString(16).padStart(6, '0')}`, arcColor: `#${this.arcMat.color.getHexString()}` };
+  }
+
   /** Recolours the guide; tin cells stay red. */
-  setColor(color: number): void {
-    if (color === this.color) return;
-    this.color = color;
-    (this.wall.material as THREE.MeshBasicMaterial).color.setHex(color);
+  setPalette(palette: Palette): void {
+    if (palette === this.palette) return;
+    this.palette = palette;
+    (this.wall.material as THREE.MeshBasicMaterial).color.setHex(palette.mark);
+    this.arcMat.color.setHex(palette.arc);
     this.paintTin(this.lastTin);
   }
 
@@ -132,11 +152,11 @@ class ShotGuide {
       const red = tin[i] === true;
       if (red) this.tinCount += 1;
       const m = cell.material as THREE.MeshBasicMaterial;
-      m.color.setHex(red ? TIN_COLOR : this.color);
+      m.color.setHex(red ? TIN_COLOR : this.palette.mark);
       m.opacity = red ? 0.5 : 0.22;
     });
     const allTin = this.tinCount === tin.length && tin.length > 0;
-    (this.circle.rim.material as THREE.MeshBasicMaterial).color.setHex(allTin ? TIN_COLOR : this.color);
+    (this.circle.rim.material as THREE.MeshBasicMaterial).color.setHex(allTin ? TIN_COLOR : this.palette.mark);
   }
 
   private setArc(points: readonly Vec3[] | null): void {
@@ -178,8 +198,8 @@ class ShotGuide {
  */
 export class CourtGuides {
   readonly root = new THREE.Group();
-  private readonly aim = new ShotGuide(MINE_COLOR);
-  private readonly shot = new ShotGuide(THEIRS_COLOR);
+  private readonly aim = new ShotGuide(MINE);
+  private readonly shot = new ShotGuide(THEIRS);
   /** Identifies the shot `shot` shows, so it is rebuilt only when a new shot is struck. */
   private shotKey: string | null = null;
   private readonly stand: THREE.Mesh;
@@ -253,7 +273,7 @@ export class CourtGuides {
     const p = key !== null && striker !== -1 ? strikePreview(curr.ball) : null;
     this.circle = p && striker !== -1 ? { x: p.x, z: p.z, r: p.radius, side: striker } : null;
     this.shotServe = curr.ball.serve;
-    this.shot.setColor(striker === viewer ? MINE_COLOR : THEIRS_COLOR);
+    this.shot.setPalette(striker === viewer ? MINE : THEIRS);
     this.shot.show(p);
   }
 
@@ -286,7 +306,7 @@ export class CourtGuides {
       wall: this.aim.wallShown,
       arc: this.aim.arcPoints,
       incoming: this.circle,
-      shot: this.circle && { wall: this.shot.wallShown, arc: this.shot.arcPoints, tin: this.shot.tinCount, serve: this.shotServe },
+      shot: this.circle && { wall: this.shot.wallShown, arc: this.shot.arcPoints, tin: this.shot.tinCount, serve: this.shotServe, ...this.shot.colors },
       stand: this.standSpot,
       stamina: this.staminaShare,
       timing: this.label.shown,

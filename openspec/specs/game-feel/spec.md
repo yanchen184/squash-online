@@ -17,14 +17,14 @@
 
 ### Requirement: 擊出的球顯示前牆點、落點圈與弧線
 
-回合中每一拍擊出後，畫面 SHALL 用同一組畫法（`ShotGuide`，`src/render/guides.ts`）畫出這一拍的前牆接觸點、第一次落地的落點圈與飛行弧線，觀看者自己的球為青色（`0x40e0ff`），對手的球為橘色（`0xff6a13`），大小規則相同。落點圈圓心為瞄準落點、半徑等於擊球當下的準度圈半徑（`ball.strike.spread`）並標出 tin 格；前牆點與弧線照實際送出的球路（含落點偏移）算，弧線畫到第二次落地（`strikePreview`，`src/game/aim.ts`）。發球的圈固定半徑 0.2 m（`SERVE_RADIUS`）。畫面在球第二次落地、回合結束或下一拍擊出時更新或移除。
+回合中每一拍擊出後，畫面 SHALL 用同一組畫法（`ShotGuide`，`src/render/guides.ts`）畫出這一拍的前牆接觸點、第一次落地的落點圈與飛行弧線，觀看者自己的球前牆點與落點圈為青色（`0x40e0ff`）、弧線白色，對手的球前牆點、落點圈與弧線都是橘色（`0xff6a13`），大小規則相同。落點圈圓心為瞄準落點、半徑等於擊球當下的準度圈半徑（`ball.strike.spread`）並標出 tin 格；前牆點與弧線照實際送出的球路（含落點偏移）算，弧線畫到第二次落地（`strikePreview`，`src/game/aim.ts`）。發球的圈固定半徑 0.2 m（`SERVE_RADIUS`）。畫面在球第二次落地、回合結束或下一拍擊出時更新或移除。
 
 導引只從模擬狀態算（`ball.strike` 記下擊球點、偏移、品質、按鍵、準度圈半徑與散布），不用 `Math.random`，所以線上兩端由同一份狀態畫出同樣的對手落點，回滾修正後也一樣。
 
 #### Scenario: 對手擊球
 
 - **WHEN** 對手擊出非發球的一拍
-- **THEN** 畫面出現橘色前牆點、橘色落點圈與橘色弧線，`guides().shot` 的 `wall` 非空、`tin` 有 32 格（`e2e/guides.spec.ts`）
+- **THEN** 畫面出現橘色前牆點、橘色落點圈與橘色弧線，`guides().shot` 的 `wall` 為真、`mark` 與 `arcColor` 都是 `#ff6a13`；自己擊出時為 `#40e0ff` 與 `#ffffff`（`e2e/guides.spec.ts`）
 
 #### Scenario: 落點落在圈內
 

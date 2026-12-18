@@ -18,7 +18,7 @@ interface Guides {
   wall: boolean;
   arc: number;
   incoming: { x: number; z: number; r: number; side: number } | null;
-  shot: { wall: boolean; arc: number; tin: number; serve: boolean } | null;
+  shot: { wall: boolean; arc: number; tin: number; serve: boolean; mark: string; arcColor: string } | null;
   stand: { x: number; z: number } | null;
   stamina: number;
 }
@@ -243,9 +243,13 @@ test.describe('portrait 390×844 court guides', () => {
         expect(g.incoming.r).toBeGreaterThan(0);
         expect(g.shot.tin).toBeGreaterThanOrEqual(0);
         if (!theirs && g.incoming.side !== v.me) {
+          expect(g.shot.mark).toBe('#ff6a13');
+          expect(g.shot.arcColor).toBe('#ff6a13');
           await page.screenshot({ path: 'docs/images/guides-opponent.png' });
           theirs = true;
         } else if (!mine && g.incoming.side === v.me) {
+          expect(g.shot.mark).toBe('#40e0ff');
+          expect(g.shot.arcColor).toBe('#ffffff');
           await page.screenshot({ path: 'docs/images/guides-mine.png' });
           mine = true;
         }
