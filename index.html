@@ -46,6 +46,7 @@
 
   <div id="weather-tag" class="weather-tag" data-testid="weather" role="status" hidden></div>
   <div id="callcard" class="callcard" data-testid="call" role="status" hidden><strong id="call-title"></strong><span id="call-detail"></span></div>
+  <div id="shotcall" class="shotcall" data-testid="shotcall" aria-hidden="true" hidden></div>
   <div id="timing" class="timing" data-testid="timing" aria-hidden="true" hidden>
     <svg class="ring" viewBox="0 0 120 70" width="132" height="77">
       <path class="track" d="M 12 60 A 48 48 0 0 1 108 60" />
@@ -99,8 +100,8 @@
       <li><b>點地板</b>：跑到點的位置，藍圈標出目的地；再點一次就換地方</li>
       <li><b>按住往外拉、放開</b>：擊球，像彈弓。拉的時候會出現箭頭預覽</li>
       <li><b>往哪拉</b>：球往哪飛。往上＝直打前牆，斜拉＝打直線或斜線，往左右橫拉＝打側牆反角，往自己身後拉＝打後牆再上前牆（後牆球，偏左偏右決定落在前牆哪一側）</li>
-      <li><b>拉越快</b>：球越快（箭頭藍→黃→紅）。輕輕慢拉短球、快速短拉殺球</li>
-      <li><b>拉越遠</b>：球越高（過第二圈虛線＝高球）</li>
+      <li><b>拉越快</b>：球越快（箭頭藍→黃→紅）；<b>拉越遠</b>：球越高</li>
+      <li><b>短球</b>：短短輕拉、停一下再放；<b>高球</b>：拉長、慢慢放；<b>殺球</b>：拉長、快甩放開；其他＝抽球</li>
       <li>放開的時機決定擊球品質，看時機圈；球太遠時會自動弓步、飛撲</li>
       <li>設定裡可切換「進階」：搖桿加 8 顆鍵</li>
     </ul>
@@ -175,6 +176,11 @@
 
   <section id="pause" class="sheet" data-testid="pause" hidden>
     <h2>暫停</h2>
+    <ul class="gesture-card" data-testid="gesture-card" data-scheme="touch" data-controls="simple">
+      <li><b>短球</b>短短輕拉、停一下再放</li>
+      <li><b>殺球</b>拉長、快甩放開</li>
+      <li><b>高球</b>拉長、慢慢放</li>
+    </ul>
     <button class="primary" type="button" id="resume">繼續</button>
     <label class="row"><span>自動鏡頭</span><input id="pause-camera" type="checkbox" role="switch" /></label>
     <button type="button" id="restart">重新開始</button>

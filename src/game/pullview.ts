@@ -1,7 +1,7 @@
-import { PULL_LONG, PULL_SHORT, pullLabel, type PullShot } from './pull';
+import { pullLabel, type PullPace, type PullShot } from './pull';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const POWER_COLORS = ['#5ab4ff', '#ffd23f', '#ff5a4f'] as const;
+const PACE_COLORS: Record<PullPace, string> = { slow: '#5ab4ff', mid: '#ffd23f', fast: '#ff5a4f' };
 /** Trail width (px) at the finger and at its tail. */
 const TRAIL_HEAD = 16;
 const TRAIL_TAIL = 1.5;
@@ -31,18 +31,17 @@ function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
   return node;
 }
 
-/** Colour of the arrow for a pull's power: blue slow, amber medium, red fast. */
-export function powerColor(power: number): string {
-  return POWER_COLORS[power < 0.45 ? 0 : power < 0.8 ? 1 : 2];
+/** Colour of the arrow for the pace the shot plays: blue slow, amber medium, red fast. */
+export function paceColor(shot: PullShot): string {
+  return PACE_COLORS[shot.pace];
 }
 
 /**
  * The slingshot preview drawn while a finger pulls: an arrow from the press point in the pull direction,
- * dashed rings marking the low/mid/high lengths, a small arc whose height follows the pull length, and a label.
+ * the finger trail, a small arc whose height follows the pull length, and a label.
  */
 export class PullView {
   private readonly root: SVGGElement;
-  private readonly zones: SVGCircleElement[];
   private readonly shaft: SVGLineElement;
   private readonly head: SVGPathElement;
   private readonly arc: SVGPathElement;
@@ -52,13 +51,12 @@ export class PullView {
 
   constructor(private readonly svg: SVGSVGElement) {
     this.root = el('g', { class: 'pull-root' });
-    this.zones = [PULL_SHORT, PULL_LONG, 1].map((_, i) => el('circle', { class: `pull-zone pull-zone-${i}` }));
     this.shaft = el('line', { class: 'pull-shaft' });
     this.head = el('path', { class: 'pull-head' });
     this.arc = el('path', { class: 'pull-arc' });
     this.label = el('text', { class: 'pull-label' });
     this.trail = el('path', { class: 'pull-trail', 'data-testid': 'pull-trail' });
-    this.root.append(this.trail, ...this.zones, this.shaft, this.head, this.arc, this.label);
+    this.root.append(this.trail, this.shaft, this.head, this.arc, this.label);
     this.svg.append(this.root);
     this.svg.dataset.active = 'false';
   }
@@ -67,19 +65,13 @@ export class PullView {
   show(x0: number, y0: number, dx: number, dy: number, radius: number, shot: PullShot, path: readonly { x: number; y: number }[] = []): void {
     window.clearTimeout(this.hideTimer);
     this.trail.setAttribute('d', taperedPath(path));
-    const shares = [PULL_SHORT, PULL_LONG, 1];
-    this.zones.forEach((c, i) => {
-      c.setAttribute('cx', String(x0));
-      c.setAttribute('cy', String(y0));
-      c.setAttribute('r', String(radius * shares[i]!));
-    });
     const len = Math.hypot(dx, dy) || 1;
     const shown = Math.min(len, radius);
     const ux = dx / len;
     const uy = dy / len;
     const tipX = x0 + ux * shown;
     const tipY = y0 + uy * shown;
-    const color = powerColor(shot.power);
+    const color = paceColor(shot);
     const width = 5 + shot.power * 7;
     this.shaft.setAttribute('x1', String(x0));
     this.shaft.setAttribute('y1', String(y0));

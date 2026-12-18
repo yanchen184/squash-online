@@ -71,20 +71,20 @@ describe('pull to swing', () => {
   const middle = (PULL_SHORT + PULL_LONG) / 2;
   const long = 0.95;
 
-  test('short and slow is a drop, short and fast is a kill', () => {
+  test('short and slow is a drop, a quicker short pull is a drive', () => {
     expect(shotFromPull(pull(short, 0, slow), ballLeft, R).key).toBe('drop');
-    expect(shotFromPull(pull(short, 0, fast), ballLeft, R).key).toBe('kill');
-    const lowDrive = shotFromPull(pull(short, 0, mid), ballLeft, R);
-    expect(lowDrive.key).toBe('drive');
-    expect(lowDrive.bits & IN_FORWARD).toBe(IN_FORWARD);
+    expect(shotFromPull(pull(short, 0, mid), ballLeft, R)).toMatchObject({ key: 'drive', bits: 0 });
+    expect(shotFromPull(pull(short, 0, fast), ballLeft, R).key).toBe('drive');
   });
 
-  test('a middle pull is a drive, a long pull goes high', () => {
+  test('a middle pull is a drive; long and slow is a lob, long and fast a kill', () => {
     expect(shotFromPull(pull(middle, 0, mid), ballLeft, R)).toMatchObject({ key: 'drive', bits: 0, height: 'mid' });
+    expect(shotFromPull(pull(middle, 0, fast), ballLeft, R).key).toBe('drive');
     expect(shotFromPull(pull(long, 0, slow), ballLeft, R)).toMatchObject({ key: 'lob', height: 'high' });
+    expect(shotFromPull(pull(long, 0, mid), ballLeft, R).key).toBe('lob');
     const hard = shotFromPull(pull(long, 0, fast), ballLeft, R);
-    expect(hard.key).toBe('drive');
-    expect(hard.bits & IN_BACK).toBe(IN_BACK);
+    expect(hard).toMatchObject({ key: 'kill', bits: 0 });
+    expect(pullLabel(hard)).toBe('殺球．高．快');
   });
 
   test('faster pulls carry more power', () => {
@@ -116,7 +116,7 @@ describe('pull to swing', () => {
   test('all six shot keys come from pulls', () => {
     const keys = new Set([
       shotFromPull(pull(short, 0, slow), ballLeft, R).key,
-      shotFromPull(pull(short, 0, fast), ballLeft, R).key,
+      shotFromPull(pull(long, 0, fast), ballLeft, R).key,
       shotFromPull(pull(middle, 0, mid), ballLeft, R).key,
       shotFromPull(pull(long, 0, slow), ballLeft, R).key,
       shotFromPull(pull(middle, -90, mid), ballLeft, R).key,
@@ -135,7 +135,10 @@ describe('pull to swing', () => {
     const flick = t.pull(860);
     expect(flick.dy).toBe(-130);
     expect(flick.speed).toBeGreaterThan(PULL_FAST * R);
-    expect(t.pull(1200).speed).toBe(0);
+    expect(shotFromPull(flick, ballLeft, R).key).toBe('kill');
+    const held = t.pull(1200);
+    expect(held.speed).toBe(0);
+    expect(shotFromPull(held, ballLeft, R).key).toBe('lob');
   });
 });
 

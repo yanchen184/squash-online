@@ -173,8 +173,8 @@ function pxForLength(length: number, tune: PullTune): number {
 const INTENT_SHAPE: Record<IntentKey, { length: number; power: number }> = {
   drive: { length: 0.58, power: 0.57 },
   lob: { length: 0.92, power: 0.5 },
-  drop: { length: 0.2, power: 0.2 },
-  kill: { length: 0.2, power: 0.88 },
+  drop: { length: 0.2, power: 0.08 },
+  kill: { length: 0.92, power: 0.88 },
   boast: { length: 0.58, power: 0.57 },
   rboast: { length: 0.58, power: 0.57 },
   backwall: { length: 0.58, power: 0.57 },

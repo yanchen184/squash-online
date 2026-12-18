@@ -23,6 +23,7 @@ import { PullLog } from './game/pulllog';
 import { loadTune } from './game/pulltune';
 import { mountTunePanel } from './game/tunepanel';
 import { PullView } from './game/pullview';
+import { type CalledHit, ShotCallout } from './game/shotcall';
 import { OnlineController } from './online/controller';
 import { hitstopFrames, STROKES, strokeOf } from './render/motion';
 import type { EffectName } from './effects/catalog';
@@ -60,6 +61,7 @@ const score = $('[data-testid="score"]');
 const coach = $('#coach');
 const callEl = $('#callcard');
 const timingEl = $('#timing');
+const shotCallout = new ShotCallout($('#shotcall'));
 const weatherTag = $('#weather-tag');
 const staminaMeter = $('[data-meter="stamina"]');
 const momentumMeter = $('[data-meter="momentum"]');
@@ -136,6 +138,8 @@ let scheme: ControlScheme = window.matchMedia('(pointer: coarse)').matches ? 'to
 
 /** Bottom band kept clear of the court in portrait touch play: the stick and the shot pad sit there. */
 const TOUCH_BAND_PX = 270;
+/** Height (m) above the hitter's feet where the shot callout appears. */
+const CALL_HEIGHT = 2.1;
 
 function layoutTouch(): void {
   touchEl.hidden = hud.hidden || scheme !== 'touch' || settings.controls === 'simple';
@@ -322,6 +326,16 @@ function showCall(card: CallCard): void {
   callTimer = window.setTimeout(() => { callEl.hidden = true; }, 2600);
 }
 
+/** Pops the shot name above the hitter's head and shouts it; a kill also shakes the screen harder. */
+function callShot(e: CalledHit, me: Side, state: MatchState): void {
+  const p = state.players[e.side];
+  const at = scene.screenOf(p.x, p.z, CALL_HEIGHT);
+  const call = shotCallout.show(e, me, at.x, at.y);
+  if (!call) return;
+  sfx.play(call.heavy ? 'killShout' : 'shout', e.side === me ? 1 : 0.6);
+  if (call.heavy && !settings.reduceMotion) scene.shake(0.09);
+}
+
 function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
   const t = timingOf(e.offset, e.window);
   const zones = ringZones(e.window);
@@ -386,6 +400,7 @@ function react(events: readonly SimEvent[], now: number, state: MatchState): voi
           else if (e.side === me) scene.shake(0.035);
         }
         if (e.side === me && e.shot !== 'serve') showTiming(e);
+        callShot(e, me, state);
         break;
       case 'wall':
         sfx.play('wall', Math.min(1, e.speed / 14));
@@ -605,6 +620,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   pullLogJson: () => pullLog.toJson(),
   screenOf: (x: number, z: number, y = 0) => scene.screenOf(x, z, y),
   camera: () => scene.zoomState,
+  callShot: (hit: CalledHit) => { const v = simpleView(); if (v) callShot(hit, viewer(), v.s); },
   showAim: (p: AimPreview | null) => scene.setAimTarget(p),
   view: () => {
     const v = simpleView();

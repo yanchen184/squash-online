@@ -101,6 +101,9 @@ button.link { min-height: 32px; padding: 0 10px; font-size: 0.85rem; background:
 .controls td:first-child { font-weight: 600; white-space: nowrap; }
 .help h3 { margin: 4px 0 0; font-size: 0.9rem; text-align: left; color: #f2f4f8; }
 .simple-tips b { color: #f2f4f8; }
+.gesture-card { list-style: none; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06);
+  display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 0.85rem; color: #c8d0de; }
+.gesture-card b { display: inline-block; min-width: 3em; margin-right: 8px; color: #f2f4f8; }
 .tips { margin: 0; padding-left: 18px; text-align: left; font-size: 0.82rem; color: #c8d0de; display: flex; flex-direction: column; gap: 4px; }
 .timing.pop { animation: pop 600ms ease-out forwards; }
 @keyframes pop { 0% { opacity: 0; transform: translate(-50%, 6px) scale(0.9); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1); }
@@ -138,8 +141,6 @@ html[data-controls="simple"] [data-controls="advanced"], html:not([data-controls
 .pull[data-active="true"] { opacity: 1; transition: none; }
 
 .pull-trail { fill: rgba(64, 224, 255, 0.85); filter: drop-shadow(0 0 6px rgba(64, 224, 255, 0.7)); }
-.pull-zone { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.5; stroke-dasharray: 5 6; }
-.pull-zone-2 { stroke: rgba(255, 255, 255, 0.18); }
 .pull-shaft { stroke-linecap: round; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45)); }
 .pull-arc { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 6; }
 .pull-label { fill: #f2f4f8; font-size: 15px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(16, 20, 28, 0.85); stroke-width: 4px; }
@@ -275,3 +276,21 @@ html[data-scheme="touch"] .timing { top: 26%; }
 @media (prefers-reduced-motion: reduce) { .versus { animation: vs-fade 200ms ease both; } }
 @keyframes vs-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-transparency: reduce) { .versus { background: #10141c; backdrop-filter: none; } }
+.shotcall[hidden] { display: none; }
+.shotcall { position: fixed; z-index: 6; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;
+  font-size: 1.9rem; font-weight: 900; letter-spacing: 0.06em; color: #ffd23f;
+  text-shadow: 3px 0 #141821, -3px 0 #141821, 0 3px #141821, 0 -3px #141821, 3px 3px #141821, -3px 3px #141821, 3px -3px #141821, -3px -3px #141821, 0 6px #7a4b00; }
+.shotcall[data-side="opp"] { color: #7fe3ff; text-shadow: 3px 0 #141821, -3px 0 #141821, 0 3px #141821, 0 -3px #141821, 3px 3px #141821, -3px 3px #141821, 3px -3px #141821, -3px -3px #141821, 0 6px #0b4a66; font-size: 1.6rem; }
+.shotcall[data-heavy="true"] { font-size: 2.8rem; color: #ff4b3a;
+  text-shadow: 4px 0 #141821, -4px 0 #141821, 0 4px #141821, 0 -4px #141821, 4px 4px #141821, -4px 4px #141821, 4px -4px #141821, -4px -4px #141821, 0 8px #ffd23f; }
+.shotcall[data-side="opp"][data-heavy="true"] { font-size: 2.3rem; color: #ff7ad9; }
+.shotcall.pop { animation: callpop 760ms steps(1, end) forwards, callfade 760ms ease-in forwards; }
+.shotcall.pop[data-heavy="true"] { animation: callslam 980ms steps(1, end) forwards, callfade 980ms ease-in forwards; }
+@keyframes callpop { 0% { transform: translate(-50%, -100%) scale(0.5); } 8% { transform: translate(-50%, -100%) scale(1.25); }
+  16% { transform: translate(-50%, -100%) scale(1); } 60% { transform: translate(-50%, -110%) scale(1); } 100% { transform: translate(-50%, -125%) scale(1); } }
+@keyframes callslam { 0% { transform: translate(-50%, -100%) scale(2.2); } 6% { transform: translate(-50%, -100%) scale(1.5) rotate(-4deg); }
+  12% { transform: translate(calc(-50% + 6px), -100%) scale(1.15) rotate(3deg); } 18% { transform: translate(calc(-50% - 6px), -100%) scale(1.1) rotate(-2deg); }
+  24% { transform: translate(calc(-50% + 4px), -100%) scale(1.05) rotate(1deg); } 30% { transform: translate(-50%, -100%) scale(1); }
+  70% { transform: translate(-50%, -108%) scale(1); } 100% { transform: translate(-50%, -120%) scale(1); } }
+@keyframes callfade { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .shotcall.pop, .shotcall.pop[data-heavy="true"] { animation: fade 760ms ease forwards; } }

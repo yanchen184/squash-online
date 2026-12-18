@@ -1,5 +1,5 @@
 import { CENTER_X } from '../sim/constants';
-import { IN_BACK, IN_FORWARD, IN_LEFT, IN_RIGHT, IN_WOBBLE_SHIFT, SHOT_KEY_BITS, type ShotKey } from '../sim/input';
+import { IN_BACK, IN_LEFT, IN_RIGHT, IN_WOBBLE_SHIFT, SHOT_KEY_BITS, type ShotKey } from '../sim/input';
 import { DEFAULT_TUNE, lengthCurve, powerCurve, snapAngle, type PullTune } from './pulltune';
 
 /** Pull speed (radii per second) at a given power under a tune: the inverse of the power curve. */
@@ -60,18 +60,15 @@ function towardNearWall(dx: number, ballX: number): boolean {
 
 function keyFor(side: boolean, nearWall: boolean, height: PullHeight, pace: PullPace): { key: ShotKey; lift: number } {
   if (side) return { key: nearWall ? 'boast' : 'rboast', lift: 0 };
-  if (height === 'low') {
-    if (pace === 'slow') return { key: 'drop', lift: 0 };
-    if (pace === 'fast') return { key: 'kill', lift: 0 };
-    return { key: 'drive', lift: IN_FORWARD };
-  }
-  if (height === 'mid') return { key: 'drive', lift: 0 };
-  return pace === 'fast' ? { key: 'drive', lift: IN_BACK } : { key: 'lob', lift: 0 };
+  if (height === 'high') return { key: pace === 'fast' ? 'kill' : 'lob', lift: 0 };
+  if (height === 'low' && pace === 'slow') return { key: 'drop', lift: 0 };
+  return { key: 'drive', lift: 0 };
 }
 
 /**
  * Maps a pull to a shot. The direction is the ball's direction (screen up is the front wall),
- * the speed sets the pace (slow drop, fast kill) and the length sets the height (short low, long high).
+ * the length sets the height and the speed the pace: a short slow pull is a drop,
+ * a long pull a lob unless it is fast (then a kill), anything else a drive.
  * Sideways pulls play a boast into the side wall they point at: the near wall a boast, the far wall a reverse boast.
  * Pulls back toward the player play a back-wall boast (boast key with the back bit); leaning left or right picks the front-wall side.
  * `radius` is the pull length (px) that counts as a full pull; `snap` is the aim-assist strength 0..1.
