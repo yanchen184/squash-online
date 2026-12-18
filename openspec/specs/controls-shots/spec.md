@@ -8,7 +8,7 @@
 
 ### Requirement: 輸入位元
 
-輸入 SHALL 為 13 個位元：前 1、後 2、左 4、右 8、抽球 16、短球 32、高球 64、殺球 128、反角 256、逆反角 512、變化 1024、弓步 2048、飛撲 4096。六顆球路鍵、弓步、飛撲為按下觸發（`EDGE_BITS`），方向與變化為按住生效。
+輸入 SHALL 為 13 個位元：前 1、後 2、左 4、右 8、抽球 16、短球 32、高球 64、殺球 128、反角 256、逆反角 512、變化 1024、弓步 2048、飛撲 4096。六顆球路鍵、弓步、飛撲為按下觸發（`EDGE_BITS`），方向與變化為按住生效。第 15 位元 `IN_AUTO`（32768）SHALL 表示「自動追球」開啟：設定「自動追球」打開、且沒有正在拉的揮拍手勢時，本機與連線對戰每個 tick 都送出這個位元（`autoChaseBit`，`src/main.ts:478`），伺服器以 `INPUT_MASK` 65535 收下（`src/sim/input.ts:26`）。教學與 AI 不送這個位元。行為見 player-physics 的「自動追球」。
 
 #### Scenario: 按一下球路鍵
 
@@ -39,6 +39,15 @@
 
 - **WHEN** 觸控模式下按任一個方向鍵
 - **THEN** 觸控控制隱藏，提示文字改為鍵盤操作
+
+### Requirement: 自動追球設定
+
+設定頁 SHALL 有「自動追球」開關（`data-testid="set-autochase"`），預設開啟，存在 localStorage（`wallrally.settings.v1` 的 `autoChase`，`src/game/settings.ts:30`）；存的值不是布林時 SHALL 用預設值。
+
+#### Scenario: 預設開啟、關掉後保留
+
+- **WHEN** 沒有存過設定，或存的是 `{"autoChase":false}`
+- **THEN** 前者 `autoChase` 為 true，後者為 false（`tests/game-ui.test.ts`）
 
 ### Requirement: 觸控操作設定
 
