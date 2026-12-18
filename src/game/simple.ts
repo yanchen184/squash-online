@@ -5,7 +5,7 @@ import type { MatchState, Side } from '../sim/types';
 import type { InputSource } from './input';
 import { landingOf, predictLanding, type AimPreview } from './aim';
 import { myTurn, newPress, pressTick, type PressPlan } from './press';
-import { PullTracker, pullKeyBit, shotFromPull, type Pull, type PullShot } from './pull';
+import { PullTracker, pullKeyBit, pullLabel, shotFromPull, type Pull, type PullShot } from './pull';
 import type { PullLog, PullRecord } from './pulllog';
 import type { PullTune } from './pulltune';
 import type { PullView } from './pullview';
@@ -261,6 +261,11 @@ export class SimpleControls implements InputSource {
       this.hideAim(false);
       return;
     }
+    this.showPull(f, pull);
+  };
+
+  /** Draws the arrow, label and landing preview for the shot `pull` would play if released now. */
+  private showPull(f: Finger, pull: Pull): void {
     const shot = this.shotOf(pull);
     const len = Math.hypot(pull.dx, pull.dy);
     const rad = (shot.angle * Math.PI) / 180;
@@ -269,11 +274,22 @@ export class SimpleControls implements InputSource {
     this.aimShot = shot;
     this.preview = this.previewOf(shot);
     this.scene.setAimTarget(this.preview);
-  };
+  }
 
-  /** While a pull is held still, re-run the preview on each new sim state: running grows the circle, stopping shrinks it. */
+  /**
+   * While a pull is held still, the release speed decays to zero, so the shot is re-read from the clock (a flick that
+   * stops turns from a kill into a drop); the preview is re-run on each new sim state: running grows the circle.
+   */
   private refreshAim(): void {
     if (!this.aimShot || this.pullId === null) return;
+    const f = this.fingers.get(this.pullId);
+    if (f) {
+      const pull = f.tracker.pull(performance.now());
+      if (pullLabel(this.shotOf(pull)) !== pullLabel(this.aimShot)) {
+        this.showPull(f, pull);
+        return;
+      }
+    }
     const spot = this.previewOf(this.aimShot);
     if (spot === this.preview) return;
     this.preview = spot;

@@ -10,7 +10,10 @@ export interface PullTune {
   speedDead: number;
   /** Speed scale of the saturating power curve: power = 1 − exp(−(speed − speedDead) / speedK). */
   speedK: number;
-  /** Power from which the pace is mid, and from which it is fast. */
+  /**
+   * Power from which the pace is mid, and from which it is fast. A short slow pull is a drop;
+   * a long pull is a lob unless it is fast, then a kill.
+   */
   midPower: number;
   fastPower: number;
   /** Length from which the height is mid, and from which it is high. */
@@ -29,9 +32,9 @@ export const DEFAULT_TUNE: PullTune = {
   lengthGamma: 0.8,
   speedDead: 0.6,
   speedK: 6,
-  midPower: 0.42,
-  fastPower: 0.72,
-  midLength: 0.4,
+  midPower: 0.21,
+  fastPower: 0.6,
+  midLength: 0.45,
   highLength: 0.75,
   snapDeg: 10,
   snap: { easy: 1, normal: 0.6, hard: 0.25 },

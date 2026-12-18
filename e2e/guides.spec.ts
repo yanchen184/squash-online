@@ -267,4 +267,127 @@ test.describe('portrait 390×844 court guides', () => {
     expect(mine).toBe(true);
     expect(errors).toEqual([]);
   });
+
+  test('three easy swipes: short slow is a drop, long flick a kill, long slow a lob; the label follows the finger and the shot is called', async ({ page }) => {
+    test.setTimeout(240_000);
+    const errors = trackErrors(page);
+    await startMatch(page, '/?touchpilot&speed=0.35');
+    await page.evaluate(() => {
+      const svg = document.querySelector('[data-testid="pull"]')!;
+      const seen: string[] = [];
+      (window as unknown as { __labels: string[] }).__labels = seen;
+      new MutationObserver(() => {
+        const text = svg.querySelector('.pull-label')?.textContent ?? '';
+        if (text && seen[seen.length - 1] !== text) seen.push(text);
+      }).observe(svg, { subtree: true, childList: true, characterData: true, attributes: true });
+      const call = document.querySelector<HTMLElement>('[data-testid="shotcall"]')!;
+      const calls: string[] = [];
+      (window as unknown as { __myCalls: string[] }).__myCalls = calls;
+      new MutationObserver(() => {
+        if (!call.hidden && call.dataset.side === 'me' && call.classList.contains('pop')) calls.push(call.textContent ?? '');
+      }).observe(call, { attributes: true, childList: true, characterData: true, subtree: true });
+    });
+    const labels = (): Promise<string[]> => page.evaluate(() => [...(window as unknown as { __labels: string[] }).__labels]);
+    const lastKey = (): Promise<string | null> =>
+      page.evaluate(() => (window as unknown as { __wallrally: { simple: () => { lastShot: { key: string } | null } } }).__wallrally.simple().lastShot?.key ?? null);
+    const cdp = await page.context().newCDPSession(page);
+    const { anchor, radius } = swipeAnchor(page);
+    // Touch events carry their own timestamps, dated ahead of the page clock by more than CDP takes to deliver them, so the
+    // speed the game measures is the gesture's own.
+    const LEAD_S = 2;
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', timestamp: number, y = 0): Promise<unknown> =>
+      cdp.send('Input.dispatchTouchEvent', { type, timestamp, touchPoints: type === 'touchEnd' ? [] : [{ id: 2, x: anchor.x, y }] });
+    /** Drags straight up `share` of the pull radius in `steps` moves `stepMs` apart; returns the last move's timestamp. */
+    const drag = async (share: number, steps: number, stepMs: number): Promise<number> => {
+      const t0 = (await page.evaluate(() => performance.timeOrigin + performance.now())) / 1000 + LEAD_S;
+      await send('touchStart', t0, anchor.y);
+      for (let i = 1; i <= steps; i++) await send('touchMove', t0 + (i * stepMs) / 1000, anchor.y - Math.round((radius * share * i) / steps));
+      return t0 + (steps * stepMs) / 1000;
+    };
+    /** Waits until the page clock is `holdS` past `t`, i.e. the finger has been still that long. */
+    const holdUntil = async (t: number, holdS: number): Promise<void> => {
+      const now = (await page.evaluate(() => performance.timeOrigin + performance.now())) / 1000;
+      await page.waitForTimeout(Math.max(0, (t + holdS - now) * 1000));
+    };
+    const gestures = [
+      { key: 'drop', name: '短球', swipe: async () => { await holdUntil(await drag(0.32, 4, 16), 0.25); return null; } },
+      { key: 'kill', name: '殺球', swipe: async () => (await drag(0.95, 4, 16)) + 0.016 },
+      { key: 'lob', name: '高球', swipe: async () => { await holdUntil(await drag(0.95, 8, 40), 0.25); return null; } },
+    ];
+    const lastTap = { at: 0 };
+    const deadline = Date.now() + 200_000;
+    const done = new Set<string>();
+    const calledShots = new Set<string>();
+    while (Date.now() < deadline && (done.size < gestures.length || calledShots.size === 0)) {
+      const bits = await follow(page, cdp, lastTap);
+      if (!(bits & SHOT_BITS)) continue;
+      const g = gestures.find((x) => !done.has(x.key)) ?? gestures[0];
+      await page.evaluate(() => {
+        (window as unknown as { __labels: string[] }).__labels.length = 0;
+        (window as unknown as { __myCalls: string[] }).__myCalls.length = 0;
+      });
+      const liftAt = await g.swipe();
+      await expect(page.getByTestId('pull')).toHaveAttribute('data-shot', g.key, { timeout: 1000 });
+      await expect(page.locator('[data-testid="pull"] circle')).toHaveCount(0);
+      await page.screenshot({ path: `docs/images/gesture-${g.key}.png` });
+      await send('touchEnd', liftAt ?? (await page.evaluate(() => performance.timeOrigin + performance.now())) / 1000);
+      expect(await lastKey()).toBe(g.key);
+      const myCalls = (): Promise<string[]> => page.evaluate(() => [...(window as unknown as { __myCalls: string[] }).__myCalls]);
+      const outcome = (): Promise<string> =>
+        page.evaluate(() => (window as unknown as { __wallrally: { pullLog: () => { result: string }[] } }).__wallrally.pullLog().at(-1)?.result ?? 'pending');
+      await expect.poll(outcome, { timeout: 30_000 }).not.toBe('pending');
+      const served = await page.evaluate(() =>
+        (window as unknown as { __wallrally: { feed: () => { type: string; anim?: string[] }[] } }).__wallrally.feed().filter((e) => e.type === 'hit').at(-1)?.anim?.[0] === 'serve');
+      if (!['whiff', 'dropped'].includes(await outcome()) && !served) {
+        // A return that meets the ball is called by its name, or 救球 when stretched.
+        await expect.poll(myCalls, { timeout: 2000 }).not.toEqual([]);
+        const [called] = await myCalls();
+        if (called !== '救球！') {
+          expect(called).toContain(g.name);
+          calledShots.add(g.key);
+        }
+      }
+      const seen = await labels();
+      expect(seen.some((t) => t.startsWith(g.name))).toBe(true);
+      if (g.key === 'drop') expect(seen.findIndex((t) => t.startsWith('抽球'))).toBeLessThan(seen.findIndex((t) => t.startsWith('短球')));
+      done.add(g.key);
+    }
+    expect([...done]).toEqual(['drop', 'kill', 'lob']);
+    expect(calledShots.size).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('every shot is called out above the hitter, the opponent in another colour and the kill the biggest', async ({ page }) => {
+    const errors = trackErrors(page);
+    await startMatch(page, '/?touchpilot&speed=0.35');
+    await page.waitForFunction(() => !(window as unknown as { __wallrally: { establishing: () => boolean } }).__wallrally.establishing());
+    const call = page.getByTestId('shotcall');
+    const shots = [
+      ['drive', '抽球！'], ['drop', '短球！'], ['lob', '高球！'], ['kill', '殺球！'],
+      ['boast', '反角！'], ['rboast', '逆反角！'], ['bwboast', '後牆！'], ['retrieve', '救球！'],
+    ] as const;
+    const sizes: Record<string, number> = {};
+    for (const side of [0, 1] as const) {
+      for (const [shot, text] of shots) {
+        await page.evaluate(([s, sd]) => (window as unknown as { __wallrally: { callShot: (h: object) => void } }).__wallrally.callShot({ shot: s, side: sd, variant: null }), [shot, side] as const);
+        await expect(call).toBeVisible();
+        await expect(call).toHaveText(text);
+        sizes[`${side}-${shot}`] = await call.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        // The pop is frozen just after its burst so the screenshot shows the same frame however long it takes.
+        await call.evaluate((el) => {
+          for (const a of el.getAnimations()) { a.pause(); a.currentTime = 220; }
+          el.removeAttribute('hidden');
+        });
+        await page.screenshot({ path: `tmp/shotcall/${side === 0 ? 'me' : 'opp'}-${shot}.png` });
+      }
+    }
+    expect(sizes['0-kill']).toBeGreaterThan(sizes['0-drive']!);
+    expect(sizes['1-kill']).toBeGreaterThan(sizes['1-drive']!);
+    await page.evaluate(() => (window as unknown as { __wallrally: { callShot: (h: object) => void } }).__wallrally.callShot({ shot: 'lob', side: 1, variant: null }));
+    const opp = await call.evaluate((el) => getComputedStyle(el).color);
+    await page.evaluate(() => (window as unknown as { __wallrally: { callShot: (h: object) => void } }).__wallrally.callShot({ shot: 'lob', side: 0, variant: null }));
+    const mine = await call.evaluate((el) => getComputedStyle(el).color);
+    expect(opp).not.toBe(mine);
+    expect(errors).toEqual([]);
+  });
 });
