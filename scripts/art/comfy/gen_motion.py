@@ -1,6 +1,7 @@
 """用本機 ComfyUI 的 Wan2.2 I2V 14B，從已合併的 idle 第 0 幀生一段動作，存成逐格 PNG。
 
-起始圖：<id>/idle.webp 指定朝向第 0 幀 → 原生 88x80 → 放到原生 112x96 綠幕畫布（腳底留 8 px）→ 最近鄰 ×6 成 672x576。
+起始圖：<id>/idle.webp 指定朝向第 0 幀 → 原生 88x80 → 放到原生 112x96 純色背景畫布（腳底留 8 px，背景色見 profiles.py）
+→ 最近鄰 ×6 成 672x576。角色描述與動作 prompt 在 profiles.py。
 需要：ComfyUI 已啟動（$COMFY_SERVER，預設 http://127.0.0.1:8000），模型放在 $COMFY_DIR。
 輸出：$COMFY_PILOT/raw/<id>-<state>-<facing>-s<seed>/frame_XXXXX.png 與 meta.json（耗時、prompt）。
 
@@ -23,6 +24,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from profiles import ACTION, BACKGROUNDS, CHARACTERS  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[3]
 SERVER = os.environ.get("COMFY_SERVER", "http://127.0.0.1:8000")
 COMFY_DIR = Path(os.environ.get("COMFY_DIR", r"C:\Users\user\Documents\ComfyUI"))
@@ -31,40 +35,34 @@ PILOT = Path(os.environ.get("COMFY_PILOT", Path(os.environ.get("TEMP", "/tmp")) 
 FACINGS = ["back", "front", "left", "right"]
 CELL_W, CELL_H, SCALE = 352, 320, 4
 CANVAS_W, CANVAS_H, FOOT_MARGIN, UP = 112, 96, 8, 6
-GREEN = (0, 255, 0)
 
 STYLE = ("flat 2D pixel art video game sprite, crisp square pixels, dark outline, flat colours, "
-         "plain solid bright green background, static camera, no camera movement, the character stays centred "
+         "plain solid {bg} background, static camera, no camera movement, the character stays centred "
          "on the same spot with feet on the same ground line, ")
-CHARACTER = "a stocky muscular man with short black hair in a black polo shirt with orange trim, black shorts, " \
-            "holding an orange squash racket in his right hand, "
 VIEW = {
-    "back": "seen from behind, ",
+    "back": "seen from behind, his back faces the viewer the whole time, his face is never visible, ",
     "front": "facing the viewer, ",
     "right": "side view facing right, ",
     "left": "side view facing left, ",
 }
-ACTION = {
-    "run": "he runs in place with a fast running cycle, knees lifting high, legs alternating, arms pumping, "
-           "he keeps gripping the same racket in his right hand the whole time, smooth looping motion",
-    "swing_fore": "he plays one powerful forehand squash stroke: big backswing pulling the racket back behind him, "
-                  "then swings the racket fast forward across his body, follows through, and returns to ready stance, "
-                  "the racket stays in his right hand the whole time",
-}
 NEGATIVE = ("blurry, smooth shading, gradient, 3d render, realistic, photo, camera pan, zoom, moving background, "
             "scenery, floor, shadow, text, watermark, extra limbs, extra racket, deformed hands, morphing, "
-            "character walking off screen")
+            "character walking off screen, turning around, changing facing direction")
+
+
+def table_facings(pid: str) -> list[str]:
+    return json.loads((ROOT / "assets" / "art" / "players" / f"{pid}.json").read_text(encoding="utf-8"))["facings"]
 
 
 def start_image(pid: str, facing: str) -> Image.Image:
     sheet = Image.open(ROOT / "assets" / "art" / "players" / pid / "idle.webp").convert("RGBA")
-    row = FACINGS.index(facing)
+    row = table_facings(pid).index(facing)
     cell = sheet.crop((0, row * CELL_H, CELL_W, (row + 1) * CELL_H))
     native = cell.resize((CELL_W // SCALE, CELL_H // SCALE), Image.NEAREST)
     a = np.asarray(native)[..., 3] > 0
     ys, xs = np.nonzero(a)
     sprite = native.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
-    canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H), (*GREEN, 255))
+    canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H), (*BACKGROUNDS[CHARACTERS[pid]["bg"]], 255))
     x = (CANVAS_W - sprite.width) // 2
     y = CANVAS_H - FOOT_MARGIN - sprite.height
     canvas.alpha_composite(sprite, (x, y))
@@ -125,7 +123,8 @@ def run(pid: str, state: str, facing: str, seed: int, frames: int) -> Path:
     img.save(out / "start.png")
     image_name = f"pixelpilot_{name}.png"
     img.save(COMFY_DIR / "input" / image_name)
-    prompt = STYLE + CHARACTER + VIEW[facing] + ACTION[state]
+    bg = CHARACTERS[pid]["bg"]
+    prompt = STYLE.format(bg=f"bright {bg}") + CHARACTERS[pid]["text"] + VIEW[facing] + ACTION[state]
     wf = build_workflow(prompt, seed, frames, img.width, img.height, image_name, f"pixelpilot/{name}")
     pid_ = call("/prompt", {"prompt": wf, "client_id": str(uuid.uuid4())})["prompt_id"]
     t0 = time.time()
@@ -152,7 +151,7 @@ def run(pid: str, state: str, facing: str, seed: int, frames: int) -> Path:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--id", default="xiaobai")
+    ap.add_argument("--id", default="xiaobai", choices=sorted(CHARACTERS))
     ap.add_argument("--state", choices=sorted(ACTION))
     ap.add_argument("--facing", choices=FACINGS)
     ap.add_argument("--seed", type=int, default=11)
@@ -160,7 +159,7 @@ def main() -> int:
     ap.add_argument("--dump-workflow")
     args = ap.parse_args()
     if args.dump_workflow:
-        wf = build_workflow(STYLE + CHARACTER + VIEW["right"] + ACTION["run"], 7, 33,
+        wf = build_workflow(STYLE.format(bg="bright green") + CHARACTERS["xiaobai"]["text"] + VIEW["right"] + ACTION["run"], 7, 33,
                             CANVAS_W * UP, CANVAS_H * UP, "start.png", "pixelpilot/example")
         Path(args.dump_workflow).write_text(json.dumps(wf, ensure_ascii=False, indent=1), encoding="utf-8")
         return 0
