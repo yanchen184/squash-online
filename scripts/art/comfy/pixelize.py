@@ -2,7 +2,8 @@
 
 流程：去背（背景色見 profiles.py）→ 留最大連通塊 → 以 1/UP 眾數縮回原生像素並套用角色既有色盤
 （該角色已合併 sheet 用到的顏色）→ 補 1 px 描邊 #1B1626 → 雙腳對齊錨點放進 88x80
-→ 最近鄰放大 4 倍成 352x320。整段太高或太寬時統一微縮（最多到 MIN_FIT），仍超出的部分裁掉。
+→ 最近鄰放大 4 倍成 352x320。整段太高或太寬時統一微縮（最多到 MIN_FIT）；腳中心對齊後仍碰到
+格子上、左、右緣的幀，從原始影格以較小比例重新縮圖（每次 ×SHRINK_STEP，最小 SHRINK_MIN），不裁切。
 選幀：循環動作找首尾最像的一段再等距取 8 幀；其餘依累積動作量等距取 8 幀。
 幀表有 left 時由 right 鏡像。
 
@@ -38,6 +39,8 @@ UP = 6
 FRAMES = 8
 MIRROR = {"left": "right"}
 MIN_FIT = 0.85
+SHRINK_STEP = 0.96
+SHRINK_MIN = 0.6
 
 
 def load_table(pid: str, base: Path = ART) -> dict:
@@ -80,19 +83,23 @@ def native_cell(rgb: np.ndarray, keep: np.ndarray, pal: np.ndarray, scale: float
         return None
     ys, xs = np.nonzero(keep)
     crop = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
-    ix = px.add_outline(px.downsample(rgb[crop], keep[crop], scale, pal))
-    return place_clip(ix)
+    factor = 1.0
+    while True:
+        ix = px.add_outline(px.downsample(rgb[crop], keep[crop], scale * factor, pal))
+        cell = place_clip(ix)
+        if not clipped(cell) or factor * SHRINK_STEP < SHRINK_MIN:
+            return cell
+        factor *= SHRINK_STEP
 
 
 def place_clip(ix: np.ndarray) -> np.ndarray:
-    """雙腳最底列放在 FOOT_ROW、腳中心放在格子中線；超出 88x80 的部分裁掉，不縮放。"""
+    """雙腳最底列放在 FOOT_ROW、腳中心放在格子中線；超出 88x80 的部分裁掉（native_cell 會先縮小避免）。"""
     rows = np.nonzero((ix >= 0).any(1))[0]
     cols = np.nonzero((ix >= 0).any(0))[0]
     ix = ix[rows.min(): rows.max() + 1, cols.min(): cols.max() + 1]
     h, w = ix.shape
     top = px.FOOT_ROW + 1 - h
     left = int(round(px.NATIVE_W / 2 - 0.5 - px.feet_center(ix)))
-    left = min(max(left, min(0, px.NATIVE_W - w)), max(0, px.NATIVE_W - w)) if w <= px.NATIVE_W else left
     cell = np.full((px.NATIVE_H + 2 * h, px.NATIVE_W + 2 * w), -1, dtype=np.int32)
     cell[top + h: top + 2 * h, left + w: left + 2 * w] = ix
     return cell[h: h + px.NATIVE_H, w: w + px.NATIVE_W]
