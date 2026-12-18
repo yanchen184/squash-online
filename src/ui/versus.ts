@@ -1,6 +1,5 @@
-import { CHARACTERS, characterOf, type CharacterId } from '../game/characters';
-import { SPREAD_CONTROL } from '../sim/accuracy';
-import { STAMINA_STYLES, type StaminaStyle } from '../sim/stamina';
+import { characterOf, type CharacterId } from '../game/characters';
+import { RATING_MAX, ratingsOf } from '../game/ratings';
 import type { PlayStyle } from '../sim/types';
 import { avatarFrame } from './characterPicker';
 
@@ -12,45 +11,20 @@ export interface VersusSide {
 
 export interface VersusRow {
   label: string;
-  values: [number, number];
-  texts: [string, string];
-  /** Bar length 0..1 per side, relative to the best value among all characters. */
-  bars: [number, number];
-  /** Side with the better value, or null on a tie. */
+  /** 1..10 score per side. */
+  scores: [number, number];
+  /** Side with the higher score, or null on a tie. */
   better: 0 | 1 | null;
 }
 
-interface Attribute {
-  label: string;
-  of: (style: PlayStyle) => number;
-  text: (v: number) => string;
-  higherIsBetter: boolean;
-}
-
-const stamina = (key: keyof StaminaStyle) => (style: PlayStyle): number => STAMINA_STYLES[style][key];
-const times = (v: number): string => `×${v.toFixed(2)}`;
-
-const ATTRIBUTES: readonly Attribute[] = [
-  { label: '步速', of: stamina('speed'), text: times, higherIsBetter: true },
-  { label: '體力上限', of: stamina('max'), text: (v) => String(v), higherIsBetter: true },
-  { label: '落點圈', of: (style) => SPREAD_CONTROL[style], text: times, higherIsBetter: false },
-  { label: '體力回復', of: stamina('regen'), text: times, higherIsBetter: true },
-  { label: '跑動耗體', of: stamina('runDrain'), text: times, higherIsBetter: false },
-  { label: '重擊耗體', of: stamina('heavyHit'), text: times, higherIsBetter: false },
-  { label: '輕擊耗體', of: stamina('lightHit'), text: times, higherIsBetter: false },
-];
-
-/** Attribute rows for two play styles, straight from the sim tables. */
+/** 1–10 attribute rows for two play styles (`ratingsOf`). */
 export function versusRows(a: PlayStyle, b: PlayStyle): VersusRow[] {
-  const styles = CHARACTERS.map((c) => c.style);
-  return ATTRIBUTES.map((attr) => {
-    const all = styles.map(attr.of);
-    const best = attr.higherIsBetter ? Math.max(...all) : Math.min(...all);
-    const bar = (v: number): number => (attr.higherIsBetter ? v / best : best / v);
-    const va = attr.of(a);
-    const vb = attr.of(b);
-    const better = va === vb ? null : (va > vb) === attr.higherIsBetter ? 0 : 1;
-    return { label: attr.label, values: [va, vb], texts: [attr.text(va), attr.text(vb)], bars: [bar(va), bar(vb)], better };
+  const ra = ratingsOf(a);
+  const rb = ratingsOf(b);
+  return ra.map((r, i) => {
+    const sa = r.score;
+    const sb = rb[i]!.score;
+    return { label: r.label, scores: [sa, sb], better: sa === sb ? null : sa > sb ? 0 : 1 };
   });
 }
 
@@ -90,13 +64,19 @@ function row(r: VersusRow): HTMLElement {
   const cell = (i: 0 | 1): HTMLElement => {
     const c = node('div', `vs-cell side-${i}`);
     if (r.better === i) c.dataset.better = 'true';
-    const bar = node('i', 'vs-bar');
-    const fill = node('b', '');
-    fill.style.setProperty('--fill', r.bars[i].toFixed(3));
-    bar.append(fill);
-    c.append(node('span', 'vs-value', r.texts[i]), bar);
+    const bar = node('span', 'vs-pips');
+    bar.setAttribute('aria-hidden', 'true');
+    for (let k = 1; k <= RATING_MAX; k++) {
+      const pip = node('i', 'vs-pip');
+      if (k <= r.scores[i]) pip.dataset.on = 'true';
+      bar.append(pip);
+    }
+    const value = node('span', 'vs-value', String(r.scores[i]));
+    value.setAttribute('data-testid', `vs-score-${i}`);
+    c.append(value, bar);
     return c;
   };
+  el.setAttribute('aria-label', `${r.label} ${r.scores[0]} 比 ${r.scores[1]}`);
   el.append(cell(0), node('span', 'vs-label', r.label), cell(1));
   return el;
 }
