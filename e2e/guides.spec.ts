@@ -18,6 +18,7 @@ interface Guides {
   wall: boolean;
   arc: number;
   incoming: { x: number; z: number; r: number; side: number } | null;
+  shot: { wall: boolean; arc: number; tin: number; serve: boolean; mark: string; arcColor: string } | null;
   stand: { x: number; z: number } | null;
   stamina: number;
 }
@@ -223,6 +224,44 @@ test.describe('portrait 390×844 court guides', () => {
       }
     }
     expect(words.size).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+  test('the opponent\'s shot shows its wall point, landing circle and arc, like the player\'s own', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await startMatch(page, '/?touchpilot&speed=0.35');
+    const cdp = await page.context().newCDPSession(page);
+    const { anchor, radius } = swipeAnchor(page);
+    const lastTap = { at: 0 };
+    let theirs = false;
+    let mine = false;
+    const deadline = Date.now() + 120_000;
+    while (Date.now() < deadline && !(theirs && mine)) {
+      const g = await guides(page);
+      const v = await view(page);
+      if (v && v.phase === 'rally' && g.incoming && g.shot && !g.shot.serve && g.shot.arc > 1 && g.shot.wall) {
+        expect(g.incoming.r).toBeGreaterThan(0);
+        expect(g.shot.tin).toBeGreaterThanOrEqual(0);
+        if (!theirs && g.incoming.side !== v.me) {
+          expect(g.shot.mark).toBe('#ff6a13');
+          expect(g.shot.arcColor).toBe('#ff6a13');
+          await page.screenshot({ path: 'docs/images/guides-opponent.png' });
+          theirs = true;
+        } else if (!mine && g.incoming.side === v.me) {
+          expect(g.shot.mark).toBe('#40e0ff');
+          expect(g.shot.arcColor).toBe('#ffffff');
+          await page.screenshot({ path: 'docs/images/guides-mine.png' });
+          mine = true;
+        }
+      }
+      const bits = await follow(page, cdp, lastTap);
+      if (!(bits & SHOT_BITS)) continue;
+      await touch(cdp, 'touchStart', 2, anchor.x, anchor.y);
+      await touch(cdp, 'touchMove', 2, anchor.x, anchor.y - Math.round(radius * 0.6));
+      await touch(cdp, 'touchEnd', 2);
+    }
+    expect(theirs).toBe(true);
+    expect(mine).toBe(true);
     expect(errors).toEqual([]);
   });
 });
