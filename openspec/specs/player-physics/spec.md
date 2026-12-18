@@ -145,3 +145,31 @@
 
 - **WHEN** 兩名球員以接近速度 0.5 m/s 接觸
 - **THEN** 雙方速度只降為原本的 0.92 倍
+
+### Requirement: 自動追球
+
+輸入帶 `IN_AUTO`、且這顆來球玩家還沒自己操作時，球員 SHALL 自動往預測擊球點移動，最高速為手動的 0.6 倍（`AUTO_SPEED_FACTOR`，`src/sim/autochase.ts:8`）。目標點以 `predictIntercept`（`src/sim/ai.ts`）用 0.6 倍速度算出，球員停在離擊球點 `REACH × 0.6` 處（`autoTarget`，`src/sim/autochase.ts:27`）；球往對手飛時目標為 T 點；不在 rally 中時沒有目標。每軸離目標 0.2 m 內（`AUTO_DEAD`）或預估 0.13 秒內會到時不再加速，不在目標旁來回抖。自動追球只產生方向位元，再走一般的加速與煞車（`movePlayer`，`src/sim/player.ts:200`）。
+
+#### Scenario: 沒操作時慢慢跑向落點
+
+- **WHEN** 對手擊球後玩家不按任何鍵、輸入只帶 `IN_AUTO`
+- **THEN** 球員往預測擊球點移動，速度不超過最高速的 0.6 倍，到點後停下、不來回抖（`tests/autochase.test.ts`）
+
+### Requirement: 自動追球的交還與重啟
+
+每次擊球（含發球與練習餵球）後，雙方 SHALL 重新允許自動追球，並等 24 tick（`AUTO_REACT_TICKS`）才開始動（`rearmAuto`，`src/sim/match.ts:141`）。這顆球途中玩家只要按住方向（揮拍中除外）、按下球路鍵，或在自己回合按弓步或飛撲，SHALL 立刻改由玩家控制，直到下一次擊球（`Player.autoOff`）。整段計算只用比賽狀態，不用亂數，連線雙方結果一致。
+
+#### Scenario: 玩家一動就交還控制
+
+- **WHEN** 自動追球中玩家按住左
+- **THEN** 該 tick 起 `autoOff` 為 true，放開後球員停下、不再自動移動（`tests/autochase.test.ts`）
+
+#### Scenario: 關掉就不動
+
+- **WHEN** 輸入不帶 `IN_AUTO`
+- **THEN** 球員站著不動（`tests/autochase.test.ts`）
+
+#### Scenario: 只靠自動追球比手動接得少
+
+- **WHEN** 對簡單 AI 打 400 顆來球，揮拍時機照人類代理的誤差、移動只靠自動追球（`tests/autochase-report.test.ts`）
+- **THEN** 回球率比站著不動高至少 5 個百分點，比手動全速跑低至少 5 個百分點

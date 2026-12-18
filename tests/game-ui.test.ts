@@ -72,6 +72,12 @@ describe('settings', () => {
     expect(parseSettings('{"court":"glass","character":"jimmy"}', fb)).toMatchObject({ court: 'glass', character: 'jimmy' });
     expect(parseSettings('{"court":"moon","character":"kai"}', fb)).toMatchObject({ court: fb.court, character: fb.character });
   });
+
+  it('auto-chase is on by default, and a stored choice is kept', () => {
+    expect(fb.autoChase).toBe(true);
+    expect(parseSettings('{"autoChase":false}', fb).autoChase).toBe(false);
+    expect(parseSettings('{"autoChase":"no"}', fb).autoChase).toBe(true);
+  });
 });
 
 describe('timing label', () => {
