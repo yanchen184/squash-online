@@ -17,7 +17,7 @@
 
 ### Requirement: 對戰開場
 
-選完難度後 SHALL 先顯示全螢幕 VS 卡：兩邊角色頭像與名字（玩家「你」、AI 為「AI・難度」），逐列比較步速、體力上限、落點圈、體力回復、跑動耗體、重擊耗體、輕擊耗體，數值直接取自模擬表（`versusRows`，`src/ui/versus.ts`），較好的一邊標示；倒數 5 秒（`VERSUS_SECONDS`，`src/main.ts`）後自動開賽，點一下畫面直接開始。線上對戰開賽也顯示同一張卡。
+選完難度後 SHALL 先顯示全螢幕 VS 卡：兩邊角色頭像與名字（玩家「你」、AI 為「AI・難度」），逐列比較速度、力量、準度、體力四項 1–10 分，每項一條 10 格像素條，分數由模擬表換算（`ratingsOf`，`src/game/ratings.ts`；`versusRows`，`src/ui/versus.ts`），分數較高的一邊亮起；倒數 5 秒（`VERSUS_SECONDS`，`src/main.ts`）後自動開賽，點一下畫面直接開始。線上對戰開賽也顯示同一張卡。
 
 #### Scenario: 倒數後開賽
 

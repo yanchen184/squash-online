@@ -109,7 +109,10 @@ test.describe('portrait 390×844 court guides', () => {
     await expect(card).toBeVisible();
     await expect(page.getByTestId('vs-player-0')).toContainText('你');
     await expect(page.getByTestId('vs-player-1')).toContainText('AI');
-    await expect(page.getByTestId('vs-row')).toHaveCount(7);
+    const rows = page.getByTestId('vs-row');
+    await expect(rows).toHaveCount(4);
+    await expect(rows.locator('.vs-label')).toHaveText(['速度', '力量', '準度', '體力']);
+    for (const text of await page.locator('[data-testid^="vs-score-"]').allTextContents()) expect(text).toMatch(/^(10|[1-9])$/);
     await expect(page.getByTestId('vs-count')).toContainText('秒後開始');
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'docs/images/versus-portrait.png' });
