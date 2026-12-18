@@ -1,4 +1,4 @@
-import { REACH } from './constants';
+import { PLAYER_SPEED, REACH } from './constants';
 import { IN_WOBBLE_SHIFT } from './input';
 import { STAMINA_STYLES } from './stamina';
 import type { PlayStyle, Reach } from './types';
@@ -6,13 +6,15 @@ import type { PlayStyle, Reach } from './types';
 /** Landing-circle radius multiplier per style; lower is more accurate. */
 export const SPREAD_CONTROL: Record<PlayStyle, number> = { allround: 1, power: 1.15, speed: 1.05, control: 0.7 };
 /** Radius (m) of a clean contact by an all-round player at full stamina. */
-export const SPREAD_BASE = 0.1;
+export const SPREAD_BASE = 0.07;
 export const SPREAD_MIN = 0.06;
 export const SPREAD_MAX = 1.3;
 /** Contact distance as a fraction of REACH that counts as clean. */
 const SWEET_DISTANCE = 0.65;
 /** Extra radius from a tired player: this much at zero stamina. */
 const TIRED_SPREAD = 0.7;
+/** Radius multiplier at a full sprint is 1 + RUN_SPREAD; standing still adds nothing. */
+export const RUN_SPREAD = 1.3;
 
 export interface SpreadInput {
   style: PlayStyle;
@@ -24,6 +26,8 @@ export interface SpreadInput {
   reach: Reach;
   /** Swipe wobble level 0..3 from the input bits. */
   wobble: number;
+  /** Player speed at contact (m/s). */
+  speed: number;
 }
 
 /** Wobble level 0..3 carried in the input bits. */
@@ -38,6 +42,11 @@ export function controlRating(style: PlayStyle): number {
   return (worst - SPREAD_CONTROL[style]) / (worst - best);
 }
 
+/** Speed as a share (0..1) of the style's fresh forward top speed. */
+export function runShare(style: PlayStyle, speed: number): number {
+  return Math.max(0, Math.min(1, speed / (PLAYER_SPEED * STAMINA_STYLES[style].speed)));
+}
+
 /** Radius (m) of the circle the first bounce lands in. */
 export function spreadRadius(i: SpreadInput): number {
   const timing = Math.min(1, Math.abs(i.offset)) ** 2 * 6;
@@ -46,7 +55,8 @@ export function spreadRadius(i: SpreadInput): number {
   const wobble = Math.max(0, Math.min(3, i.wobble)) * 1.2;
   const max = STAMINA_STYLES[i.style].max;
   const fatigue = 1 + TIRED_SPREAD * (1 - Math.max(0, Math.min(max, i.stamina)) / max);
-  const r = SPREAD_BASE * (1 + timing + distance + stretch + wobble) * SPREAD_CONTROL[i.style] * fatigue;
+  const run = 1 + RUN_SPREAD * runShare(i.style, i.speed);
+  const r = SPREAD_BASE * (1 + timing + distance + stretch + wobble) * SPREAD_CONTROL[i.style] * fatigue * run;
   return Math.max(SPREAD_MIN, Math.min(SPREAD_MAX, r));
 }
 

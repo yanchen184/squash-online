@@ -4,6 +4,9 @@ import {
 } from '../../src/sim/constants';
 import { T_SPOT } from '../../src/sim/court';
 import { createMatch, step } from '../../src/sim/match';
+import { runShare } from '../../src/sim/accuracy';
+import { speedOf } from '../../src/sim/player';
+import { replayContact } from './replay';
 import { Rng } from '../../src/sim/rng';
 import type { ShotKey } from '../../src/sim/input';
 import type { MatchState, Side } from '../../src/sim/types';
@@ -101,6 +104,25 @@ export interface HumanReport {
   landings: Landing[];
   /** Landing preview at release against where the ball really bounced. */
   landingErrors: LandingError[];
+  /** Own rally contacts by footwork at contact: standing (under STILL_SHARE of top speed) or running (MOVING_SHARE and up). */
+  byFootwork: Record<Footwork, Tally>;
+  /** Own rally contacts by |swing offset| bucket (TIMING_BUCKETS upper bounds). */
+  byTiming: Tally[];
+  /** Same contacts replayed planted and at a full sideways sprint (only with `paired`). */
+  paired: Record<Footwork, Tally>;
+}
+
+/** Contacts that became legal returns (ok) and ones the player put in the tin or out (bad). */
+export interface Tally { ok: number; bad: number }
+export type Footwork = 'still' | 'moving';
+/** Speed share of top speed under which a contact counts as standing, and from which it counts as running. */
+export const STILL_SHARE = 0.2;
+export const MOVING_SHARE = 0.5;
+/** Upper bounds of the |offset| buckets: perfect zone, a bit off, well off. */
+export const TIMING_BUCKETS = [0.25, 0.6, 1.01] as const;
+
+export function tallyRate(t: Tally): number {
+  return t.ok / Math.max(1, t.ok + t.bad);
 }
 
 export interface LandingError {
@@ -122,6 +144,8 @@ export interface HumanRunOptions {
   seed?: number;
   /** Share of each intended shot; defaults to INTENT_MIX. */
   mix?: readonly [IntentKey, number][];
+  /** Replays each own rally contact planted and running to fill `paired`. */
+  paired?: boolean;
 }
 
 const stubScene: FloorScene = { floorAt: () => null, setMoveTarget: () => {}, setAimTarget: () => {} };
@@ -244,6 +268,8 @@ interface Flight {
   result: string;
   front: boolean;
   spread: number;
+  footwork: Footwork | null;
+  timing: number;
 }
 
 /**
@@ -269,6 +295,16 @@ export function playHuman(o: HumanRunOptions): HumanReport {
   const intents = emptyIntents();
   const landings: Landing[] = [];
   const landingErrors: LandingError[] = [];
+  const byFootwork: Record<Footwork, Tally> = { still: { ok: 0, bad: 0 }, moving: { ok: 0, bad: 0 } };
+  const byTiming: Tally[] = TIMING_BUCKETS.map(() => ({ ok: 0, bad: 0 }));
+  const paired: Record<Footwork, Tally> = { still: { ok: 0, bad: 0 }, moving: { ok: 0, bad: 0 } };
+  const tally = (f: Flight, ok: boolean): void => {
+    const key = ok ? 'ok' : 'bad';
+    if (f.footwork) byFootwork[f.footwork][key] += 1;
+    if (f.timing >= 0) byTiming[f.timing][key] += 1;
+    f.footwork = null;
+    f.timing = -1;
+  };
   const lags: number[] = [];
   let readyReleases = 0;
   let points = 0;
@@ -367,9 +403,20 @@ export function playHuman(o: HumanRunOptions): HumanReport {
     for (const e of s.events) {
       if (e.type === 'hit' && e.side === me && !e.serveKind) {
         if (p) intents[p.intent].contact += 1;
+        const share = runShare(before.players[me].style, speedOf(before.players[me]));
+        if (o.paired) {
+          const still = replayContact(before, inputs, me, 0);
+          const moving = replayContact(before, inputs, me, 1);
+          if (still && moving && still.share < STILL_SHARE && moving.share >= MOVING_SHARE) {
+            paired.still[still.legal ? 'ok' : 'bad'] += 1;
+            paired.moving[moving.legal ? 'ok' : 'bad'] += 1;
+          }
+        }
         flight = {
           intent: p?.intent ?? null, preview: p?.preview ?? null, result: e.quality, front: false,
           spread: e.spread ?? 0,
+          footwork: share < STILL_SHARE ? 'still' : share >= MOVING_SHARE ? 'moving' : null,
+          timing: TIMING_BUCKETS.findIndex((b) => Math.abs(e.offset) < b),
         };
         cur.pending = null;
       } else if (e.type === 'hit') {
@@ -409,6 +456,7 @@ export function playHuman(o: HumanRunOptions): HumanReport {
       if (e.reason === 'serveFault') misses.serveFault += 1;
       else if ((e.reason === 'tin' || e.reason === 'out' || e.reason === 'notFront') && lastByMe) {
         misses[e.reason === 'tin' ? 'tin' : 'out'] += 1;
+        if (myFlight) tally(myFlight, false);
         if ((s.lastRally?.shots ?? 0) > 1) turnLosses += 1;
       } else if (e.reason === 'double' && t) {
         turnLosses += 1;
@@ -421,6 +469,7 @@ export function playHuman(o: HumanRunOptions): HumanReport {
   function legal(f: Flight): void {
     if (f.intent) intents[f.intent].legal += 1;
     legalReturns += 1;
+    tally(f, true);
     f.intent = null;
   }
 
@@ -436,6 +485,9 @@ export function playHuman(o: HumanRunOptions): HumanReport {
     intents,
     landings,
     landingErrors,
+    byFootwork,
+    byTiming,
+    paired,
   };
 }
 

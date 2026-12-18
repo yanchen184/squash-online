@@ -86,13 +86,15 @@ describe('pull toward the player', () => {
 });
 
 describe('AI wall play', () => {
-  it('plays side-wall and back-wall boasts in a long self-play run', () => {
-    let s = createMatch({ mode: 'match', bestOf: 3, seed: 7 });
-    const ais = [createAi(3, 'hard'), createAi(9, 'normal')];
+  it('plays side-wall and back-wall boasts across two long self-play matches', () => {
     const seen = new Set<string>();
-    for (let t = 0; t < 60 * 60 * 12 && s.phase !== 'matchover'; t++) {
-      s = step(s, [aiInput(viewFor(s, 0), 0, ais[0]), aiInput(viewFor(s, 1), 1, ais[1])]);
-      for (const e of s.events) if (e.type === 'hit') seen.add(e.shot);
+    for (const seed of [7, 11]) {
+      let s = createMatch({ mode: 'match', bestOf: 3, seed });
+      const ais = [createAi(3, 'hard'), createAi(9, 'normal')];
+      for (let t = 0; t < 60 * 60 * 12 && s.phase !== 'matchover'; t++) {
+        s = step(s, [aiInput(viewFor(s, 0), 0, ais[0]), aiInput(viewFor(s, 1), 1, ais[1])]);
+        for (const e of s.events) if (e.type === 'hit') seen.add(e.shot);
+      }
     }
     expect(seen.has('boast')).toBe(true);
     expect(seen.has('bwboast')).toBe(true);

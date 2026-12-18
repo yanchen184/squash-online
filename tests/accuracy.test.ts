@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { controlRating, scatterIn, spreadRadius, wobbleOf, SPREAD_MAX, SPREAD_MIN, type SpreadInput } from '../src/sim/accuracy';
+import { controlRating, RUN_SPREAD, scatterIn, spreadRadius, wobbleOf, SPREAD_MAX, SPREAD_MIN, type SpreadInput } from '../src/sim/accuracy';
 import { IN_WOBBLE_SHIFT } from '../src/sim/input';
 import { STAMINA_STYLES } from '../src/sim/stamina';
-import { REACH } from '../src/sim/constants';
+import { CENTER_X, REACH } from '../src/sim/constants';
+import { tinCells } from '../src/game/aim';
 import { wobbleLevel } from '../src/game/pull';
 import { taperedPath } from '../src/game/pullview';
 import type { PlayStyle } from '../src/sim/types';
 
 const clean = (style: PlayStyle): SpreadInput => ({
-  style, stamina: STAMINA_STYLES[style].max, offset: 0, distance: REACH * 0.65, reach: 'normal', wobble: 0,
+  style, stamina: STAMINA_STYLES[style].max, offset: 0, distance: REACH * 0.65, reach: 'normal', wobble: 0, speed: 0,
 });
 
 describe('landing accuracy circle', () => {
@@ -29,8 +30,19 @@ describe('landing accuracy circle', () => {
     expect(spreadRadius({ ...clean('allround'), reach: 'dive' })).toBeGreaterThan(base);
   });
 
+  it('grows 2.3x at a full sprint and stacks with bad timing', () => {
+    const still = spreadRadius(clean('allround'));
+    const sprint = spreadRadius({ ...clean('allround'), speed: 3.7 });
+    expect(sprint / still).toBeCloseTo(1 + RUN_SPREAD, 5);
+    expect(RUN_SPREAD).toBeCloseTo(1.3, 5);
+    expect(spreadRadius({ ...clean('allround'), speed: 1.5 })).toBeGreaterThan(still);
+    expect(spreadRadius({ ...clean('allround'), speed: 1.5 })).toBeLessThan(sprint);
+    const late = spreadRadius({ ...clean('allround'), offset: 0.5 });
+    expect(spreadRadius({ ...clean('allround'), offset: 0.5, speed: 3.7 })).toBeGreaterThan(late);
+  });
+
   it('stays within its bounds', () => {
-    const worst = spreadRadius({ style: 'power', stamina: 0, offset: 1, distance: REACH * 2, reach: 'dive', wobble: 3 });
+    const worst = spreadRadius({ style: 'power', stamina: 0, offset: 1, distance: REACH * 2, reach: 'dive', wobble: 3, speed: 9 });
     expect(worst).toBeLessThanOrEqual(SPREAD_MAX);
     expect(spreadRadius(clean('control'))).toBeGreaterThanOrEqual(SPREAD_MIN);
   });
@@ -76,5 +88,19 @@ describe('swipe wobble and trail', () => {
     const tailWidth = Math.abs(xs[0]! - xs[xs.length - 1]!);
     const headWidth = Math.abs(xs[line.length - 1]! - xs[line.length]!);
     expect(headWidth).toBeGreaterThan(tailWidth);
+  });
+});
+
+describe('tin zone', () => {
+  const plan = { quality: 'good' as const, bits: 0, variant: null };
+  const tinShare = (r: number) => {
+    const cells = tinCells('kill', { x: CENTER_X + 1, y: 0.7, z: 6.5 }, plan, 0, 0, r);
+    return cells.filter(Boolean).length / cells.length;
+  };
+
+  it('a tight kill never tins, a wide one can drop into the tin on its short side', () => {
+    expect(tinShare(0.1)).toBe(0);
+    expect(tinShare(1.0)).toBeGreaterThan(0);
+    expect(tinShare(SPREAD_MAX)).toBeGreaterThanOrEqual(tinShare(1.0));
   });
 });

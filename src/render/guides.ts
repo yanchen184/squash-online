@@ -4,18 +4,22 @@ import { REACH } from '../sim/constants';
 import { canHit } from '../sim/match';
 import { staminaMaxOf } from '../sim/stamina';
 import type { MatchState, Side, SimEvent, Vec3 } from '../sim/types';
-import { predictLanding } from '../game/feel';
-import type { AimPreview } from '../game/aim';
+import { predictLanding, timingOf, TIMING_TEXT, type Timing } from '../game/feel';
+import { TIN_RINGS, TIN_SECTORS, type AimPreview } from '../game/aim';
 
 const AIM_COLOR = 0x40e0ff;
 const MINE_COLOR = 0x40e0ff;
 const THEIRS_COLOR = 0xffb347;
+const TIN_COLOR = 0xff3b3b;
 /** Radius drawn when a hit carries no spread (serves before the accuracy model, old replays). */
 const DEFAULT_RADIUS = 0.2;
 const BAR_H = 0.55;
 const BAR_W = 0.07;
 /** Stand-spot arrow sits this share of reach short of the ball, on the player's side. */
 const STAND_SHORT = 0.55;
+/** Seconds the timing word stays beside the viewer after their hit. */
+const TIMING_SHOW = 0.9;
+const TIMING_COLOR: Record<Timing, string> = { perfect: '#ffd84a', early: '#7fd6ff', late: '#ff9a6b' };
 
 export interface Circle {
   readonly x: number;
@@ -27,11 +31,15 @@ export interface Circle {
 /** What the guides currently show, for tests. */
 export interface GuideState {
   readonly aim: { readonly x: number; readonly z: number; readonly r: number } | null;
+  /** Cells of the pulled shot's circle drawn red because a landing there hits the tin. */
+  readonly tin: number;
   readonly wall: boolean;
   readonly arc: number;
   readonly incoming: Circle | null;
   readonly stand: { readonly x: number; readonly z: number } | null;
   readonly stamina: number;
+  /** Timing word shown beside the viewer after their last hit, null when hidden. */
+  readonly timing: Timing | null;
 }
 
 function basic(color: number, opacity: number): THREE.MeshBasicMaterial {
@@ -52,6 +60,27 @@ function floorCircle(color: number): THREE.Group {
   return g;
 }
 
+/** Landing circle split into the preview's tin cells, unit radius, plus a rim; sector angles run from +x toward +z. */
+function cellCircle(): { group: THREE.Group; cells: THREE.Mesh[]; rim: THREE.Mesh } {
+  const group = new THREE.Group();
+  const cells: THREE.Mesh[] = [];
+  const step = (Math.PI * 2) / TIN_SECTORS;
+  for (let ring = 0; ring < TIN_RINGS; ring++) {
+    for (let k = 0; k < TIN_SECTORS; k++) {
+      const geo = new THREE.RingGeometry(ring / TIN_RINGS, (ring + 1) / TIN_RINGS, 3, 1, k * step, step);
+      const cell = new THREE.Mesh(geo, basic(AIM_COLOR, 0.22));
+      cell.renderOrder = 3;
+      cells.push(cell);
+    }
+  }
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), basic(AIM_COLOR, 0.85));
+  rim.renderOrder = 3;
+  group.add(...cells, rim);
+  group.rotation.x = Math.PI / 2;
+  group.visible = false;
+  return { group, cells, rim };
+}
+
 /**
  * Court guides that read the sim and never change it: the pulled shot's flight (front-wall point, arc, landing circle),
  * the landing circle of the last hit, a floor arrow at the spot to stand while the ball comes to the viewer,
@@ -59,7 +88,8 @@ function floorCircle(color: number): THREE.Group {
  */
 export class CourtGuides {
   readonly root = new THREE.Group();
-  private readonly aim = floorCircle(AIM_COLOR);
+  private readonly aimCircle = cellCircle();
+  private readonly aim = this.aimCircle.group;
   private readonly wall: THREE.Mesh;
   private readonly arcMat = basic(0xffffff, 0.45);
   private arc: THREE.Mesh | null = null;
@@ -68,11 +98,13 @@ export class CourtGuides {
   private readonly barBack: THREE.Mesh;
   private readonly barFill: THREE.Mesh;
   private aimState: GuideState['aim'] = null;
+  private tinCount = 0;
   private arcPoints = 0;
   private circle: Circle | null = null;
   private standSpot: GuideState['stand'] = null;
   private staminaShare = 1;
   private time = 0;
+  private readonly label: TimingLabel;
   reduceMotion = false;
 
   constructor() {
@@ -97,7 +129,8 @@ export class CourtGuides {
     this.barBack.renderOrder = 5;
     this.barFill.renderOrder = 6;
 
-    this.root.add(this.aim, this.wall, this.incoming, this.stand, this.barBack, this.barFill);
+    this.label = new TimingLabel();
+    this.root.add(this.label.sprite, this.aim, this.wall, this.incoming, this.stand, this.barBack, this.barFill);
   }
 
   /** The pulled shot's predicted flight; null hides it. */
@@ -107,11 +140,25 @@ export class CourtGuides {
     if (p) {
       const r = Math.max(p.radius, 0.08);
       this.aim.position.set(p.x, 0.022, p.z);
-      this.aim.scale.set(r, 1, r);
+      this.aim.scale.set(r, r, 1);
     }
+    this.paintTin(p?.tin ?? []);
     this.wall.visible = p?.wall != null;
     if (p?.wall) this.wall.position.set(p.wall.x, p.wall.y, 0.03);
     this.setArc(p?.arc ?? null);
+  }
+
+  /** Tin cells red and more opaque, the rest the aim colour. */
+  private paintTin(tin: readonly boolean[]): void {
+    this.tinCount = 0;
+    this.aimCircle.cells.forEach((cell, i) => {
+      const red = tin[i] === true;
+      if (red) this.tinCount += 1;
+      const m = cell.material as THREE.MeshBasicMaterial;
+      m.color.setHex(red ? TIN_COLOR : AIM_COLOR);
+      m.opacity = red ? 0.5 : 0.22;
+    });
+    (this.aimCircle.rim.material as THREE.MeshBasicMaterial).color.setHex(this.tinCount === tin.length && tin.length > 0 ? TIN_COLOR : AIM_COLOR);
   }
 
   private setArc(points: readonly Vec3[] | null): void {
@@ -138,6 +185,10 @@ export class CourtGuides {
     this.time += dt;
     this.updateCircle(curr, viewer, events);
     this.updateStand(curr, viewer);
+    for (const e of events) {
+      if (e.type === 'hit' && e.side === viewer && e.shot !== 'serve') this.label.show(timingOf(e.offset, e.window));
+    }
+    this.label.update(feet, dt);
     const me = curr.players[viewer];
     this.staminaShare = Math.max(0, Math.min(1, me.stamina / staminaMaxOf(me.style)));
     const show = me.active && (curr.phase === 'rally' || curr.phase === 'serve');
@@ -196,7 +247,7 @@ export class CourtGuides {
 
   get state(): GuideState {
     return {
-      aim: this.aimState, wall: this.wall.visible, arc: this.arcPoints, incoming: this.circle, stand: this.standSpot, stamina: this.staminaShare,
+      aim: this.aimState, tin: this.tinCount, wall: this.wall.visible, arc: this.arcPoints, incoming: this.circle, stand: this.standSpot, stamina: this.staminaShare, timing: this.label.shown,
     };
   }
 
@@ -208,5 +259,62 @@ export class CourtGuides {
         (o.material as THREE.Material).dispose();
       }
     });
+    this.label.dispose();
+  }
+}
+
+/** 「完美／太早／太晚」 drawn on a sprite above the viewer's head for a moment after their hit. */
+class TimingLabel {
+  readonly sprite: THREE.Sprite;
+  private readonly canvas = document.createElement('canvas');
+  private readonly texture: THREE.CanvasTexture;
+  private left = 0;
+  shown: Timing | null = null;
+
+  constructor() {
+    this.canvas.width = 512;
+    this.canvas.height = 192;
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false }));
+    this.sprite.scale.set(2, 0.75, 1);
+    this.sprite.renderOrder = 9;
+    this.sprite.visible = false;
+  }
+
+  show(t: Timing): void {
+    const g = this.canvas.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    g.font = '900 120px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 22;
+    g.strokeStyle = 'rgba(8, 14, 28, 0.9)';
+    g.strokeText(TIMING_TEXT[t], 256, 100);
+    g.fillStyle = TIMING_COLOR[t];
+    g.fillText(TIMING_TEXT[t], 256, 100);
+    this.texture.needsUpdate = true;
+    this.shown = t;
+    this.left = TIMING_SHOW;
+    this.sprite.visible = true;
+  }
+
+  dispose(): void {
+    this.texture.dispose();
+    this.sprite.material.dispose();
+  }
+
+  update(feet: { x: number; z: number }, dt: number): void {
+    if (!this.shown) return;
+    this.left -= dt;
+    if (this.left <= 0) {
+      this.shown = null;
+      this.sprite.visible = false;
+      return;
+    }
+    const rise = (1 - this.left / TIMING_SHOW) * 0.25;
+    this.sprite.position.set(feet.x, 2.25 + rise, feet.z);
+    (this.sprite.material as THREE.SpriteMaterial).opacity = Math.min(1, this.left / 0.25);
   }
 }

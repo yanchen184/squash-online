@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import {
-  BASELINE_TUNE, EXPERT_HUMAN, NOVICE_HUMAN, playHuman, SHOT_KEYS, spread, WALL_MIX, type HumanReport, type IntentKey,
+  BASELINE_TUNE, EXPERT_HUMAN, NOVICE_HUMAN, playHuman, SHOT_KEYS, spread, tallyRate, TIMING_BUCKETS, WALL_MIX,
+  type HumanReport, type IntentKey, type Tally,
 } from '../../scripts/feel/simhuman';
 import { intentTable, landingPlot, missTable, SUMMARY_HEAD, summaryRow } from '../../scripts/feel/report';
 import { DEFAULT_TUNE } from '../../src/game/pulltune';
@@ -56,6 +57,35 @@ describe(`simulated players in simple mode (${POINTS} points each)`, { timeout: 
     const expert = rate(EXPERT_HUMAN);
     process.stdout.write(`六個 seed 平均回球率：新手 ${(novice * 100).toFixed(2)}%、老手 ${(expert * 100).toFixed(2)}%\n`);
     expect(expert - novice, '老手回球率比新手高 ≥ 5 個百分點').toBeGreaterThanOrEqual(0.05);
+  });
+
+  it('returns more from a planted stance than on the run, and less the further off the timing', () => {
+    const add = (a: Tally, b: Tally): Tally => ({ ok: a.ok + b.ok, bad: a.bad + b.bad });
+    const runs = [NOVICE_HUMAN, EXPERT_HUMAN].flatMap((model) => GAP_SEEDS.slice(0, 3)
+      .map((seed) => playHuman({ points: POINTS, opponent: 'easy', tune: DEFAULT_TUNE, snap: DEFAULT_TUNE.snap.easy, model, seed, paired: true })));
+    const still = runs.map((r) => r.byFootwork.still).reduce(add);
+    const moving = runs.map((r) => r.byFootwork.moving).reduce(add);
+    const pairedStill = runs.map((r) => r.paired.still).reduce(add);
+    const pairedMoving = runs.map((r) => r.paired.moving).reduce(add);
+    const timing = TIMING_BUCKETS.map((_, i) => runs.map((r) => r.byTiming[i]).reduce(add));
+    const pct = (t: Tally): string => `${(tallyRate(t) * 100).toFixed(1)}%（${t.ok + t.bad} 拍）`;
+    const lines = [
+      '## 站穩 vs 跑動、時機誤差：擊到球後的合法回球率', '',
+      '| 分組 | 回球率 |', '|---|---|',
+      `| 站穩（速度 < 20% 極速） | ${pct(still)} |`,
+      `| 跑動中（速度 ≥ 50% 極速） | ${pct(moving)} |`,
+      `| 同一拍重播：站定擊球 | ${pct(pairedStill)} |`,
+      `| 同一拍重播：全速橫跑擊球 | ${pct(pairedMoving)} |`,
+      ...TIMING_BUCKETS.map((b, i) => `| 時機誤差 ${i === 0 ? 0 : TIMING_BUCKETS[i - 1]}–${Math.min(1, b)} | ${pct(timing[i])} |`),
+      '',
+    ].join('\n');
+    mkdirSync(OUT, { recursive: true });
+    writeFileSync(`${OUT}/footwork.md`, lines);
+    process.stdout.write(`\n${lines}\n`);
+    expect.soft(tallyRate(pairedStill) - tallyRate(pairedMoving), '同一拍站定比全速跑動回球率高 ≥ 3 點').toBeGreaterThanOrEqual(0.03);
+    for (let i = 1; i < timing.length; i++) {
+      expect.soft(tallyRate(timing[i]), `時機誤差第 ${i + 1} 組回球率低於第 ${i} 組`).toBeLessThan(tallyRate(timing[i - 1]));
+    }
   });
 
   it('returns side-wall and back-wall shots', () => {

@@ -55,6 +55,15 @@ AI SHALL 用六顆球路鍵加方向鍵出球，依序判斷（球不是鬆球�
 - **WHEN** 對手回出鬆球、AI 在中前場擊球且走戰術
 - **THEN** AI 選殺球或短球的權重合計為 6/10
 
+### Requirement: AI 後牆球
+
+AI 在後場擊球（z > 7.6）時 SHALL 也能打後牆球（反角鍵加後退位元，見 controls-shots 規格）：一般權重 0.6，走戰術且對手在後場時 0.8（`chooseShot`，`src/sim/ai.ts`）。
+
+#### Scenario: 後場回後牆球
+
+- **WHEN** AI 在後場擊球
+- **THEN** 選項裡有後牆球
+
 ### Requirement: 預判重複套路
 
 AI SHALL 記住對手最近 6 球與 6 個發球。對手這一球（或這一發）的種類在他前 3 球（或前 3 發）中所佔比例為 repeat 時，反應延遲 SHALL 為 `reaction × (1 − 0.45 × read × repeat)`；對手打偽裝或欺敵變化球時延遲 SHALL 加 9 tick，站位誤差乘 1.8。等球時 AI SHALL 依對手最近 4 球中短球（短球、殺球、兩種反角）的比例調整站位：T 點往前移 `(短球比例 − 0.4) × read × 1.4` m。

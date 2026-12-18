@@ -285,11 +285,17 @@ const BACK_BOAST_PACE = 17;
 /** Pace multiplier and top speed per shot. */
 const SHOT_SPEED: Partial<Record<ShotType, number>> = { kill: 23, retrieve: 15 };
 
+/** Front-wall height change (m) per metre of depth scatter: a short miss also flies lower, toward the tin. */
+export const SCATTER_HEIGHT = 0.5;
+/** Extra front-wall clearance (m) on aimed shots; the landing circle spends it, so only a wide circle reaches the tin. */
+export const AIM_CLEARANCE = 0.08;
+
 function shaped(type: ShotType, ball: Vec3, plan: ShotPlan): ShotSpec {
   const cross = isCross(plan.bits, ball.x);
   const base = spec(type, ball, cross);
   const lift = liftOf(plan.bits);
   let { aimX, aimZ, frontY } = base;
+  if (type !== 'lob' && type !== 'retrieve') frontY += AIM_CLEARANCE;
   if (type !== 'retrieve') {
     frontY += lift > 0 ? 0.35 : lift < 0 ? -0.18 : 0;
     aimZ += lift * (type === 'drop' || type === 'kill' ? 0.4 : 0.7);
@@ -315,6 +321,7 @@ function shaped(type: ShotType, ball: Vec3, plan: ShotPlan): ShotSpec {
   if (plan.scatter) {
     aimX += plan.scatter.dx;
     aimZ += plan.scatter.dz;
+    frontY += plan.scatter.dz * SCATTER_HEIGHT;
   }
   aimX = Math.max(0.25, Math.min(COURT_W - 0.25, aimX));
   aimZ = Math.max(1.2, Math.min(COURT_L - 0.4, aimZ));
@@ -345,7 +352,7 @@ export function planShot(type: ShotType, ball: Vec3, offset: number, heat = 0, e
     const lateralAim = lateral(plan.bits);
     const side = lateralAim !== 0 ? lateralAim : ball.x < CENTER_X ? 1 : -1;
     const fx = CENTER_X + side * 1.1 + angleShift * 0.4 + (plan.scatter?.dx ?? 0);
-    const fy = s.frontY + heightShift * 0.6 + (plan.scatter?.dz ?? 0) * 0.25 + (plan.quality === 'loose' ? 0.4 : 0);
+    const fy = s.frontY + heightShift * 0.6 + (plan.quality === 'loose' ? 0.4 : 0);
     const clampedX = Math.max(0.4, Math.min(COURT_W - 0.4, fx));
     return { v: launchOffBackWall(ball, clampedX, fy, BACK_BOAST_PACE * power, spin, heat), spin };
   }

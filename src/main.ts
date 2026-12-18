@@ -16,6 +16,7 @@ import { isWeather, resolveWeather, WEATHER_LABELS, type WeatherId } from './gam
 import { type ControlScheme, TutorialRun } from './game/tutorial';
 import { TouchControls } from './game/touch';
 import { SimpleControls, type PullCue, type SimpleView } from './game/simple';
+import type { AimPreview } from './game/aim';
 import { PauseGate } from './game/pausegate';
 import { PullLog } from './game/pulllog';
 import { loadTune } from './game/pulltune';
@@ -586,6 +587,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   pullLog: () => pullLog.all(),
   pullLogJson: () => pullLog.toJson(),
   screenOf: (x: number, z: number, y = 0) => scene.screenOf(x, z, y),
+  showAim: (p: AimPreview | null) => scene.setAimTarget(p),
   view: () => {
     const v = simpleView();
     if (!v) return null;

@@ -94,6 +94,8 @@ export class SimpleControls implements InputSource {
   private shots = 0;
   private clearedShot = -1;
   private preview: AimPreview | null = null;
+  /** Shot of the pull being held, so the preview follows the player's run every tick. */
+  private aimShot: PullShot | null = null;
   private previewCache: { s: MatchState; key: string; bits: number; buffer: number; target: Spot | null; spot: AimPreview | null } | null = null;
   /** Record of the last swing, until the sim says how it went. */
   private pending: { record: PullRecord; swung: boolean } | null = null;
@@ -159,6 +161,7 @@ export class SimpleControls implements InputSource {
     const v = this.opts.view();
     if (!v) return 0;
     this.watch(v);
+    this.refreshAim();
     const pl = v.s.players[v.me];
     if (this.press) return this.readPress(v);
     if (this.shouldClear(v)) {
@@ -263,9 +266,19 @@ export class SimpleControls implements InputSource {
     const rad = (shot.angle * Math.PI) / 180;
     this.arrow.show(f.tracker.x0, f.tracker.y0, len * Math.sin(rad), -len * Math.cos(rad), this.opts.radius(), shot, f.tracker.points);
     this.cue(f, shot);
+    this.aimShot = shot;
     this.preview = this.previewOf(shot);
     this.scene.setAimTarget(this.preview);
   };
+
+  /** While a pull is held still, re-run the preview on each new sim state: running grows the circle, stopping shrinks it. */
+  private refreshAim(): void {
+    if (!this.aimShot || this.pullId === null) return;
+    const spot = this.previewOf(this.aimShot);
+    if (spot === this.preview) return;
+    this.preview = spot;
+    this.scene.setAimTarget(spot);
+  }
 
   /** One cue each time the pull climbs to a higher shot, a stronger one at a full pull. */
   private cue(f: Finger, shot: PullShot): void {
@@ -288,6 +301,7 @@ export class SimpleControls implements InputSource {
 
   private hideAim(fired: boolean): void {
     this.arrow.hide(fired);
+    this.aimShot = null;
     this.preview = null;
     this.scene.setAimTarget(null);
   }

@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { devices, expect, test, type CDPSession, type Page } from '@playwright/test';
 
 /** Sim input bits, as in src/sim/input.ts. */
@@ -12,6 +13,8 @@ const TAP_EVERY_MS = 180;
 
 interface Guides {
   aim: { x: number; z: number; r: number } | null;
+  tin: number;
+  timing: 'perfect' | 'early' | 'late' | null;
   wall: boolean;
   arc: number;
   incoming: { x: number; z: number; r: number; side: number } | null;
@@ -72,6 +75,24 @@ async function follow(page: Page, cdp: CDPSession, lastTap: { at: number }): Pro
   return bits;
 }
 
+async function startMatch(page: Page, url: string): Promise<void> {
+  await page.goto(url);
+  await page.getByRole('button', { name: '對戰 AI' }).tap();
+  await page.getByTestId('pick-next').tap();
+  await page.getByRole('button', { name: /^簡單/ }).tap();
+  await page.getByTestId('versus').press('Enter');
+  await expect(page.getByTestId('score')).toContainText('你 0 : 0');
+}
+
+/** Where swipes start, and the pull radius, as the game sizes it for this viewport. */
+function swipeAnchor(page: Page): { anchor: { x: number; y: number }; radius: number } {
+  const vp = page.viewportSize()!;
+  return {
+    anchor: { x: Math.round(vp.width * 0.5), y: Math.round(vp.height * 0.78) },
+    radius: Math.min(140, Math.max(90, Math.min(vp.width, vp.height) * 0.3)),
+  };
+}
+
 const { defaultBrowserType: _browser, ...phone } = devices['iPhone 13'];
 
 test.describe('portrait 390×844 court guides', () => {
@@ -101,7 +122,7 @@ test.describe('portrait 390×844 court guides', () => {
   test('mid-swipe shows the trail, the landing circle and the flight arc; the incoming ball shows where to stand', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = trackErrors(page);
-    await page.goto('/?touchpilot');
+    await page.goto('/?touchpilot&speed=0.35');
     await page.getByRole('button', { name: '對戰 AI' }).tap();
     await page.getByTestId('pick-next').tap();
     await page.getByRole('button', { name: /^簡單/ }).tap();
@@ -136,8 +157,11 @@ test.describe('portrait 390×844 court guides', () => {
         expect(mid.aim.r).toBeGreaterThan(0);
         expect(mid.wall).toBe(true);
         expect(await page.getByTestId('pull').getAttribute('data-active')).toBe('true');
-        await page.screenshot({ path: 'docs/images/guides-swipe.png' });
-        swipeShot = true;
+        const shot = await page.screenshot();
+        if ((await guides(page)).aim) {
+          writeFileSync('docs/images/guides-swipe.png', shot);
+          swipeShot = true;
+        }
       }
       await touch(cdp, 'touchEnd', 2);
     }
@@ -145,6 +169,60 @@ test.describe('portrait 390×844 court guides', () => {
     expect(standShot).toBe(true);
     const g = await guides(page);
     expect(g.stamina).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('landing-circle cells that would hit the tin are painted red', async ({ page }) => {
+    const errors = trackErrors(page);
+    await startMatch(page, '/');
+    const v = (await view(page))!;
+    const sectors = 16;
+    const rings = 2;
+    const tin = Array.from({ length: sectors * rings }, (_, i) => i % sectors >= sectors / 2);
+    const preview = {
+      x: 3.2, z: 3.4, radius: 1.0, wall: { x: 3.2, y: 0.5 }, tin,
+      arc: [{ x: v.x, y: 1, z: v.z }, { x: 3.2, y: 0.5, z: 0 }, { x: 3.2, y: 0.05, z: 3.4 }],
+    };
+    await page.evaluate((p) => (window as unknown as { __wallrally: { showAim: (p: unknown) => void } }).__wallrally.showAim(p), preview);
+    const g = await guides(page);
+    expect(g.aim?.r).toBeCloseTo(1.0, 5);
+    expect(g.tin).toBe(tin.filter(Boolean).length);
+    await page.screenshot({ path: 'docs/images/guides-tin-red.png' });
+    await page.evaluate(() => (window as unknown as { __wallrally: { showAim: (p: null) => void } }).__wallrally.showAim(null));
+    expect((await guides(page)).tin).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('each hit names its timing beside the player', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await startMatch(page, '/?touchpilot');
+    const cdp = await page.context().newCDPSession(page);
+    const { anchor, radius } = swipeAnchor(page);
+    const lastTap = { at: 0 };
+    const words = new Set<string>();
+    const delays = [0, 160, 320];
+    let n = 0;
+    const deadline = Date.now() + 120_000;
+    while (Date.now() < deadline && words.size < 3) {
+      const bits = await follow(page, cdp, lastTap);
+      if (!(bits & SHOT_BITS)) continue;
+      await touch(cdp, 'touchStart', 2, anchor.x, anchor.y);
+      await touch(cdp, 'touchMove', 2, anchor.x, anchor.y - Math.round(radius * 0.6));
+      await page.waitForTimeout(delays[n++ % delays.length]!);
+      await touch(cdp, 'touchEnd', 2);
+      const until = Date.now() + 1_200;
+      while (Date.now() < until) {
+        const t = (await guides(page)).timing;
+        if (t) {
+          if (!words.has(t)) await page.screenshot({ path: `docs/images/guides-timing-${t}.png` });
+          words.add(t);
+          break;
+        }
+        await page.waitForTimeout(40);
+      }
+    }
+    expect(words.size).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });
 });
