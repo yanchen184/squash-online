@@ -223,7 +223,7 @@
    "loop": true,
    "width": 2816,
    "height": 1280,
-   "bytes": 21684,
+   "bytes": 25076,
    "rects": [
     {
      "facing": "back",
@@ -1302,7 +1302,7 @@
    "loop": false,
    "width": 2464,
    "height": 1280,
-   "bytes": 16932,
+   "bytes": 19742,
    "rects": [
     {
      "facing": "back",
