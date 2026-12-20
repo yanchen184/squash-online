@@ -18,6 +18,10 @@ namespace WallRally.View
         float camX = (float)C.CENTER_X;
         float logFrame, vel, kickAmp, kickDur = 1, kickT = 1, zoom = 1;
         float shakeAmp, shakeDur, shakeT;
+        float fitAspect = -1, fitPitch, fitHalfTan;
+        const float PortraitHeight = 6.2f, PortraitBack = 4.6f;
+        /// <summary>Screen height fraction (from the bottom) below the page HUD, where the front wall top is framed in portrait.</summary>
+        const float PortraitTop = 0.86f;
         public float Zoom => zoom;
 
         public CameraRig(Camera cam) { this.cam = cam; }
@@ -66,10 +70,22 @@ namespace WallRally.View
             zoom = Mathf.Exp(logFrame) * (1 + env);
 
             bool portrait = Portrait;
-            float baseFov = cam.aspect >= 1.2f ? 50 : Mathf.Min(82, 50 * Mathf.Pow(1.2f / cam.aspect, 0.75f));
-            cam.fieldOfView = 2 * Mathf.Atan(Mathf.Tan(baseFov * Mathf.Deg2Rad / 2) / zoom) * Mathf.Rad2Deg;
-            var pos = World.Of(camX, portrait ? 6.2 : 5.1, C.COURT_L + (portrait ? 4.6 : 3.9));
+            var pos = World.Of(camX, portrait ? PortraitHeight : 5.1, C.COURT_L + (portrait ? PortraitBack : 3.9));
             var target = World.Of(C.CENTER_X + (camX - C.CENTER_X) * 0.5, 0.9, portrait ? 3.6 : 3.2);
+            float halfTan;
+            if (portrait)
+            {
+                if (cam.aspect != fitAspect) { fitAspect = cam.aspect; FitPortrait(fitAspect, out fitPitch, out fitHalfTan); }
+                halfTan = fitHalfTan;
+                var flat = new Vector3(target.x - pos.x, 0, target.z - pos.z).normalized;
+                target = pos + flat + Vector3.down * Mathf.Tan(fitPitch);
+            }
+            else
+            {
+                float baseFov = cam.aspect >= 1.2f ? 50 : Mathf.Min(82, 50 * Mathf.Pow(1.2f / cam.aspect, 0.75f));
+                halfTan = Mathf.Tan(baseFov * Mathf.Deg2Rad / 2);
+            }
+            cam.fieldOfView = 2 * Mathf.Atan(halfTan / zoom) * Mathf.Rad2Deg;
 
             if (shakeT < shakeDur)
             {
@@ -81,6 +97,37 @@ namespace WallRally.View
             }
             cam.transform.position = pos;
             cam.transform.rotation = Quaternion.LookRotation(target - pos, Vector3.up);
+        }
+
+        /// <summary>
+        /// Portrait framing at zoom 1: the pitch and the smallest vertical half-angle tangent that keep the front wall
+        /// top below the HUD (screen fraction PortraitTop from the bottom) and the floor near the back wall inside the
+        /// screen width and above the bottom edge.
+        /// </summary>
+        static void FitPortrait(float aspect, out float pitch, out float halfTan)
+        {
+            double w = C.COURT_W, l = C.COURT_L, cx = C.CENTER_X, back = l - 0.8, inset = 0.4;
+            var pts = new[]
+            {
+                new Vector3(0, 0, 0), new Vector3((float)w, 0, 0),
+                new Vector3(0, (float)C.FRONT_OUT, 0), new Vector3((float)w, (float)C.FRONT_OUT, 0),
+                new Vector3((float)inset, 0, (float)back), new Vector3((float)(w - inset), 0, (float)back),
+                new Vector3((float)cx, 0, (float)l),
+            };
+            float topNdc = 2 * PortraitTop - 1, camZ = (float)(l + PortraitBack);
+            pitch = 0.6f; halfTan = 1;
+            for (int i = 100; i < 850; i++)
+            {
+                float p = i / 10f * Mathf.Deg2Rad, cos = Mathf.Cos(p), sin = Mathf.Sin(p), need = 0;
+                foreach (var q in pts)
+                {
+                    float dx = q.x - (float)cx, dy = q.y - PortraitHeight, dz = camZ - q.z;
+                    float zc = dz * cos - dy * sin, yc = dy * cos + dz * sin;
+                    if (zc <= 0.1f) { need = float.MaxValue; break; }
+                    need = Mathf.Max(need, Mathf.Abs(dx / zc) / aspect, yc > 0 ? yc / zc / topNdc : -yc / zc);
+                }
+                if (need < halfTan || i == 100) { halfTan = need; pitch = p; }
+            }
         }
 
         static float Smooth(float u) { float c = Mathf.Clamp01(u); return c * c * (3 - 2 * c); }

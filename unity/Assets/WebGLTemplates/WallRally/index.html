@@ -24,8 +24,25 @@
           <button data-d="easy">簡單</button><button data-d="normal" class="on">普通</button><button data-d="hard">困難</button>
         </div>
       </div>
-      <button id="play" class="primary">開打</button>
+      <div class="buttons"><button id="play" class="primary">對電腦開打</button><button id="online-open">線上對戰</button></div>
       <p class="hint small">點地板跑位・按住拖出去放開擊球：拖越快越平越快、拖越長越高</p>
+    </div>
+
+    <div id="online" class="ui hidden">
+      <h1>線上對戰</h1>
+      <label class="field"><span class="label">你的名字</span><input id="on-name" maxlength="12" autocomplete="off"></label>
+      <button id="on-create" class="primary">建立房間</button>
+      <div class="row"><input id="on-code" class="code-in" maxlength="4" placeholder="房號" autocomplete="off" autocapitalize="characters"><button id="on-join" class="ghost">加入</button></div>
+      <p id="on-status" class="hint"></p>
+      <button id="on-back" class="ghost">返回</button>
+    </div>
+
+    <div id="room" class="ui hidden">
+      <div class="room-head"><span class="label">房號</span><b id="room-code"></b></div>
+      <div id="room-seats" class="seats"></div>
+      <p class="hint">選你的球員，兩邊都按準備就開打（先到 11 分）</p>
+      <div id="room-cards" class="cards"></div>
+      <div class="buttons"><button id="room-ready" class="primary">準備</button><button id="room-leave">離開</button></div>
     </div>
 
     <div id="versus" class="ui hidden">
@@ -41,7 +58,9 @@
     <div id="hud" class="ui hidden">
       <div class="score"><div class="who me"><span id="hud-me-name"></span><b id="hud-me">0</b></div><div class="to">先到 11 分</div><div class="who them"><b id="hud-them">0</b><span id="hud-them-name"></span></div></div>
       <div id="serve" class="serve"></div>
+      <div id="hud-rtt" class="serve rtt"></div>
     </div>
+    <div id="offline" class="ui hidden"><div id="offline-text" class="title">對手離線</div><button id="offline-menu" class="primary">回到選單</button></div>
     <div id="banner" class="ui hidden"></div>
 
     <div id="result" class="ui hidden">
@@ -52,6 +71,7 @@
     <div id="ver" class="ver"></div>
 
     <script src="ui.js"></script>
+    <script src="net.js"></script>
     <script>
       var canvas = document.getElementById("unity-canvas");
       var config = {

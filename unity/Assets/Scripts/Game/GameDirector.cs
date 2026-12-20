@@ -12,12 +12,12 @@ namespace WallRally.Game
     /// Runs one match against the computer at 60 Hz and draws it. The page sends setup and pointer
     /// messages (SendMessage "Director"); results go back through WebBridge.
     /// </summary>
-    public sealed class GameDirector : MonoBehaviour
+    public sealed partial class GameDirector : MonoBehaviour
     {
         public Mats mats;
         public Camera cam;
 
-        const int Me = 0, Them = 1;
+        int me = 0, them = 1;
         MatchState s;
         AiMemory ai, autoAi;
         SimpleControls controls;
@@ -114,14 +114,14 @@ namespace WallRally.Game
             if (tracker == null || !Parse(v, out var x, out var y, out var t, out _, out _)) return;
             tracker.Add(x, y, t);
             if (!pulling && Dist(x, y) >= PullTune.Default.deadPx) pulling = true;
-            if (pulling && s.phase != Phase.MatchOver) controls.Hold(s, tracker.Read(t));
+            if (pulling && s != null && s.phase != Phase.MatchOver) controls.Hold(s, tracker.Read(t));
         }
 
         public void PointerUp(string v)
         {
             if (tracker == null || !Parse(v, out var x, out var y, out var t, out _, out _)) return;
             tracker.Add(x, y, t);
-            if (pulling)
+            if (pulling && s != null)
             {
                 if (Dist(x, y) >= PullTune.Default.deadPx)
                 {
@@ -172,25 +172,32 @@ namespace WallRally.Game
         Character meChar, themChar;
         Difficulty difficulty;
 
-        void Setup(string me, string them, Difficulty diff, uint seed)
+        void Setup(string meId, string themId, Difficulty diff, uint seed)
         {
-            meChar = Roster.Of(me); themChar = Roster.Of(them); difficulty = diff;
+            EndOnline();
+            meChar = Roster.Of(meId); themChar = Roster.Of(themId); difficulty = diff;
             s = Match.Create(1, seed, 0, meChar.style, themChar.style);
             ai = Ai.Create(seed * 17 + 5, Ai.ProfileOf(diff));
             autoAi = Ai.Create(seed * 31 + 7, Ai.ProfileOf(Difficulty.Hard));
-            controls = new SimpleControls(Me, PullTune.Default) { snap = PullTune.Default.SnapFor(diff) };
-            players[0].Init(new PlayerSheets(meChar.id), shadowMat, disc);
-            players[1].Init(new PlayerSheets(themChar.id), shadowMat, disc);
+            controls = new SimpleControls(me, PullTune.Default) { snap = PullTune.Default.SnapFor(diff) };
+            InitViews(meChar.id, themChar.id);
+            Render(0);
+            SendScore();
+        }
+
+        void InitViews(string id0, string id1)
+        {
+            players[0].Init(new PlayerSheets(id0), shadowMat, disc);
+            players[1].Init(new PlayerSheets(id1), shadowMat, disc);
             running = false; finished = false; acc = 0; hitStop = 0; shotKey = -1; tracker = null; pulling = false;
             rig.Reset();
             marker.Release();
-            Render(0);
-            SendScore();
         }
 
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            if (online) { NetUpdate(dt); return; }
             if (running && !finished)
             {
                 acc += dt * speed;
@@ -209,16 +216,16 @@ namespace WallRally.Game
         void Tick()
         {
             int in0 = autoplay
-                ? Ai.Input(Ai.ViewFor(s, Me), Me, autoAi)
+                ? Ai.Input(Ai.ViewFor(s, me), me, autoAi)
                 : controls.Read(s) | (pulling ? 0 : In.AUTO);
-            int in1 = Ai.Input(Ai.ViewFor(s, Them), Them, ai);
+            int in1 = Ai.Input(Ai.ViewFor(s, them), them, ai);
             s = Match.Step(s, in0, in1);
             if (controls.Target == null) marker.Release();
             foreach (var e in s.events) OnEvent(e);
             if (Match.IsOver(s) && !finished)
             {
                 finished = true;
-                WebBridge.Send("{\"type\":\"result\",\"winner\":" + s.score.winner + ",\"me\":" + s.score.points[0] + ",\"them\":" + s.score.points[1] + "}");
+                SendResult();
             }
         }
 
@@ -229,51 +236,66 @@ namespace WallRally.Game
                 case EventType.Hit:
                     if (e.shot == ShotType.Serve) break;
                     var stroke = Feel.StrokeOf(s.players[e.side].key, e);
-                    var imp = Feel.HitImpact(e, stroke, Me);
+                    var imp = Feel.HitImpact(e, stroke, me);
                     hitStop = Math.Max(hitStop, imp.stopFrames);
                     if (imp.shake > 0) rig.Shake(imp.shake, imp.shakeMs);
                     if (Feel.Heavy(stroke) && e.quality != Quality.Loose) rig.DoKick(CameraRig.Kick.Kill);
                     else if (e.reach == Reach.Dive) rig.DoKick(CameraRig.Kick.Save);
-                    else if (e.side == Me) rig.DoKick(CameraRig.Kick.Hit);
+                    else if (e.side == me) rig.DoKick(CameraRig.Kick.Hit);
+                    announced = Math.Max(announced, ShotKeyOf(s));
                     var text = Feel.CallText(e.shot, e.variant);
-                    if (text != null)
-                    {
-                        var p = s.players[e.side];
-                        var sp = cam.WorldToViewportPoint(World.Of(p.x, 2.1, p.z));
-                        WebBridge.Send("{\"type\":\"call\",\"text\":" + WebBridge.Q(text) + ",\"side\":" + (e.side == Me ? "\"me\"" : "\"opp\"")
-                            + ",\"heavy\":" + (Feel.CallHeavy(e.shot, e.variant) ? "true" : "false")
-                            + ",\"x\":" + F(sp.x) + ",\"y\":" + F(1 - sp.y) + "}");
-                    }
+                    if (text != null) SendCall(text, e.side, Feel.CallHeavy(e.shot, e.variant), s.players[e.side]);
                     break;
                 case EventType.Wall:
                     if (e.wall == Wall.Front && e.speed >= Feel.FrontHardSpeed) rig.Shake(Feel.Front.shake, Feel.Front.shakeMs);
                     break;
                 case EventType.RallyEnd:
                     rig.DoKick(CameraRig.Kick.Point);
-                    WebBridge.Send("{\"type\":\"point\",\"winner\":" + e.winner + ",\"reason\":" + WebBridge.Q(e.reason.ToString()) + "}");
+                    if (online) break;
+                    WebBridge.Send("{\"type\":\"point\",\"winner\":" + (e.winner == me ? 0 : 1) + ",\"reason\":" + WebBridge.Q(e.reason.ToString()) + "}");
                     SendScore();
                     break;
             }
         }
 
-        void SendScore()
+        void SendCall(string text, int side, bool heavy, Player p)
         {
-            WebBridge.Send("{\"type\":\"score\",\"me\":" + s.score.points[0] + ",\"them\":" + s.score.points[1] + ",\"server\":" + s.score.server
+            var sp = cam.WorldToViewportPoint(World.Of(p.x, 2.1, p.z));
+            WebBridge.Send("{\"type\":\"call\",\"text\":" + WebBridge.Q(text) + ",\"side\":" + (side == me ? "\"me\"" : "\"opp\"")
+                + ",\"heavy\":" + (heavy ? "true" : "false")
+                + ",\"x\":" + F(sp.x) + ",\"y\":" + F(1 - sp.y) + "}");
+        }
+
+        void SendScore() => SendScore(s);
+
+        void SendScore(MatchState x)
+        {
+            WebBridge.Send("{\"type\":\"score\",\"me\":" + x.score.points[me] + ",\"them\":" + x.score.points[them] + ",\"server\":" + (x.score.server == me ? 0 : 1)
                 + ",\"meId\":" + WebBridge.Q(meChar.id) + ",\"themId\":" + WebBridge.Q(themChar.id) + "}");
+        }
+
+        /// <summary>Winner and points from the viewer's side: winner 0 means this player won.</summary>
+        void SendResult() => SendResult(s);
+
+        void SendResult(MatchState x)
+        {
+            WebBridge.Send("{\"type\":\"result\",\"winner\":" + (x.score.winner == me ? 0 : 1) + ",\"me\":" + x.score.points[me] + ",\"them\":" + x.score.points[them] + "}");
         }
 
         static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 
         void Render(float dt)
         {
+            if (s == null) return;
+            var v = online ? NetView(dt) : s;
             float step = hitStop > 0 ? 0 : dt * speed;
-            for (int i = 0; i < 2; i++) players[i].Show(s.players[i], cam, step);
-            bool ballShown = s.phase == Phase.Serve || s.phase == Phase.Rally || s.phase == Phase.Point;
-            ball.Show(s.ball.p, ballShown);
+            for (int i = 0; i < 2; i++) players[i].Show(v.players[i], cam, step);
+            bool ballShown = v.phase == Phase.Serve || v.phase == Phase.Rally || v.phase == Phase.Point;
+            ball.Show(v.ball.p, ballShown);
             aimGuide.Show(pulling ? controls.Preview : null);
             UpdateShotGuide();
             marker.Tick(dt);
-            rig.Update(dt, s.players[Me], s.players[Them], ballShown ? s.ball.p : (Vec3?)null);
+            rig.Update(dt, v.players[me], v.players[them], ballShown ? v.ball.p : (Vec3?)null);
         }
 
         void UpdateShotGuide()
@@ -283,8 +305,8 @@ namespace WallRally.Game
             if (key == shotKey) return;
             shotKey = key;
             var p = key != -1 ? Aim.StrikePreview(s.ball) : null;
-            mineGuide.Show(striker == Me ? p : null);
-            theirGuide.Show(striker == Them ? p : null);
+            mineGuide.Show(striker == me ? p : null);
+            theirGuide.Show(striker == them ? p : null);
         }
     }
 }

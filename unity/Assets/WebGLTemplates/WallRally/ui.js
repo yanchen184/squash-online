@@ -13,13 +13,13 @@
   var unityReady = false, gameReady = false;
 
   // Read by automated tests.
-  var wr = window.__wr = { phase: "loading", score: { me: 0, them: 0 }, result: null, calls: [], points: [], swings: 0 };
+  var wr = window.__wr = { phase: "loading", mode: "solo", score: { me: 0, them: 0 }, result: null, calls: [], points: [], swings: 0 };
 
   function send(method, arg) {
     if (window.unityInstance) window.unityInstance.SendMessage("Director", method, arg == null ? "" : String(arg));
   }
   function show(id) {
-    ["select", "versus", "hud", "result", "banner"].forEach(function (k) { $(k).classList.toggle("hidden", id.indexOf(k) < 0); });
+    ["select", "versus", "hud", "result", "banner", "online", "room", "offline"].forEach(function (k) { $(k).classList.toggle("hidden", id.indexOf(k) < 0); });
   }
   function byId(id) { return roster.filter(function (c) { return c.id === id; })[0] || roster[0]; }
   function portrait(id) { return "portraits/" + id + ".png"; }
@@ -30,10 +30,12 @@
     try {
       if (m.type === "ready") { roster = m.roster; gameReady = true; boot(); }
       else if (!gameReady) return;
+      else if (m.type === "netstats") addNetStats(m);
       else if (m.type === "score") onScore(m);
       else if (m.type === "point") onPoint(m);
       else if (m.type === "call") onCall(m);
       else if (m.type === "result") onResult(m);
+      else if (m.type === "input" && window.__wrNet) window.__wrNet.input(m);
     } catch (e) {
       console.error("WallRally UI message " + m.type + " failed", e);
     }
@@ -47,7 +49,10 @@
       .then(function (v) { wr.version = v.trim(); $("ver").textContent = v.trim().slice(0, 7); }).catch(function () {});
     resize();
     buildSelect();
-    if (auto) {
+    if (params.get("room") || params.get("online")) {
+      pick.me = params.get("me") || pick.me;
+      window.__wrNet.open(params.get("room"));
+    } else if (auto) {
       pick.me = params.get("me") || "dada";
       pick.them = params.get("them") || otherThan(pick.me);
       pick.diff = params.get("diff") || "normal";
@@ -90,21 +95,41 @@
     if (b) { pick.diff = b.dataset.d; markSelect(); }
   });
   $("play").addEventListener("click", function () { pick.them = otherThan(pick.me); startMatch(); });
-  $("again").addEventListener("click", startMatch);
-  $("change").addEventListener("click", function () { wr.phase = "select"; show(["select"]); });
+  $("again").addEventListener("click", function () { if (wr.mode === "online") window.__wrNet.rematch(); else startMatch(); });
+  $("change").addEventListener("click", function () {
+    if (wr.mode === "online") window.__wrNet.leave();
+    else { wr.phase = "select"; show(["select"]); }
+  });
 
   // ---------- versus + countdown ----------
+  var names = { me: "", them: "" };
+  function resetMatchState() { wr.result = null; wr.calls = []; wr.points = []; wr.swings = 0; wr.score = { me: 0, them: 0 }; wr.net = { frames: 0, teleports: 0, snaps: 0, oppMaxExcess: 0, ballMaxExcess: 0 }; }
+  function addNetStats(m) {
+    var n = wr.net;
+    if (!n) return;
+    n.frames += m.frames; n.teleports += m.teleports; n.snaps += m.snaps;
+    n.oppMaxExcess = Math.max(n.oppMaxExcess, m.oppMaxExcess); n.ballMaxExcess = Math.max(n.ballMaxExcess, m.ballMaxExcess);
+  }
+
   function startMatch() {
     var me = byId(pick.me), them = byId(pick.them);
     var seed = Number(params.get("seed")) || (Date.now() % 1000000000);
-    wr.result = null; wr.calls = []; wr.points = []; wr.swings = 0; wr.score = { me: 0, them: 0 };
+    wr.mode = "solo";
+    resetMatchState();
     send("StartMatch", [me.id, them.id, pick.diff, seed, auto ? 1 : 0].join(","));
     send("SetSpeed", speed);
+    fillVersus(me, them, me.name, them.name + "（電腦）");
+    countdown(auto ? 400 : 1600, auto ? 250 : 700, function () { send("Go"); });
+  }
+
+  /** Versus screen: portraits, names and the 1-10 stat comparison. */
+  function fillVersus(me, them, meName, themName) {
+    names = { me: meName, them: themName.replace("（電腦）", "") };
     $("vs-me-img").src = portrait(me.id); $("vs-them-img").src = portrait(them.id);
-    $("vs-me-name").textContent = me.name; $("vs-them-name").textContent = them.name + "（電腦）";
+    $("vs-me-name").textContent = meName; $("vs-them-name").textContent = themName;
     $("vs-me-style").textContent = me.style; $("vs-me-style").style.color = me.color;
     $("vs-them-style").textContent = them.style; $("vs-them-style").style.color = them.color;
-    $("hud-me-name").textContent = me.name; $("hud-them-name").textContent = them.name;
+    $("hud-me-name").textContent = names.me; $("hud-them-name").textContent = names.them;
     $("vs-stats").innerHTML = STAT_NAMES.map(function (n, i) {
       var a = me.stats[i], b = them.stats[i];
       return "<div class='v" + (a > b ? " win" : "") + "'>" + a + "</div>" +
@@ -116,8 +141,11 @@
     $("count").textContent = "";
     wr.phase = "versus";
     show(["versus"]);
+  }
+
+  /** "3, 2, 1, 開始！" starting after `first` ms, `gap` ms apart; then shows the HUD and calls onGo. */
+  function countdown(first, gap, onGo) {
     var steps = ["3", "2", "1", "開始！"], i = 0;
-    var gap = auto ? 250 : 700;
     setTimeout(function tick() {
       if (wr.phase !== "versus") return;
       if (i < steps.length) {
@@ -127,16 +155,16 @@
       } else {
         wr.phase = "play";
         show(["hud"]);
-        send("Go");
+        onGo();
       }
-    }, auto ? 400 : 1600);
+    }, first);
   }
 
   // ---------- in game ----------
   function onScore(m) {
     wr.score = { me: m.me, them: m.them };
     $("hud-me").textContent = m.me; $("hud-them").textContent = m.them;
-    $("serve").textContent = byId(m.server === 0 ? m.meId : m.themId).name + " 發球";
+    $("serve").textContent = (m.server === 0 ? names.me : names.them) + " 發球";
   }
   var bannerTimer = 0;
   function onPoint(m) {
@@ -166,9 +194,18 @@
     $("result-title").textContent = win ? "你贏了" : "你輸了";
     $("result-title").style.color = win ? "#ffd23f" : "#ff6a13";
     $("result").dataset.winner = win ? "you" : "opponent";
-    $("result-score").textContent = byId(pick.me).name + " " + m.me + " : " + m.them + " " + byId(pick.them).name;
+    $("result-score").textContent = names.me + " " + m.me + " : " + m.them + " " + names.them;
+    $("again").textContent = "再來一場";
+    $("change").textContent = wr.mode === "online" ? "回到選單" : "換角色";
     setTimeout(function () { show(["result"]); }, 900 / speed);
   }
+
+  window.__wrUI = {
+    send: send, show: show, byId: byId, portrait: portrait, statRows: statRows, pick: pick,
+    fillVersus: fillVersus, countdown: countdown, resetMatchState: resetMatchState,
+    roster: function () { return roster; }
+  };
+  $("online-open").addEventListener("click", function () { window.__wrNet.open(); });
 
   // ---------- pointer → Unity, swipe trail ----------
   var canvas = $("unity-canvas"), trail = $("trail"), ctx = trail.getContext("2d");
