@@ -1,9 +1,10 @@
 # 迴牆對決 Unity 版
 
-Unity 6 WebGL 版的迴牆對決，第一回合：單人對電腦打一局。線上：https://squash-unity.yanchen.app
+Unity 6 WebGL 版的迴牆對決：單人對電腦、線上 1v1（訪客房間，開房或輸入房號）。網址：https://squash-unity.yanchen.app
 
 ```
 頁面 DOM（選角／倒數／HUD／結算／軌跡） ⇄ SendMessage / WR_Send ⇄ GameDirector ⇄ C# 模擬（與網頁版逐 tick 相同）
+線上：net.js ⇄ WebSocket /api/rooms/<房號>/ws ⇄ GuestRoomDO（網頁版 RoomCore + 模擬，權威方）
 ```
 
 ![比賽畫面](docs/images/match-1440.png)
@@ -22,6 +23,8 @@ Unity 6 WebGL 版的迴牆對決，第一回合：單人對電腦打一局。線
 | `bash unity/tools/simreport/run.sh test` | 擊球模型、得分、角色評分、AI 對打 |
 | `bash unity/tools/simreport/run.sh human 600` | 人類失誤模擬回球率（C#） |
 | `npx vitest run --config unity/tools/parity/vitest.config.ts` | 網頁版同一組模擬，用來對照 |
+| `SNAP_OUT=/tmp/snap.jsonl npx vitest run --config unity/tools/parity/vitest.config.ts snapshot` 後 `bash unity/tools/simreport/run.sh snapshot /tmp/snap.jsonl` | 線上快照 JSON 解碼後重播，與網頁版逐 tick 比對 |
+| `npx tsc -p unity/deploy/tsconfig.json` | 部署端 Worker 與房間的型別檢查 |
 
 ## 東西放哪
 
@@ -31,7 +34,10 @@ Unity 6 WebGL 版的迴牆對決，第一回合：單人對電腦打一局。線
 | `Assets/Scripts/Control` | 拉拍轉擊球、點地移動 |
 | `Assets/Scripts/Game` | `GameDirector`、角色表、與頁面的橋接、打擊感 |
 | `Assets/Scripts/View` | 場地、球員精靈、落點圈、移動標記、鏡頭 |
-| `Assets/WebGLTemplates/WallRally` | 頁面 DOM、CSS、`ui.js` |
+| `Assets/Scripts/Game/GameDirector.Net.cs` | 線上模式：本地預測、快照校正、比分與結果 |
+| `Assets/Scripts/Game/Predictor.cs`、`StateJson.cs`、`Json.cs` | 預測重播、快照 JSON 轉 `MatchState` |
+| `Assets/WebGLTemplates/WallRally` | 頁面 DOM、CSS、`ui.js`；線上連線 `net.js` |
+| `deploy/worker.ts`、`deploy/guest-room-do.ts` | Cloudflare Worker：靜態檔、`POST /api/rooms` 開房、房間 Durable Object |
 | `Assets/Editor` | 命令列建置與場景產生 |
 | `tools/art/convert.py` | 從 repo 的像素圖產生 `Assets/Resources/Players` 與頭像 |
 
@@ -44,3 +50,6 @@ Unity 6 WebGL 版的迴牆對決，第一回合：單人對電腦打一局。線
 | `me` / `them` | 搭配 `auto=1`；角色 id：`baobo`、`dada`、`jimmy`、`xiaobai` |
 | `diff` | 搭配 `auto=1`；`easy`、`normal`、`hard` |
 | `seed` | 亂數種子 |
+| `online=1` | 開啟線上對戰畫面 |
+| `room=房號` | 直接加入該房間；`me` 為預選角色 |
+| `auto=1`（線上） | 進房自動準備，由電腦操作自己這一方 |

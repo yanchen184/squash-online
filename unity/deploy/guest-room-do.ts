@@ -1,0 +1,235 @@
+import { DurableObject } from 'cloudflare:workers';
+import { MAX_STRIKES, MESSAGE_BURST, MESSAGES_PER_SECOND, NAME_MAX_LENGTH, parseClientMessage, RateLimiter, type ServerMessage, VS_INTRO_TICKS } from '../../src/net/protocol';
+import { JOIN_ERROR_TEXT, RoomCore, type Outgoing } from '../../src/net/room';
+import type { Side } from '../../src/sim/types';
+
+const META_KEY = 'meta';
+const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+const FRAME_MS = 1000 / 60;
+const MAX_CATCHUP_TICKS = 8;
+/** A socket that has not sent a valid hello within this time is closed. */
+const HELLO_TIMEOUT_MS = 5_000;
+/** Clients ping every second; a socket silent for this long is treated as disconnected. */
+const SILENCE_MS = 4_000;
+const SILENCE_CHECK_MS = 1_000;
+
+export const CLOSE = { replaced: 4000, unauthorized: 4001, rateLimited: 4002, rejected: 4003, silent: 4004 } as const;
+
+/** Guest identity carried in the hello message's ticket field: "guest:<id>:<name>". */
+export interface Guest {
+  readonly id: string;
+  readonly name: string;
+}
+
+const GUEST_ID = /^[A-Za-z0-9]{8,32}$/;
+
+export function parseGuest(ticket: string): Guest | null {
+  const m = /^guest:([^:]+):(.+)$/s.exec(ticket);
+  if (!m || !GUEST_ID.test(m[1]!)) return null;
+  const name = m[2]!.replace(/[\u0000-\u001f\u007f<>&"']/g, '').trim().slice(0, NAME_MAX_LENGTH);
+  return name ? { id: m[1]!, name } : null;
+}
+
+interface Meta {
+  readonly code: string;
+  readonly expiresAt: number;
+}
+
+interface Conn {
+  guestId: string | null;
+  seat: Side | null;
+  readonly limiter: RateLimiter;
+  strikes: number;
+  lastSeen: number;
+}
+
+const json = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
+
+/** One guest room: the same authoritative RoomCore as the web version, without lobby tickets. */
+export class GuestRoomDO extends DurableObject {
+  private room: RoomCore | null = null;
+  private readonly conns = new Map<WebSocket, Conn>();
+  private loop: ReturnType<typeof setInterval> | null = null;
+  private watch: ReturnType<typeof setInterval> | null = null;
+  private lastFrame = 0;
+  private budget = 0;
+
+  async init(code: string): Promise<boolean> {
+    const existing = await this.ctx.storage.get<Meta>(META_KEY);
+    if (existing && existing.expiresAt > Date.now()) return false;
+    const meta: Meta = { code, expiresAt: Date.now() + ROOM_TTL_MS };
+    await this.ctx.storage.put(META_KEY, meta);
+    await this.ctx.storage.setAlarm(meta.expiresAt);
+    return true;
+  }
+
+  async alarm(): Promise<void> {
+    for (const ws of this.conns.keys()) ws.close(1001, '房間已過期');
+    this.conns.clear();
+    this.stopLoop();
+    this.stopWatch();
+    this.room = null;
+    await this.ctx.storage.deleteAll();
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const meta = await this.ctx.storage.get<Meta>(META_KEY);
+    if (!meta || meta.expiresAt < Date.now()) return json(404, { error: '找不到這個房間' });
+    if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json(426, { error: '需要 WebSocket' });
+    this.room ??= new RoomCore(meta.code, 1, 'clear', VS_INTRO_TICKS);
+    const { 0: client, 1: server } = new WebSocketPair();
+    server.accept();
+    this.attach(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private attach(ws: WebSocket): void {
+    const conn: Conn = { guestId: null, seat: null, limiter: new RateLimiter(MESSAGE_BURST, MESSAGES_PER_SECOND, Date.now()), strikes: 0, lastSeen: Date.now() };
+    this.conns.set(ws, conn);
+    ws.addEventListener('message', (e) => this.onMessage(ws, conn, e.data));
+    ws.addEventListener('close', () => this.onClose(ws, conn));
+    ws.addEventListener('error', () => this.onClose(ws, conn));
+    this.ensureWatch();
+  }
+
+  private sendTo(ws: WebSocket, msg: ServerMessage): void {
+    try {
+      ws.send(JSON.stringify(msg));
+    } catch {
+      this.onClose(ws, this.conns.get(ws));
+    }
+  }
+
+  private deliver(out: readonly Outgoing[]): void {
+    for (const { to, msg } of out) {
+      const text = JSON.stringify(msg);
+      for (const [ws, c] of this.conns) {
+        if (c.seat === null || (to !== 'all' && to !== c.seat)) continue;
+        try {
+          ws.send(text);
+        } catch {
+          this.onClose(ws, c);
+        }
+      }
+    }
+  }
+
+  private strike(ws: WebSocket, conn: Conn, code: string): void {
+    conn.strikes += 1;
+    if (conn.strikes > MAX_STRIKES) ws.close(CLOSE.rateLimited, '訊息太多或格式錯誤');
+    else this.sendTo(ws, { t: 'error', code });
+  }
+
+  private onMessage(ws: WebSocket, conn: Conn, data: unknown): void {
+    conn.lastSeen = Date.now();
+    if (!conn.limiter.take(conn.lastSeen)) return this.strike(ws, conn, 'rate-limited');
+    const msg = parseClientMessage(data);
+    if (!msg) return this.strike(ws, conn, 'bad-message');
+    if (msg.t === 'ping') return this.sendTo(ws, { t: 'pong', c: msg.c });
+    if (msg.t === 'hello') return this.hello(ws, conn, msg.ticket);
+    const room = this.room;
+    if (!conn.guestId || !room) {
+      ws.close(CLOSE.unauthorized, '請先送出 hello');
+      return;
+    }
+    const id = conn.guestId;
+    switch (msg.t) {
+      case 'ready':
+        this.deliver(room.setReady(id, msg.ready, crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1));
+        if (room.phase === 'playing') this.ensureLoop();
+        return;
+      case 'pick':
+        return this.deliver(room.pick(id, msg.character));
+      case 'config':
+        return this.deliver(room.configure(id, msg.bestOf));
+      case 'input':
+        return room.input(id, msg.seq, msg.bits);
+      case 'rematch':
+        return this.deliver(room.rematch(id));
+    }
+  }
+
+  private hello(ws: WebSocket, conn: Conn, ticket: string): void {
+    if (conn.guestId) return this.strike(ws, conn, 'bad-message');
+    const guest = parseGuest(ticket);
+    const room = this.room;
+    if (!guest || !room) {
+      ws.close(CLOSE.unauthorized, '訪客身分格式錯誤');
+      return;
+    }
+    for (const [other, c] of this.conns) {
+      if (other !== ws && c.guestId === guest.id) {
+        c.guestId = null;
+        c.seat = null;
+        other.close(CLOSE.replaced, '已在其他地方連線');
+      }
+    }
+    const joined = room.join(guest.id, guest.name);
+    if ('error' in joined) {
+      this.sendTo(ws, { t: 'error', code: joined.error });
+      ws.close(CLOSE.rejected, JOIN_ERROR_TEXT[joined.error]);
+      return;
+    }
+    conn.guestId = guest.id;
+    conn.seat = joined.seat;
+    this.deliver(joined.out);
+    if (room.phase === 'playing') this.ensureLoop();
+  }
+
+  private onClose(ws: WebSocket, conn: Conn | undefined): void {
+    if (!conn || !this.conns.delete(ws)) return;
+    if (conn.guestId && this.room) this.deliver(this.room.leave(conn.guestId, Date.now()));
+    if (this.conns.size === 0) this.stopWatch();
+  }
+
+  /** Closes sockets that sent no hello in time or went silent (a cut network does not always close the socket). */
+  private ensureWatch(): void {
+    if (this.watch) return;
+    this.watch = setInterval(() => {
+      const now = Date.now();
+      for (const [ws, c] of this.conns) {
+        const limit = c.guestId ? SILENCE_MS : HELLO_TIMEOUT_MS;
+        if (now - c.lastSeen < limit) continue;
+        this.onClose(ws, c);
+        try {
+          ws.close(CLOSE.silent, c.guestId ? '連線逾時' : '沒有收到 hello');
+        } catch {
+          // The socket is already gone.
+        }
+      }
+    }, SILENCE_CHECK_MS);
+  }
+
+  private stopWatch(): void {
+    if (this.watch) clearInterval(this.watch);
+    this.watch = null;
+  }
+
+  private ensureLoop(): void {
+    if (this.loop) return;
+    this.lastFrame = Date.now();
+    this.budget = 0;
+    this.loop = setInterval(() => this.frame(), FRAME_MS);
+  }
+
+  private stopLoop(): void {
+    if (this.loop) clearInterval(this.loop);
+    this.loop = null;
+  }
+
+  private frame(): void {
+    const room = this.room;
+    if (!room || room.phase !== 'playing') {
+      this.stopLoop();
+      return;
+    }
+    const now = Date.now();
+    this.budget = Math.min(this.budget + (now - this.lastFrame) / FRAME_MS, MAX_CATCHUP_TICKS);
+    this.lastFrame = now;
+    while (this.budget >= 1 && room.phase === 'playing') {
+      this.budget -= 1;
+      this.deliver(room.tick(now));
+    }
+  }
+}
