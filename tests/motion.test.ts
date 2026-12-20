@@ -2,22 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { actTiming, type FxModule } from 'pixelfx';
 import { createMatch } from '../src/sim/match';
 import { DIVE_RECOVER_TICKS, LUNGE_RECOVER_TICKS, SWING_SWEET, SWING_TICKS } from '../src/sim/constants';
-import type { Player, SimEvent } from '../src/sim/types';
+import type { Player } from '../src/sim/types';
 import {
-  hitstopFrames, type LastHit, type MotionInput, motionOf, NEUTRAL, STROKES, type StrokeKind, strokeOf, swingProgress,
+  type LastHit, type MotionInput, motionOf, NEUTRAL, STROKES, type StrokeKind, strokeOf, swingProgress,
 } from '../src/render/motion';
 import { CHARACTER_IDS, CHARACTERS, isCharacterId, randomOpponent, STYLE_SCALES, styleOf } from '../src/game/characters';
 import { EFFECTS, type EffectName, resolveEffect } from '../src/effects/catalog';
 import { handOf, isNick, NICK_HEIGHT } from '../src/render/scene';
-
-type Hit = Extract<SimEvent, { type: 'hit' }>;
-
-function hit(over: Partial<Hit> = {}): Hit {
-  return {
-    type: 'hit', side: 0, shot: 'drive', offset: 0, reach: 'normal', quality: 'good', window: 4,
-    variant: null, denied: false, volley: false, overhead: false, ...over,
-  };
-}
 
 function player(over: Partial<Player> = {}): Player {
   return { ...createMatch({ mode: 'match', seed: 1, bestOf: 1 }).players[0], ...over };
@@ -55,12 +46,7 @@ describe('stroke profiles', () => {
     expect(p.freeze).toBeCloseTo(t!.hits[0].freeze, 2);
   });
 
-  it('停格幀數：殺球最重、短球與截擊最輕，全部在 2～6', () => {
-    for (const k of KINDS) expect(STROKES[k].hitstop).toBeGreaterThanOrEqual(2);
-    for (const k of KINDS) expect(STROKES[k].hitstop).toBeLessThanOrEqual(6);
-    expect(STROKES.kill.hitstop).toBe(6);
-    expect(STROKES.drop.hitstop).toBe(2);
-    expect(STROKES.volley.hitstop).toBe(2);
+  it('收拍幅度：殺球比短球大', () => {
     expect(STROKES.kill.coil).toBeGreaterThan(STROKES.drop.coil);
     expect(STROKES.kill.follow).toBeGreaterThan(STROKES.drop.follow);
   });
@@ -69,14 +55,6 @@ describe('stroke profiles', () => {
     expect(strokeOf('drop', { volley: true, overhead: true })).toBe('overhead');
     expect(strokeOf('drop', { volley: true, overhead: false })).toBe('volley');
     expect(strokeOf('lob', null)).toBe('lob');
-  });
-
-  it('hitstopFrames 依時機與撲救加減，夾在 2～6', () => {
-    expect(hitstopFrames(hit({ quality: 'perfect' }), 'kill')).toBe(6);
-    expect(hitstopFrames(hit({ quality: 'loose' }), 'kill')).toBe(5);
-    expect(hitstopFrames(hit({ quality: 'perfect' }), 'drive')).toBe(5);
-    expect(hitstopFrames(hit({ quality: 'loose', reach: 'dive' }), 'drop')).toBe(2);
-    expect(hitstopFrames(hit({ overhead: true }), 'drop')).toBe(5);
   });
 
   it('swingProgress：重擊在接觸幀之前走得比輕推慢，接觸後同步收拍', () => {

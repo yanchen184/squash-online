@@ -69,6 +69,7 @@ export class LocalSession implements Session {
   frame(dtMs: number, read: () => number): Frame {
     const n = this.clock.advance(dtMs);
     const events: SimEvent[] = [];
+    const ticks: MatchState[] = [];
     for (let i = 0; i < n; i++) {
       const piloted = this.opts.autopilot && this.pilot !== null;
       if (this.opts.pilotHint && this.pilot) {
@@ -81,8 +82,9 @@ export class LocalSession implements Session {
       this.prev = this.curr;
       this.curr = step(this.curr, [mine, theirs]);
       events.push(...this.curr.events);
+      ticks.push(this.curr);
     }
-    return { prev: this.prev, curr: this.curr, alpha: this.clock.alpha, events };
+    return { prev: this.prev, curr: this.curr, alpha: this.clock.alpha, events, ticks };
   }
 
   dispose(): void {}

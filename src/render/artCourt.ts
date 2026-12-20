@@ -89,7 +89,7 @@ export class ArtCourtLayer {
     for (const e of events) this.react(court, frame, e);
     if (frame.resetTrail) court.trail.reset();
     const ball = this.toLocal(frame.ball.x, frame.ball.y, frame.ball.z);
-    court.trail.update(ball, frame.trail ? frame.ballSpeed : 0);
+    if (dt > 0) court.trail.update(ball, frame.trail ? frame.ballSpeed : 0);
     court.trail.group.visible = frame.ballVisible;
     court.update(this.time, dt);
   }

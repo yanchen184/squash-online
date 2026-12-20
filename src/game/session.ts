@@ -10,6 +10,8 @@ export interface Frame {
   readonly curr: MatchState;
   readonly alpha: number;
   readonly events: readonly SimEvent[];
+  /** Every state stepped this frame, oldest first. */
+  readonly ticks?: readonly MatchState[];
 }
 
 export interface Session {

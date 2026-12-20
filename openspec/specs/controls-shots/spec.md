@@ -152,7 +152,7 @@
 #### Scenario: 殺球最有力
 
 - **WHEN** 擊出殺球或跳殺
-- **THEN** 字比抽球大、紅色（對手粉紅）、停留 980 ms（其他 760 ms），畫面震動 0.09（減少動態時不震），播放 `killShout`（`e2e/guides.spec.ts`）
+- **THEN** 字比抽球大、紅色（對手粉紅）、停留 980 ms（其他 760 ms），播放 `killShout`（`e2e/guides.spec.ts`）
 
 ### Requirement: 落點圈即時大小
 

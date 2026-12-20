@@ -42,6 +42,7 @@ export class OnlineSession implements Session {
   frame(dtMs: number, read: () => number): Frame | null {
     const n = this.clock.advance(dtMs);
     const events: SimEvent[] = [];
+    const ticks: MatchState[] = [];
     if (!this.paused && this.client.open) {
       let first = -1;
       const batch: number[] = [];
@@ -54,6 +55,7 @@ export class OnlineSession implements Session {
         batch.push(bits);
         this.prev = before;
         events.push(...this.pred.state!.events);
+        ticks.push(this.pred.state!);
         if (batch.length === MAX_INPUT_BATCH) {
           this.client.send({ t: 'input', seq: first, bits: batch.splice(0) });
           first = -1;
@@ -64,7 +66,7 @@ export class OnlineSession implements Session {
     const curr = this.pred.state;
     if (!curr) return null;
     const prev = this.prev ?? curr;
-    return { prev: this.smoothed(prev, false), curr: this.smoothed(curr, true), alpha: this.paused ? 1 : this.clock.alpha, events };
+    return { prev: this.smoothed(prev, false), curr: this.smoothed(curr, true), alpha: this.paused ? 1 : this.clock.alpha, events, ticks };
   }
 
   /** Returns a copy whose opponent position eases towards the predicted one instead of jumping on corrections. */
