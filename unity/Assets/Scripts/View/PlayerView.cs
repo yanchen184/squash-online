@@ -10,6 +10,8 @@ namespace WallRally.View
         const float FacingHysteresis = 0.17f;
         const float ContactFrame = 5.5f;
         const float MinRate = 0.3f, MaxRate = 1.6f;
+        /// <summary>Sprite alpha while it covers the ball or a landing circle behind it, and how fast alpha follows (per second).</summary>
+        const float FadedAlpha = 0.4f, FadeRate = 8f;
 
         static readonly (string facing, float center)[] Sectors =
         {
@@ -22,6 +24,7 @@ namespace WallRally.View
         string facing;
         AnimState lastState = AnimState.Idle;
         float cycles;
+        float alpha = 1;
 
         public void Init(PlayerSheets sheets, Material shadowMaterial, Mesh disc)
         {
@@ -41,6 +44,42 @@ namespace WallRally.View
             }
             facing = null;
             cycles = 0;
+            SetAlpha(1);
+        }
+
+        /// <summary>
+        /// Fades the sprite while it covers, on screen, any of the given spots (world position and radius) that lie
+        /// farther from the camera than the player; otherwise it stays opaque.
+        /// </summary>
+        public void Occlude(Camera cam, (Vector3 at, float radius)[] spots, int count, float dt)
+        {
+            bool covers = false;
+            if (count > 0 && body.sprite != null)
+            {
+                var b = body.bounds;
+                float depth = cam.WorldToViewportPoint(transform.position).z;
+                Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = cam.WorldToViewportPoint(new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z));
+                    min = Vector2.Min(min, c); max = Vector2.Max(max, c);
+                }
+                float tanHalf = Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
+                for (int i = 0; i < count && !covers; i++)
+                {
+                    var v = cam.WorldToViewportPoint(spots[i].at);
+                    if (v.z <= depth) continue;
+                    float ry = spots[i].radius / (2 * v.z * tanHalf), rx = ry / cam.aspect;
+                    covers = v.x + rx > min.x && v.x - rx < max.x && v.y + ry > min.y && v.y - ry < max.y;
+                }
+            }
+            SetAlpha(Mathf.MoveTowards(alpha, covers ? FadedAlpha : 1, FadeRate * dt));
+        }
+
+        void SetAlpha(float a)
+        {
+            alpha = a;
+            if (body != null) body.color = new Color(1, 1, 1, a);
         }
 
         /// <summary>Places the sprite at the sim player and picks its frame; dt is the real frame time in seconds.</summary>

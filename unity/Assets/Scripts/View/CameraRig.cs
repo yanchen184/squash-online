@@ -18,10 +18,15 @@ namespace WallRally.View
         float camX = (float)C.CENTER_X;
         float logFrame, vel, kickAmp, kickDur = 1, kickT = 1, zoom = 1;
         float shakeAmp, shakeDur, shakeT;
-        float fitAspect = -1, fitPitch, fitHalfTan;
-        const float PortraitHeight = 6.2f, PortraitBack = 4.6f;
+        float fitAspect = -1;
+        PortraitFit fit;
         /// <summary>Screen height fraction (from the bottom) below the page HUD, where the front wall top is framed in portrait.</summary>
         const float PortraitTop = 0.86f;
+        /// <summary>Screen height fraction (from the bottom) the court floor may reach in portrait.</summary>
+        const float PortraitBottom = 0.07f;
+
+        /// <summary>Portrait camera placement at zoom 1: height, distance behind the back wall, pitch and vertical half-angle tangent.</summary>
+        public struct PortraitFit { public float height, back, pitch, halfTan, top, bottom; }
         public float Zoom => zoom;
 
         public CameraRig(Camera cam) { this.cam = cam; }
@@ -70,15 +75,15 @@ namespace WallRally.View
             zoom = Mathf.Exp(logFrame) * (1 + env);
 
             bool portrait = Portrait;
-            var pos = World.Of(camX, portrait ? PortraitHeight : 5.1, C.COURT_L + (portrait ? PortraitBack : 3.9));
+            if (portrait && cam.aspect != fitAspect) { fitAspect = cam.aspect; fit = FitPortrait(fitAspect); }
+            var pos = World.Of(camX, portrait ? fit.height : 5.1, C.COURT_L + (portrait ? fit.back : 3.9));
             var target = World.Of(C.CENTER_X + (camX - C.CENTER_X) * 0.5, 0.9, portrait ? 3.6 : 3.2);
             float halfTan;
             if (portrait)
             {
-                if (cam.aspect != fitAspect) { fitAspect = cam.aspect; FitPortrait(fitAspect, out fitPitch, out fitHalfTan); }
-                halfTan = fitHalfTan;
+                halfTan = fit.halfTan;
                 var flat = new Vector3(target.x - pos.x, 0, target.z - pos.z).normalized;
-                target = pos + flat + Vector3.down * Mathf.Tan(fitPitch);
+                target = pos + flat + Vector3.down * Mathf.Tan(fit.pitch);
             }
             else
             {
@@ -100,11 +105,11 @@ namespace WallRally.View
         }
 
         /// <summary>
-        /// Portrait framing at zoom 1: the pitch and the smallest vertical half-angle tangent that keep the front wall
-        /// top below the HUD (screen fraction PortraitTop from the bottom) and the floor near the back wall inside the
-        /// screen width and above the bottom edge.
+        /// Portrait framing at zoom 1. Searches camera height, distance behind the back wall and pitch for the placement
+        /// whose court (front wall top corners, front floor corners, floor near the back wall) fits the screen width and
+        /// spans the most screen height between PortraitBottom and PortraitTop; ties go to the narrower field of view.
         /// </summary>
-        static void FitPortrait(float aspect, out float pitch, out float halfTan)
+        public static PortraitFit FitPortrait(float aspect)
         {
             double w = C.COURT_W, l = C.COURT_L, cx = C.CENTER_X, back = l - 0.8, inset = 0.4;
             var pts = new[]
@@ -114,20 +119,35 @@ namespace WallRally.View
                 new Vector3((float)inset, 0, (float)back), new Vector3((float)(w - inset), 0, (float)back),
                 new Vector3((float)cx, 0, (float)l),
             };
-            float topNdc = 2 * PortraitTop - 1, camZ = (float)(l + PortraitBack);
-            pitch = 0.6f; halfTan = 1;
-            for (int i = 100; i < 850; i++)
+            float topNdc = 2 * PortraitTop - 1, bottomNdc = 1 - 2 * PortraitBottom;
+            var best = new PortraitFit { height = 6.2f, back = 4.6f, pitch = 0.6f, halfTan = 1 };
+            float bestSpan = -1;
+            for (int hi = 0; hi <= 28; hi++)
+            for (int bi = 0; bi <= 24; bi++)
             {
-                float p = i / 10f * Mathf.Deg2Rad, cos = Mathf.Cos(p), sin = Mathf.Sin(p), need = 0;
-                foreach (var q in pts)
+                float h = 5 + hi * 0.25f, camZ = (float)l + bi * 0.25f;
+                for (int pi = 20; pi <= 170; pi++)
                 {
-                    float dx = q.x - (float)cx, dy = q.y - PortraitHeight, dz = camZ - q.z;
-                    float zc = dz * cos - dy * sin, yc = dy * cos + dz * sin;
-                    if (zc <= 0.1f) { need = float.MaxValue; break; }
-                    need = Mathf.Max(need, Mathf.Abs(dx / zc) / aspect, yc > 0 ? yc / zc / topNdc : -yc / zc);
+                    float p = pi * 0.5f * Mathf.Deg2Rad, cos = Mathf.Cos(p), sin = Mathf.Sin(p), need = 0, lo = float.MaxValue, up = float.MinValue;
+                    bool seen = true;
+                    foreach (var q in pts)
+                    {
+                        float dx = q.x - (float)cx, dy = q.y - h, dz = camZ - q.z;
+                        float zc = dz * cos - dy * sin, yc = dy * cos + dz * sin;
+                        if (zc <= 0.1f) { seen = false; break; }
+                        float t = yc / zc;
+                        need = Mathf.Max(need, Mathf.Abs(dx / zc) / aspect, t > 0 ? t / topNdc : -t / bottomNdc);
+                        lo = Mathf.Min(lo, t); up = Mathf.Max(up, t);
+                    }
+                    if (!seen) continue;
+                    float span = (up - lo) / need;
+                    bool better = span > bestSpan + 0.01f || (span > bestSpan - 0.01f && need < best.halfTan);
+                    if (!better) continue;
+                    bestSpan = Mathf.Max(bestSpan, span);
+                    best = new PortraitFit { height = h, back = bi * 0.25f, pitch = p, halfTan = need, top = (up / need + 1) / 2, bottom = (lo / need + 1) / 2 };
                 }
-                if (need < halfTan || i == 100) { halfTan = need; pitch = p; }
             }
+            return best;
         }
 
         static float Smooth(float u) { float c = Mathf.Clamp01(u); return c * c * (3 - 2 * c); }

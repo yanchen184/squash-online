@@ -47,9 +47,9 @@ namespace WallRally.View
             SideOut(root, line, 0.006f);
             SideOut(root, line, w - 0.006f);
 
-            var glass = mats.Clear(GlassTint, 2);
+            var glass = mats.Clear(GlassTint, -10);
             Plane(root, "back-glass", glass, P(0, 0, l), P(w, 0, l), P(w, GlassH, l), P(0, GlassH, l));
-            Plane(root, "back-out", mats.Clear(new Color(Line.r, Line.g, Line.b, 0.6f), 3),
+            Plane(root, "back-out", mats.Clear(new Color(Line.r, Line.g, Line.b, 0.6f), -9),
                 P(0, (float)C.BACK_OUT, l - 0.006f), P(w, (float)C.BACK_OUT, l - 0.006f),
                 P(w, (float)C.BACK_OUT + LineW, l - 0.006f), P(0, (float)C.BACK_OUT + LineW, l - 0.006f));
             return root;
