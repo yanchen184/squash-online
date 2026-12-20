@@ -1,7 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
-import { MAX_STRIKES, MESSAGE_BURST, MESSAGES_PER_SECOND, NAME_MAX_LENGTH, parseClientMessage, RateLimiter, type ServerMessage, VS_INTRO_TICKS } from '../../src/net/protocol';
+import { MAX_STRIKES, MESSAGE_BURST, MESSAGES_PER_SECOND, parseClientMessage, RateLimiter, type ServerMessage, VS_INTRO_TICKS } from '../../src/net/protocol';
 import { JOIN_ERROR_TEXT, RoomCore, type Outgoing } from '../../src/net/room';
 import type { Side } from '../../src/sim/types';
+import { redeemTicket } from '../../worker/auth';
+import { TicketError, type LobbyAccount } from '../../worker/ticket';
+import { UNITY_GAME_ID, type Env } from './env';
 
 const META_KEY = 'meta';
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
@@ -15,28 +18,15 @@ const SILENCE_CHECK_MS = 1_000;
 
 export const CLOSE = { replaced: 4000, unauthorized: 4001, rateLimited: 4002, rejected: 4003, silent: 4004 } as const;
 
-/** Guest identity carried in the hello message's ticket field: "guest:<id>:<name>". */
-export interface Guest {
-  readonly id: string;
-  readonly name: string;
-}
-
-const GUEST_ID = /^[A-Za-z0-9]{8,32}$/;
-
-export function parseGuest(ticket: string): Guest | null {
-  const m = /^guest:([^:]+):(.+)$/s.exec(ticket);
-  if (!m || !GUEST_ID.test(m[1]!)) return null;
-  const name = m[2]!.replace(/[\u0000-\u001f\u007f<>&"']/g, '').trim().slice(0, NAME_MAX_LENGTH);
-  return name ? { id: m[1]!, name } : null;
-}
-
 interface Meta {
   readonly code: string;
   readonly expiresAt: number;
 }
 
 interface Conn {
-  guestId: string | null;
+  accountId: string | null;
+  /** A hello is being verified; other messages are dropped until it finishes. */
+  authing: boolean;
   seat: Side | null;
   readonly limiter: RateLimiter;
   strikes: number;
@@ -46,8 +36,8 @@ interface Conn {
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 
-/** One guest room: the same authoritative RoomCore as the web version, without lobby tickets. */
-export class GuestRoomDO extends DurableObject {
+/** One room: the same authoritative RoomCore as the web version; players join with lobby tickets. */
+export class RoomDO extends DurableObject<Env> {
   private room: RoomCore | null = null;
   private readonly conns = new Map<WebSocket, Conn>();
   private loop: ReturnType<typeof setInterval> | null = null;
@@ -85,7 +75,7 @@ export class GuestRoomDO extends DurableObject {
   }
 
   private attach(ws: WebSocket): void {
-    const conn: Conn = { guestId: null, seat: null, limiter: new RateLimiter(MESSAGE_BURST, MESSAGES_PER_SECOND, Date.now()), strikes: 0, lastSeen: Date.now() };
+    const conn: Conn = { accountId: null, authing: false, seat: null, limiter: new RateLimiter(MESSAGE_BURST, MESSAGES_PER_SECOND, Date.now()), strikes: 0, lastSeen: Date.now() };
     this.conns.set(ws, conn);
     ws.addEventListener('message', (e) => this.onMessage(ws, conn, e.data));
     ws.addEventListener('close', () => this.onClose(ws, conn));
@@ -127,13 +117,17 @@ export class GuestRoomDO extends DurableObject {
     const msg = parseClientMessage(data);
     if (!msg) return this.strike(ws, conn, 'bad-message');
     if (msg.t === 'ping') return this.sendTo(ws, { t: 'pong', c: msg.c });
-    if (msg.t === 'hello') return this.hello(ws, conn, msg.ticket);
-    const room = this.room;
-    if (!conn.guestId || !room) {
-      ws.close(CLOSE.unauthorized, '請先送出 hello');
+    if (msg.t === 'hello') {
+      void this.hello(ws, conn, msg.ticket);
       return;
     }
-    const id = conn.guestId;
+    if (conn.authing) return;
+    const room = this.room;
+    if (!conn.accountId || !room) {
+      ws.close(CLOSE.unauthorized, '請先登入');
+      return;
+    }
+    const id = conn.accountId;
     switch (msg.t) {
       case 'ready':
         this.deliver(room.setReady(id, msg.ready, crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1));
@@ -150,28 +144,35 @@ export class GuestRoomDO extends DurableObject {
     }
   }
 
-  private hello(ws: WebSocket, conn: Conn, ticket: string): void {
-    if (conn.guestId) return this.strike(ws, conn, 'bad-message');
-    const guest = parseGuest(ticket);
-    const room = this.room;
-    if (!guest || !room) {
-      ws.close(CLOSE.unauthorized, '訪客身分格式錯誤');
+  private async hello(ws: WebSocket, conn: Conn, ticket: string): Promise<void> {
+    if (conn.accountId || conn.authing) return this.strike(ws, conn, 'bad-message');
+    let account: LobbyAccount;
+    conn.authing = true;
+    try {
+      account = await redeemTicket(this.env, ticket, UNITY_GAME_ID);
+    } catch (error) {
+      if (!(error instanceof TicketError)) throw error;
+      ws.close(CLOSE.unauthorized, error.message.slice(0, 100));
       return;
+    } finally {
+      conn.authing = false;
     }
+    const room = this.room;
+    if (!room || !this.conns.has(ws)) return;
     for (const [other, c] of this.conns) {
-      if (other !== ws && c.guestId === guest.id) {
-        c.guestId = null;
+      if (other !== ws && c.accountId === account.id) {
+        c.accountId = null;
         c.seat = null;
         other.close(CLOSE.replaced, '已在其他地方連線');
       }
     }
-    const joined = room.join(guest.id, guest.name);
+    const joined = room.join(account.id, account.name);
     if ('error' in joined) {
       this.sendTo(ws, { t: 'error', code: joined.error });
       ws.close(CLOSE.rejected, JOIN_ERROR_TEXT[joined.error]);
       return;
     }
-    conn.guestId = guest.id;
+    conn.accountId = account.id;
     conn.seat = joined.seat;
     this.deliver(joined.out);
     if (room.phase === 'playing') this.ensureLoop();
@@ -179,7 +180,7 @@ export class GuestRoomDO extends DurableObject {
 
   private onClose(ws: WebSocket, conn: Conn | undefined): void {
     if (!conn || !this.conns.delete(ws)) return;
-    if (conn.guestId && this.room) this.deliver(this.room.leave(conn.guestId, Date.now()));
+    if (conn.accountId && this.room) this.deliver(this.room.leave(conn.accountId, Date.now()));
     if (this.conns.size === 0) this.stopWatch();
   }
 
@@ -189,11 +190,11 @@ export class GuestRoomDO extends DurableObject {
     this.watch = setInterval(() => {
       const now = Date.now();
       for (const [ws, c] of this.conns) {
-        const limit = c.guestId ? SILENCE_MS : HELLO_TIMEOUT_MS;
+        const limit = c.accountId || c.authing ? SILENCE_MS : HELLO_TIMEOUT_MS;
         if (now - c.lastSeen < limit) continue;
         this.onClose(ws, c);
         try {
-          ws.close(CLOSE.silent, c.guestId ? '連線逾時' : '沒有收到 hello');
+          ws.close(CLOSE.silent, c.accountId ? '連線逾時' : '沒有收到 hello');
         } catch {
           // The socket is already gone.
         }

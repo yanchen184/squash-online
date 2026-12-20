@@ -1,4 +1,4 @@
-// Online 1v1: room screens and the WebSocket to /api/rooms/:code/ws (guest tickets, protocol in src/net/protocol.ts).
+// Online 1v1: room screens and the WebSocket to /api/rooms/:code/ws (lobby tickets from game.yanchen.app, protocol in src/net/protocol.ts).
 (function () {
   "use strict";
 
@@ -14,32 +14,48 @@
   var ws = null, seat = 0, code = "", host = false, created = false, lobby = null;
   var pingTimer = 0, rtt = 0, leaving = false, matchOn = false, ready = false;
 
-  function guestId() {
-    var id = sessionStorage.getItem("wr-guest");
-    if (!id) {
-      var a = new Uint8Array(12);
-      crypto.getRandomValues(a);
-      id = Array.prototype.map.call(a, function (b) { return (b % 36).toString(36); }).join("");
-      sessionStorage.setItem("wr-guest", id);
-    }
-    return id;
+  // ---------- lobby login (SDK served by the lobby origin that /api/config reports) ----------
+  var lobbySdk = null, gameId = "", user = null, authState = "pending";
+  var authReady = fetch("api/config", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (cfg) {
+      gameId = cfg.gameId;
+      return import(new URL(cfg.lobbyOrigin).origin + "/sdk/yc-game-auth.js");
+    })
+    .then(function (sdk) { lobbySdk = sdk; return sdk.session(); })
+    .then(function (s) { user = s && s.user ? { id: s.user.id, name: s.user.name } : null; authState = user ? "in" : "out"; })
+    .catch(function (e) { console.error("WallRally lobby login unavailable", e); authState = "error"; })
+    .then(function () { wr.lobbyUser = user; renderWho(); });
+
+  function ticket() {
+    return lobbySdk.ticket(gameId).then(function (t) {
+      if (!t || typeof t.ticket !== "string" || !t.ticket) throw new Error("no ticket");
+      return t.ticket;
+    });
   }
-  function myName() {
-    var n = ($("on-name").value || "").trim().slice(0, 12);
-    if (n) localStorage.setItem("wr-name", n);
-    return n || "玩家";
+  function renderWho() {
+    var signedIn = authState === "in";
+    $("on-who").textContent = signedIn ? "以「" + user.name + "」上場"
+      : authState === "out" ? "線上對戰要先在遊戲大廳登入，對電腦不用登入"
+      : authState === "error" ? "連不上遊戲大廳，暫時不能線上對戰" : "確認登入中…";
+    $("on-login").classList.toggle("hidden", authState !== "out");
+    $("on-create").classList.toggle("hidden", !signedIn);
+    $("on-join-row").classList.toggle("hidden", !signedIn);
   }
+  $("on-login").addEventListener("click", function () {
+    if (lobbySdk) location.href = lobbySdk.loginUrl(location.href);
+  });
   function status(text) { $("on-status").textContent = text || ""; }
 
   // ---------- screens ----------
   function open(roomCode) {
     wr.mode = "online";
     wr.phase = "online";
-    $("on-name").value = localStorage.getItem("wr-name") || ("玩家" + Math.floor(100 + Math.random() * 900));
     $("on-code").value = roomCode ? String(roomCode).toUpperCase() : "";
     status("");
+    renderWho();
     ui().show(["online"]);
-    if (roomCode) join($("on-code").value);
+    if (roomCode) authReady.then(function () { if (authState === "in") join($("on-code").value); });
   }
   function toMenu() {
     wr.mode = "solo";
@@ -63,13 +79,23 @@
   $("offline-menu").addEventListener("click", leave);
 
   function create() {
+    if (authState !== "in") return;
     status("建立房間中…");
-    fetch("api/rooms", { method: "POST" })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    ticket()
+      .then(function (t) {
+        return fetch("api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket: t }) });
+      })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error(j.error || ERRORS.network);
+          return j;
+        });
+      })
       .then(function (j) { created = true; connect(j.code); })
-      .catch(function () { status(ERRORS.network); });
+      .catch(function (e) { status(e && e.message && e.message !== "no ticket" ? e.message : ERRORS.network); });
   }
   function join(c) {
+    if (authState !== "in") return;
     if (!CODE_RE.test(c)) { status("房號是 4 碼英數字"); return; }
     created = false;
     connect(c);
@@ -83,10 +109,15 @@
     var url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/rooms/" + c + "/ws";
     var sock = ws = new WebSocket(url);
     var welcomed = false;
+    // Each connection spends a fresh one-time ticket.
+    var pending = ticket();
     sock.onopen = function () {
-      sock.send(JSON.stringify({ t: "hello", ticket: "guest:" + guestId() + ":" + myName() }));
-      pingTimer = setInterval(ping, PING_MS);
-      ping();
+      pending.then(function (t) {
+        if (sock !== ws) return;
+        sock.send(JSON.stringify({ t: "hello", ticket: t }));
+        pingTimer = setInterval(ping, PING_MS);
+        ping();
+      }, function () { if (sock === ws) { status("取不到登入票證，請重新登入"); leaving = true; close(); } });
     };
     sock.onmessage = function (ev) {
       if (sock !== ws) return;
@@ -95,12 +126,12 @@
       if (m.t === "welcome") welcomed = true;
       onMessage(m);
     };
-    sock.onclose = function () {
+    sock.onclose = function (ev) {
       if (sock !== ws) return;
       clearInterval(pingTimer);
       ws = null;
       if (leaving) return;
-      if (!welcomed) { status(ERRORS.notfound); ui().show(["online"]); wr.phase = "online"; return; }
+      if (!welcomed) { status(ev.reason || ERRORS.notfound); ui().show(["online"]); wr.phase = "online"; return; }
       showOffline("連線中斷");
     };
   }

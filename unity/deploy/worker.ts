@@ -1,12 +1,12 @@
 import { isRoomCode, randomRoomCode } from '../../src/net/protocol';
-import type { GuestRoomDO } from './guest-room-do';
+import { redeemTicket } from '../../worker/auth';
+import { TicketError } from '../../worker/ticket';
+import { UNITY_GAME_ID, type Env } from './env';
 
-export { GuestRoomDO } from './guest-room-do';
+export { RoomDO } from './room-do';
+export { TicketLedger } from '../../worker/ledger';
 
-interface Env {
-  readonly ASSETS: Fetcher;
-  readonly ROOMS: DurableObjectNamespace<GuestRoomDO>;
-}
+const MAX_BODY_BYTES = 4096;
 
 const ENCODINGS = [
   { suffix: '.br', encoding: 'br' },
@@ -44,7 +44,25 @@ async function serveAsset(request: Request, env: Env): Promise<Response> {
   return new Response(response.body, { status: response.status, headers, encodeBody: 'manual' });
 }
 
-async function createRoom(env: Env): Promise<Response> {
+async function readTicket(request: Request): Promise<unknown> {
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) throw new TicketError('請求太大');
+  try {
+    return (JSON.parse(text) as { ticket?: unknown }).ticket;
+  } catch {
+    throw new TicketError('請求格式錯誤');
+  }
+}
+
+/** Creating a room needs a lobby ticket issued for this game. */
+async function createRoom(request: Request, env: Env): Promise<Response> {
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return json(415, { error: '請用 JSON' });
+  try {
+    await redeemTicket(env, await readTicket(request), UNITY_GAME_ID);
+  } catch (error) {
+    if (error instanceof TicketError) return json(401, { error: error.message });
+    throw error;
+  }
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomRoomCode();
     if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code)) return json(201, { code });
@@ -53,7 +71,8 @@ async function createRoom(env: Env): Promise<Response> {
 }
 
 function handleApi(request: Request, env: Env, url: URL): Promise<Response> | Response {
-  if (url.pathname === '/api/rooms' && request.method === 'POST') return createRoom(env);
+  if (url.pathname === '/api/config' && request.method === 'GET') return json(200, { lobbyOrigin: env.LOBBY_ORIGIN, gameId: UNITY_GAME_ID });
+  if (url.pathname === '/api/rooms' && request.method === 'POST') return createRoom(request, env);
   const ws = /^\/api\/rooms\/([^/]+)\/ws$/.exec(url.pathname);
   if (ws && request.method === 'GET') {
     const code = (ws[1] ?? '').toUpperCase();
