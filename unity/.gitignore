@@ -22,3 +22,4 @@
 .idea/
 .vscode/
 *.log
+/tools/simreport/bin/
