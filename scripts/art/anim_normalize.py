@@ -9,6 +9,7 @@
   2. 水平：整幀平移，讓 x 中位數等於參考 x（不讓內容超出格子）
   3. 垂直：最低一列移到腳底列（celebrate 的跳躍幀只往上修，不往下壓）
 - left 若原本就是 right 的鏡像，處理完 right 後重新鏡像
+- GROUP_ALIGNED 列出的狀態由 art-src/mannequin/post.py 整組對齊（頭部 x 一致、整組身體 x 等於 idle 參考 x），這裡跳過
 
 用法：
   python scripts/art/anim_normalize.py                 # 改寫 assets/art/players/<角色>/*.webp 與 <角色>.json 的 bytes
@@ -34,6 +35,7 @@ SCALE = 4
 SCALE_LO = 0.86
 SCALE_HI = 1.16
 AIRBORNE_STATES = {"celebrate"}
+GROUP_ALIGNED = {("baobo", "run"), ("baobo", "dive")}
 
 
 @dataclass(frozen=True)
@@ -144,6 +146,8 @@ def normalize_player(pid: str, dry_run: bool) -> list[Fix]:
     ref_x = {f: round(float(np.median([body_x(c) for c in load_cells(sheets["idle"], rects_of(idle, f))]))) for f in facings}
     fixes: list[Fix] = []
     for state, entry in table["states"].items():
+        if (pid, state) in GROUP_ALIGNED:
+            continue
         sheet = sheets[state]
         cells = {f: load_cells(sheet, rects_of(entry, f)) for f in facings}
         mirrored = "left" in cells and "right" in cells and is_mirror(cells["left"], cells["right"])
