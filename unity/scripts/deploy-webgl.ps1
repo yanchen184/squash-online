@@ -2,7 +2,7 @@
 .SYNOPSIS
   Deploys unity/Build/WebGL to the squash-unity Cloudflare Worker (squash-unity.yanchen.app).
 .DESCRIPTION
-  Copies the build into unity/deploy/public and runs wrangler deploy with the repo's pinned wrangler.
+  Copies the build into unity/deploy/public, writes the current git commit to version.txt and runs wrangler deploy with the repo's pinned wrangler.
   Requires: scripts/build-webgl.ps1 has produced unity/Build/WebGL, and `npm ci` has been run at the repo root.
 #>
 $ErrorActionPreference = 'Stop'
@@ -25,6 +25,8 @@ if (-not (Test-Path -LiteralPath $wrangler)) {
 
 if (Test-Path -LiteralPath $publicDir) { Remove-Item -LiteralPath $publicDir -Recurse -Force }
 Copy-Item -LiteralPath $buildDir -Destination $publicDir -Recurse
+$sha = (git -C $repoRoot rev-parse HEAD).Trim()
+[IO.File]::WriteAllText((Join-Path $publicDir 'version.txt'), $sha)
 
 Push-Location $deployDir
 try {

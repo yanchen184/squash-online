@@ -110,6 +110,17 @@ static class Tests
         var p = s.score.points; int w = s.score.winner;
         Check(Match.IsOver(s) && p[w] >= C.POINTS_TO_WIN && p[w] - p[1 - w] >= 2, $"scoring: AI match ends {p[0]}-{p[1]}, winner side {w}");
 
+        // Ratings match src/game/ratings.ts (values printed by tools/parity/ratings.test.ts)
+        var web = new System.Collections.Generic.Dictionary<string, string>
+        {
+            ["baobo"] = "8,5,6,5", ["dada"] = "6,6,6,6", ["jimmy"] = "6,5,9,7", ["xiaobai"] = "4,9,5,7",
+        };
+        foreach (var c in WallRally.Game.Roster.All)
+        {
+            var got = string.Join(",", WallRally.Game.Roster.Ratings(c.style));
+            Check(got == web[c.id], $"ratings: {c.id} = {got} (web {web[c.id]})");
+        }
+
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed;
     }
