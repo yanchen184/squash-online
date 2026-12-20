@@ -103,12 +103,12 @@
 
   // ---------- versus + countdown ----------
   var names = { me: "", them: "" };
-  function resetMatchState() { wr.result = null; wr.calls = []; wr.points = []; wr.swings = 0; wr.score = { me: 0, them: 0 }; wr.net = { frames: 0, teleports: 0, snaps: 0, oppMaxStep: 0, ballMaxExcess: 0 }; }
+  function resetMatchState() { wr.result = null; wr.calls = []; wr.points = []; wr.swings = 0; wr.score = { me: 0, them: 0 }; wr.net = { frames: 0, teleports: 0, snaps: 0, oppMaxExcess: 0, ballMaxExcess: 0 }; }
   function addNetStats(m) {
     var n = wr.net;
     if (!n) return;
     n.frames += m.frames; n.teleports += m.teleports; n.snaps += m.snaps;
-    n.oppMaxStep = Math.max(n.oppMaxStep, m.oppMaxStep); n.ballMaxExcess = Math.max(n.ballMaxExcess, m.ballMaxExcess);
+    n.oppMaxExcess = Math.max(n.oppMaxExcess, m.oppMaxExcess); n.ballMaxExcess = Math.max(n.ballMaxExcess, m.ballMaxExcess);
   }
 
   function startMatch() {
