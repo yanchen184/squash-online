@@ -30,9 +30,10 @@
 
     <div id="online" class="ui hidden">
       <h1>線上對戰</h1>
-      <label class="field"><span class="label">你的名字</span><input id="on-name" maxlength="12" autocomplete="off"></label>
+      <p id="on-who">確認登入中…</p>
+      <button id="on-login" class="primary hidden">到大廳登入</button>
       <button id="on-create" class="primary">建立房間</button>
-      <div class="row"><input id="on-code" class="code-in" maxlength="4" placeholder="房號" autocomplete="off" autocapitalize="characters"><button id="on-join" class="ghost">加入</button></div>
+      <div class="row" id="on-join-row"><input id="on-code" class="code-in" maxlength="4" placeholder="房號" autocomplete="off" autocapitalize="characters"><button id="on-join" class="ghost">加入</button></div>
       <p id="on-status" class="hint"></p>
       <button id="on-back" class="ghost">返回</button>
     </div>
@@ -70,6 +71,11 @@
     </div>
     <div id="ver" class="ver"></div>
 
+    <div id="rotate" class="ui hidden" role="dialog" aria-label="請轉成直式">
+      <div class="phone" aria-hidden="true"></div>
+      <p>把手機轉成直式比較好打</p>
+      <button id="rotate-ok" class="ghost">橫的照樣玩</button>
+    </div>
     <script src="ui.js"></script>
     <script src="net.js"></script>
     <script>

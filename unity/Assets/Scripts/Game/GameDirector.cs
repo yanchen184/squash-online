@@ -31,6 +31,7 @@ namespace WallRally.Game
         PlayerView[] players;
         BallView ball;
         ShotGuide aimGuide, mineGuide, theirGuide;
+        readonly Vector3[] occludeSpots = new Vector3[4];
         MoveMarker marker;
         CameraRig rig;
         Material shadowMat;
@@ -296,6 +297,12 @@ namespace WallRally.Game
             UpdateShotGuide();
             marker.Tick(dt);
             rig.Update(dt, v.players[me], v.players[them], ballShown ? v.ball.p : (Vec3?)null);
+            int spots = 0;
+            if (ball.Shown) occludeSpots[spots++] = ball.Position;
+            if (aimGuide.Shown) occludeSpots[spots++] = aimGuide.Center;
+            if (mineGuide.Shown) occludeSpots[spots++] = mineGuide.Center;
+            if (theirGuide.Shown) occludeSpots[spots++] = theirGuide.Center;
+            for (int i = 0; i < 2; i++) players[i].Occlude(cam, occludeSpots, spots, dt);
         }
 
         void UpdateShotGuide()

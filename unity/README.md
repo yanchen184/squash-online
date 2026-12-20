@@ -1,10 +1,10 @@
 # 迴牆對決 Unity 版
 
-Unity 6 WebGL 版的迴牆對決：單人對電腦、線上 1v1（訪客房間，開房或輸入房號）。網址：https://squash-unity.yanchen.app
+Unity 6 WebGL 版的迴牆對決：單人對電腦（不用登入）、線上 1v1（用遊戲大廳 game.yanchen.app 的帳號，開房或輸入房號）。網址：https://squash-unity.yanchen.app
 
 ```
 頁面 DOM（選角／倒數／HUD／結算／軌跡） ⇄ SendMessage / WR_Send ⇄ GameDirector ⇄ C# 模擬（與網頁版逐 tick 相同）
-線上：net.js ⇄ WebSocket /api/rooms/<房號>/ws ⇄ GuestRoomDO（網頁版 RoomCore + 模擬，權威方）
+線上：net.js（大廳 SDK 取票，aud=squash-unity）⇄ POST /api/rooms、WebSocket /api/rooms/<房號>/ws ⇄ RoomDO（驗票 + 網頁版 RoomCore + 模擬，權威方）
 ```
 
 ![比賽畫面](docs/images/match-1440.png)
@@ -37,7 +37,7 @@ Unity 6 WebGL 版的迴牆對決：單人對電腦、線上 1v1（訪客房間�
 | `Assets/Scripts/Game/GameDirector.Net.cs` | 線上模式：本地預測、快照校正、比分與結果 |
 | `Assets/Scripts/Game/Predictor.cs`、`StateJson.cs`、`Json.cs` | 預測重播、快照 JSON 轉 `MatchState` |
 | `Assets/WebGLTemplates/WallRally` | 頁面 DOM、CSS、`ui.js`；線上連線 `net.js` |
-| `deploy/worker.ts`、`deploy/guest-room-do.ts` | Cloudflare Worker：靜態檔、`POST /api/rooms` 開房、房間 Durable Object |
+| `deploy/worker.ts`、`deploy/room-do.ts` | Cloudflare Worker：靜態檔、`GET /api/config`、`POST /api/rooms` 驗票開房、房間 Durable Object（hello 驗票，名字取自大廳）；票證只能用一次，由 `worker/ledger.ts` 的 `TicketLedger` 記錄 |
 | `Assets/Editor` | 命令列建置與場景產生 |
 | `tools/art/convert.py` | 從 repo 的像素圖產生 `Assets/Resources/Players` 與頭像 |
 

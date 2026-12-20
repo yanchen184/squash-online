@@ -34,6 +34,10 @@ namespace WallRally.View
             Show(null);
         }
 
+        /// <summary>The landing circle on the floor, when shown.</summary>
+        public bool Shown => circle.activeSelf;
+        public Vector3 Center => circle.transform.position;
+
         public void Show(AimPreview p)
         {
             circle.SetActive(p != null);
@@ -85,6 +89,9 @@ namespace WallRally.View
             sh.AddComponent<MeshRenderer>().sharedMaterial = mats.Clear(new Color(0, 0, 0, 0.35f), 1);
             shadow = sh.transform;
         }
+
+        public bool Shown => ball.gameObject.activeSelf;
+        public Vector3 Position => ball.position;
 
         public void Show(Sim.Vec3 p, bool visible)
         {

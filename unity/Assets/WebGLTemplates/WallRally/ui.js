@@ -209,7 +209,7 @@
 
   // ---------- pointer → Unity, swipe trail ----------
   var canvas = $("unity-canvas"), trail = $("trail"), ctx = trail.getContext("2d");
-  var pts = [], down = false, dpr = 1;
+  var pts = [], down = false, dpr = 1, activeId = -1;
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     trail.width = innerWidth * dpr; trail.height = innerHeight * dpr;
@@ -222,22 +222,42 @@
       ((e.clientX - r.left) / r.width).toFixed(4), ((e.clientY - r.top) / r.height).toFixed(4)].join(",");
   }
   canvas.addEventListener("pointerdown", function (e) {
-    if (wr.phase !== "play") return;
-    down = true; canvas.setPointerCapture(e.pointerId);
+    if (wr.phase !== "play" || down) return;
+    down = true; activeId = e.pointerId; canvas.setPointerCapture(e.pointerId);
     pts = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
     send("PointerDown", arg(e));
   });
   canvas.addEventListener("pointermove", function (e) {
-    if (!down) return;
+    if (!down || e.pointerId !== activeId) return;
     pts.push({ x: e.clientX, y: e.clientY, t: performance.now() });
     send("PointerMove", arg(e));
   });
   canvas.addEventListener("pointerup", function (e) {
-    if (!down) return;
+    if (!down || e.pointerId !== activeId) return;
     down = false; wr.swings++;
     send("PointerUp", arg(e));
   });
-  canvas.addEventListener("pointercancel", function () { down = false; pts = []; send("PointerCancel"); });
+  canvas.addEventListener("pointercancel", function (e) {
+    if (!down || e.pointerId !== activeId) return;
+    down = false; pts = []; send("PointerCancel");
+  });
+
+  // ---------- no page scroll, pinch zoom or pull-to-refresh outside scrollable menus ----------
+  function inScroller(t) { return t && t.closest && t.closest(".ui"); }
+  document.addEventListener("touchmove", function (e) {
+    if (e.touches.length > 1 || !inScroller(e.target)) e.preventDefault();
+  }, { passive: false });
+  ["gesturestart", "gesturechange", "dblclick"].forEach(function (type) {
+    document.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+  });
+
+  // ---------- phone held sideways ----------
+  var sideways = window.matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)");
+  var rotateDismissed = false;
+  function checkRotate() { $("rotate").classList.toggle("hidden", !sideways.matches || rotateDismissed); }
+  $("rotate-ok").addEventListener("click", function () { rotateDismissed = true; checkRotate(); });
+  if (sideways.addEventListener) sideways.addEventListener("change", function () { rotateDismissed = false; checkRotate(); });
+  checkRotate();
 
   var TRAIL_MS = 220;
   (function draw() {

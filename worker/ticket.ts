@@ -116,14 +116,15 @@ export function jwksSource(origin: string, fetcher: (url: string) => Promise<Res
 
 const verifiers = new Map<string, (ticket: unknown) => Promise<LobbyAccount>>();
 
-/** One verifier (and JWKS cache) per lobby origin per isolate. */
-export function lobbyVerifier(origin: string): (ticket: unknown) => Promise<LobbyAccount> {
+/** One verifier (and JWKS cache) per lobby origin and game id per isolate. */
+export function lobbyVerifier(origin: string, audience: string = GAME_ID): (ticket: unknown) => Promise<LobbyAccount> {
   const issuer = origin.replace(/\/+$/, '');
-  let verify = verifiers.get(issuer);
+  const key = `${issuer} ${audience}`;
+  let verify = verifiers.get(key);
   if (!verify) {
     const keys = jwksSource(issuer);
-    verify = (ticket) => verifyTicket(ticket, { issuer, audience: GAME_ID, keys });
-    verifiers.set(issuer, verify);
+    verify = (ticket) => verifyTicket(ticket, { issuer, audience, keys });
+    verifiers.set(key, verify);
   }
   return verify;
 }

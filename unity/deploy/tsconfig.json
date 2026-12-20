@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["./*.ts", "../../src/net/**/*.ts", "../../src/sim/**/*.ts"]
+  "include": ["./*.ts", "../../worker/auth.ts", "../../worker/ticket.ts", "../../worker/ledger.ts", "../../src/net/**/*.ts", "../../src/sim/**/*.ts"]
 }
