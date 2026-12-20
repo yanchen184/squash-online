@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+    <title>迴牆對決 Unity 版</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="ui.css">
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <canvas id="trail"></canvas>
+    <div id="calls"></div>
+    <div id="loading" class="ui"><div class="logo">迴牆對決</div><div class="bar"><div id="bar-fill"></div></div><div class="hint">載入中…</div></div>
+    <div id="error" class="ui"></div>
+
+    <div id="select" class="ui hidden">
+      <h1>迴牆對決</h1>
+      <p class="hint">選你的球員</p>
+      <div id="cards" class="cards"></div>
+      <div class="row">
+        <span class="label">電腦難度</span>
+        <div id="diff" class="seg">
+          <button data-d="easy">簡單</button><button data-d="normal" class="on">普通</button><button data-d="hard">困難</button>
+        </div>
+      </div>
+      <button id="play" class="primary">開打</button>
+      <p class="hint small">點地板跑位・按住拖出去放開擊球：拖越快越平越快、拖越長越高</p>
+    </div>
+
+    <div id="versus" class="ui hidden">
+      <div class="vs-head">
+        <div class="vs-side"><img id="vs-me-img" alt=""><div id="vs-me-name" class="vs-name"></div><div id="vs-me-style" class="vs-style"></div></div>
+        <div class="vs-mid">VS</div>
+        <div class="vs-side"><img id="vs-them-img" alt=""><div id="vs-them-name" class="vs-name"></div><div id="vs-them-style" class="vs-style"></div></div>
+      </div>
+      <div id="vs-stats" class="vs-stats"></div>
+      <div id="count" class="count"></div>
+    </div>
+
+    <div id="hud" class="ui hidden">
+      <div class="score"><div class="who me"><span id="hud-me-name"></span><b id="hud-me">0</b></div><div class="to">先到 11 分</div><div class="who them"><b id="hud-them">0</b><span id="hud-them-name"></span></div></div>
+      <div id="serve" class="serve"></div>
+    </div>
+    <div id="banner" class="ui hidden"></div>
+
+    <div id="result" class="ui hidden">
+      <div id="result-title" class="title"></div>
+      <div id="result-score" class="result-score"></div>
+      <div class="buttons"><button id="again" class="primary">再來一場</button><button id="change">換角色</button></div>
+    </div>
+    <div id="ver" class="ver"></div>
+
+    <script src="ui.js"></script>
+    <script>
+      var canvas = document.getElementById("unity-canvas");
+      var config = {
+        arguments: [],
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+        workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        showBanner: function (msg, type) { if (type === "error") showError(msg); },
+      };
+      function showError(msg) {
+        var el = document.getElementById("error");
+        el.textContent = msg;
+        el.style.display = "block";
+      }
+      var script = document.createElement("script");
+      script.src = "Build/{{{ LOADER_FILENAME }}}";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          document.getElementById("bar-fill").style.width = (100 * progress) + "%";
+        }).then(function (instance) {
+          window.unityInstance = instance;
+          window.__unityReadyAt = performance.now();
+          window.__wrBoot();
+        }).catch(showError);
+      };
+      script.onerror = function () { showError("Failed to load " + script.src); };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
