@@ -222,8 +222,8 @@
    "fps": 14,
    "loop": true,
    "width": 2816,
-   "height": 960,
-   "bytes": 19022,
+   "height": 1280,
+   "bytes": 21684,
    "rects": [
     {
      "facing": "back",
@@ -414,6 +414,70 @@
      "index": 7,
      "x": 2464,
      "y": 640,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 0,
+     "x": 0,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 1,
+     "x": 352,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 2,
+     "x": 704,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 3,
+     "x": 1056,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 4,
+     "x": 1408,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 5,
+     "x": 1760,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 6,
+     "x": 2112,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 7,
+     "x": 2464,
+     "y": 960,
      "w": 352,
      "h": 320
     }
@@ -1233,12 +1297,12 @@
   },
   "dive": {
    "file": "players/baobo/dive.webp",
-   "frames": 8,
-   "fps": 12,
+   "frames": 7,
+   "fps": 11,
    "loop": false,
-   "width": 2816,
-   "height": 960,
-   "bytes": 17752,
+   "width": 2464,
+   "height": 1280,
+   "bytes": 16932,
    "rects": [
     {
      "facing": "back",
@@ -1297,14 +1361,6 @@
      "h": 320
     },
     {
-     "facing": "back",
-     "index": 7,
-     "x": 2464,
-     "y": 0,
-     "w": 352,
-     "h": 320
-    },
-    {
      "facing": "front",
      "index": 0,
      "x": 0,
@@ -1356,14 +1412,6 @@
      "facing": "front",
      "index": 6,
      "x": 2112,
-     "y": 320,
-     "w": 352,
-     "h": 320
-    },
-    {
-     "facing": "front",
-     "index": 7,
-     "x": 2464,
      "y": 320,
      "w": 352,
      "h": 320
@@ -1425,10 +1473,58 @@
      "h": 320
     },
     {
-     "facing": "right",
-     "index": 7,
-     "x": 2464,
-     "y": 640,
+     "facing": "left",
+     "index": 0,
+     "x": 0,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 1,
+     "x": 352,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 2,
+     "x": 704,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 3,
+     "x": 1056,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 4,
+     "x": 1408,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 5,
+     "x": 1760,
+     "y": 960,
+     "w": 352,
+     "h": 320
+    },
+    {
+     "facing": "left",
+     "index": 6,
+     "x": 2112,
+     "y": 960,
      "w": 352,
      "h": 320
     }

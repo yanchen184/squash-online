@@ -33,6 +33,13 @@ sim 狀態 ──► deriveAnim（src/sim/anim.ts）──► 狀態名稱 ─�
 | `celebrate` | 8 | 10 | 是 | 4 | 對戰模式該分／該局／整場贏的人 | 慶祝 | `idle` |
 | `dejected` | 8 | 6 | 是 | 4 | 對戰模式輸的人 | 失落 | `idle` |
 
+包柏的 `run`（8 幀、14 fps）與 `dive`（7 幀、11 fps、不循環）由 art-src/mannequin/ 的人偶骨架 + ComfyUI OpenPose 流程重畫，四個朝向都是實際畫的幀（`left` 不是 `right` 的鏡像，球拍在右手）。重畫步驟（在 art-src/mannequin/ 執行，需本機 ComfyUI 在 127.0.0.1:8188，模型 AnyLoRA + control_v11p_sd15_openpose）：
+
+1. `python comfy_run.py <work> <anim>`，再加 `--seed 2234 --tag _s1`、`--seed 3234 --tag _s2` 各跑一次。
+2. `python pick.py <work> <anim>`：每格挑配色最接近人偶的一張。
+3. `python post.py <work> <anim> --write`：量化到包柏調色盤、腳底貼第 77 列、頭部對齊、整組對齊 idle，寫回 webp 與幀表。
+4. `python measure.py <meta.json> <sheet_dir> <anim> <out_dir>`：量頭部擺動。
+
 替代規則：src/art/fallback.ts 的 `STATE_FALLBACKS`。每一步先試原朝向，再試左右鏡像；全部不可畫時退到任一可畫的狀態與朝向。
 
 ## 揮拍：一套幀，八種球路

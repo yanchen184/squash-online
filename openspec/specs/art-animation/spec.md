@@ -97,7 +97,7 @@
 
 ### Requirement: 像素角色幀對齊
 
-四位像素角色（baobo、dada、jimmy、xiaobai）的每一幀 SHALL 經 `scripts/art/anim_normalize.py` 對齊：身體不透明像素 x 中位數等於該朝向 idle 的中位數；最低一列貼在錨點腳底列（celebrate 的跳躍幀只往上修）；不透明像素數平方根與同狀態同朝向中位數相比超出 0.86～1.16 的幀，以最近鄰縮放回中位數大小，縮放與平移都不裁切內容。`left` 為 `right` 鏡像的狀態，對齊後重新鏡像。腳本可重跑，第二次不再修改任何幀；`scripts/art/anim_audit.py` 量測身體漂移、大小偏差、腳底與頭部跳動。
+四位像素角色（baobo、dada、jimmy、xiaobai）的每一幀 SHALL 經 `scripts/art/anim_normalize.py` 對齊：身體不透明像素 x 中位數等於該朝向 idle 的中位數；最低一列貼在錨點腳底列（celebrate 的跳躍幀只往上修）；不透明像素數平方根與同狀態同朝向中位數相比超出 0.86～1.16 的幀，以最近鄰縮放回中位數大小，縮放與平移都不裁切內容。`left` 為 `right` 鏡像的狀態，對齊後重新鏡像。baobo 的 `run`、`dive` 例外：由 `art-src/mannequin/post.py` 整組對齊，每個朝向（含實際繪製的 `left`）腳底列一致、頭部 x 全距 ≤ 1 原生像素、整組身體 x 中位數的中位數等於 idle 參考 x，`anim_normalize.py` 跳過這兩個狀態。腳本可重跑，第二次不再修改任何幀；`scripts/art/anim_audit.py` 量測身體漂移、大小偏差、腳底與頭部跳動。
 
 #### Scenario: 重跑不再修改
 
