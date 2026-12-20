@@ -17,8 +17,10 @@ namespace WallRally.Game
         const int MaxInputBatch = 12;
         /// <summary>Seconds for a drawn correction to shrink to 1/e.</summary>
         const float CorrectionDecay = 0.09f;
-        /// <summary>Corrections longer than this (metres) are applied at once.</summary>
-        const double SnapDistance = 2.5;
+        /// <summary>Corrections longer than this (metres), or across a phase or point change, are applied at once.</summary>
+        const double SnapDistance = 8;
+        /// <summary>Fastest a drawn correction shrinks, in metres per second.</summary>
+        const double BallCorrectionSpeed = 12, PlayerCorrectionSpeed = 6;
 
         bool online, netPaused, resultSent;
         Predictor pred;
@@ -130,15 +132,16 @@ namespace WallRally.Game
         /// <summary>Sets the offsets so the drawn ball and players stay at <paramref name="drawn"/> while the state moves to <paramref name="now"/>.</summary>
         void KeepDrawn(MatchState drawn, MatchState now)
         {
+            bool reset = drawn.phase != now.phase || drawn.score.points[0] + drawn.score.points[1] != now.score.points[0] + now.score.points[1];
             var b = new Vec3(drawn.ball.p.x - now.ball.p.x, drawn.ball.p.y - now.ball.p.y, drawn.ball.p.z - now.ball.p.z);
-            bool snapBall = Math.Sqrt(b.x * b.x + b.y * b.y + b.z * b.z) > SnapDistance;
+            bool snapBall = reset || Math.Sqrt(b.x * b.x + b.y * b.y + b.z * b.z) > SnapDistance;
             ballOff = snapBall ? default : b;
-            if (snapBall) stats.snaps++;
+            if (snapBall && !reset) stats.snaps++;
             for (int i = 0; i < 2; i++)
             {
                 double dx = drawn.players[i].x - now.players[i].x, dz = drawn.players[i].z - now.players[i].z;
-                bool snap = Math.Sqrt(dx * dx + dz * dz) > SnapDistance;
-                if (snap) stats.snaps++;
+                bool snap = reset || Math.Sqrt(dx * dx + dz * dz) > SnapDistance;
+                if (snap && !reset) stats.snaps++;
                 offX[i] = snap ? 0 : dx;
                 offZ[i] = snap ? 0 : dz;
             }
@@ -170,14 +173,22 @@ namespace WallRally.Game
             if (hitStop > 0 && held != null) { holding = true; return held; }
             if (holding) { holding = false; KeepDrawn(held, s); }
             double k = Math.Exp(-dt / CorrectionDecay);
-            ballOff = new Vec3(ballOff.x * k, ballOff.y * k, ballOff.z * k);
-            for (int i = 0; i < 2; i++) { offX[i] *= k; offZ[i] *= k; }
+            double kb = Shrink(Math.Sqrt(ballOff.x * ballOff.x + ballOff.y * ballOff.y + ballOff.z * ballOff.z), k, BallCorrectionSpeed * dt);
+            ballOff = new Vec3(ballOff.x * kb, ballOff.y * kb, ballOff.z * kb);
+            for (int i = 0; i < 2; i++)
+            {
+                double kp = Shrink(Math.Sqrt(offX[i] * offX[i] + offZ[i] * offZ[i]), k, PlayerCorrectionSpeed * dt);
+                offX[i] *= kp; offZ[i] *= kp;
+            }
             var v = Offset(s);
             stats.Frame(held, v, them, dt);
             if (stats.frames >= 60) { WebBridge.Send(stats.Json()); stats.Reset(); }
             held = v;
             return v;
         }
+
+        /// <summary>Scale for an offset of length <paramref name="len"/>: exponential decay, shrinking by at most <paramref name="maxStep"/>.</summary>
+        static double Shrink(double len, double k, double maxStep) => len <= 1e-9 ? 0 : Math.Max(k, 1 - maxStep / len);
 
         static int ShotKeyOf(MatchState x) => (x.score.points[0] + x.score.points[1]) * 1000 + x.shotsThisRally;
 
