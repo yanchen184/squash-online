@@ -97,7 +97,7 @@
 
 ### Requirement: 像素角色幀對齊
 
-四位像素角色（baobo、dada、jimmy、xiaobai）的每一幀 SHALL 經 `scripts/art/anim_normalize.py` 對齊：身體不透明像素 x 中位數等於該朝向 idle 的中位數；最低一列貼在錨點腳底列（celebrate 的跳躍幀只往上修）；不透明像素數平方根與同狀態同朝向中位數相比超出 0.86～1.16 的幀，以最近鄰縮放回中位數大小，縮放與平移都不裁切內容。`left` 為 `right` 鏡像的狀態，對齊後重新鏡像。baobo 的 `run`、`dive` 例外，`anim_normalize.py` 跳過這兩個狀態。腳本可重跑，第二次不再修改任何幀；`scripts/art/anim_audit.py` 量測身體漂移、大小偏差、腳底與頭部跳動。
+四位像素角色（baobo、dada、jimmy、xiaobai）的每一幀 SHALL 經 `scripts/art/anim_normalize.py` 對齊：身體不透明像素 x 中位數等於該朝向 idle 的中位數；最低一列貼在錨點腳底列（celebrate 的跳躍幀只往上修）；不透明像素數平方根與同狀態同朝向中位數相比超出 0.86～1.16 的幀，以最近鄰縮放回中位數大小，縮放與平移都不裁切內容。`left` 為 `right` 鏡像的狀態，對齊後重新鏡像。四位角色的十個狀態都已整組對齊（見下兩條），列在 `GROUP_ALIGNED`，`anim_normalize.py` 跳過這些狀態。腳本可重跑，第二次不再修改任何幀；`scripts/art/anim_audit.py` 量測身體漂移、大小偏差、腳底與頭部跳動。
 
 #### Scenario: 重跑不再修改
 
@@ -112,6 +112,15 @@ baobo 的 `run`、`dive` SHALL 以手繪幀為底（`art-src/mannequin/rebase.py
 
 - **WHEN** 以 `art-src/mannequin/measure.py` 量 baobo `run` 或 `dive` 任一朝向
 - **THEN** 頭部 x 全距 ≤ 1 原生像素，每幀最低列都是第 77 列
+
+### Requirement: 角色動作整組穩定化
+
+baobo（`run`、`dive` 除外）、dada、jimmy、xiaobai 的每個狀態 SHALL 由 `art-src/mannequin/stabilize.py` 處理：jimmy `celebrate` 的 `left`、`right` 兩列互換；`left` 列中與 `right` 鏡像相似度 ≥ 0.9 的幀（沒有 `left` 列的 baobo 則全部 `left` 幀）由 `right` 鏡像產生，球拍移到身體後方並上移 1 像素（球拍碰到最低列時不上移），偵測不到球拍的幀保留純鏡像；頭部 x 全距超過 1 原生像素的狀態，逐朝向把每幀頭部 x 平移到同一欄，目標欄取讓身體 x 中位數的中位數接近 idle 參考 x、且所有幀平移後都不裁切的值；垂直位置不動。xiaobai `dive` 的 `back`、`front` 兩列因手臂張開寬度受不裁切限制，頭部全距未達 1 像素。
+
+#### Scenario: 頭部全距與腳底
+
+- **WHEN** 以 `python art-src/mannequin/audit_chars.py` 量 stabilize.py 處理過的狀態（xiaobai `dive` 的 `back`、`front` 除外）
+- **THEN** 每個朝向頭部 x 全距 ≤ 1 原生像素，每幀最低列都是第 77 列
 
 ### Requirement: 素材格式
 
