@@ -37,7 +37,6 @@ namespace WallRally.View
         /// <summary>The landing circle on the floor, when shown.</summary>
         public bool Shown => circle.activeSelf;
         public Vector3 Center => circle.transform.position;
-        public float Radius => circle.transform.localScale.x;
 
         public void Show(AimPreview p)
         {
@@ -93,7 +92,6 @@ namespace WallRally.View
 
         public bool Shown => ball.gameObject.activeSelf;
         public Vector3 Position => ball.position;
-        public float Radius => ball.localScale.x / 2;
 
         public void Show(Sim.Vec3 p, bool visible)
         {

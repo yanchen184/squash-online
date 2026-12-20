@@ -12,6 +12,7 @@ namespace WallRally.View
         const float MinRate = 0.3f, MaxRate = 1.6f;
         /// <summary>Sprite alpha while it covers the ball or a landing circle behind it, and how fast alpha follows (per second).</summary>
         const float FadedAlpha = 0.4f, FadeRate = 8f;
+        const float DepthMargin = 0.4f, FeetShare = 0.2f;
 
         static readonly (string facing, float center)[] Sectors =
         {
@@ -48,10 +49,10 @@ namespace WallRally.View
         }
 
         /// <summary>
-        /// Fades the sprite while it covers, on screen, any of the given spots (world position and radius) that lie
-        /// farther from the camera than the player; otherwise it stays opaque.
+        /// Fades the sprite while the screen position of any given spot lies on its body (sprite bounds minus the
+        /// bottom FeetShare) and the spot is more than DepthMargin metres farther from the camera; otherwise it stays opaque.
         /// </summary>
-        public void Occlude(Camera cam, (Vector3 at, float radius)[] spots, int count, float dt)
+        public void Occlude(Camera cam, Vector3[] spots, int count, float dt)
         {
             bool covers = false;
             if (count > 0 && body.sprite != null)
@@ -64,13 +65,12 @@ namespace WallRally.View
                     var c = cam.WorldToViewportPoint(new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z));
                     min = Vector2.Min(min, c); max = Vector2.Max(max, c);
                 }
-                float tanHalf = Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2);
+                min.y += (max.y - min.y) * FeetShare;
                 for (int i = 0; i < count && !covers; i++)
                 {
-                    var v = cam.WorldToViewportPoint(spots[i].at);
-                    if (v.z <= depth) continue;
-                    float ry = spots[i].radius / (2 * v.z * tanHalf), rx = ry / cam.aspect;
-                    covers = v.x + rx > min.x && v.x - rx < max.x && v.y + ry > min.y && v.y - ry < max.y;
+                    var v = cam.WorldToViewportPoint(spots[i]);
+                    if (v.z <= depth + DepthMargin) continue;
+                    covers = v.x > min.x && v.x < max.x && v.y > min.y && v.y < max.y;
                 }
             }
             SetAlpha(Mathf.MoveTowards(alpha, covers ? FadedAlpha : 1, FadeRate * dt));

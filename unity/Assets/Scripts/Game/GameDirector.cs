@@ -31,9 +31,7 @@ namespace WallRally.Game
         PlayerView[] players;
         BallView ball;
         ShotGuide aimGuide, mineGuide, theirGuide;
-        readonly (Vector3 at, float radius)[] occludeSpots = new (Vector3, float)[4];
-        /// <summary>Screen-cover radius (m) used for the ball when deciding whether a player sprite hides it.</summary>
-        const float BallOccludeRadius = 0.3f;
+        readonly Vector3[] occludeSpots = new Vector3[4];
         MoveMarker marker;
         CameraRig rig;
         Material shadowMat;
@@ -300,10 +298,10 @@ namespace WallRally.Game
             marker.Tick(dt);
             rig.Update(dt, v.players[me], v.players[them], ballShown ? v.ball.p : (Vec3?)null);
             int spots = 0;
-            if (ball.Shown) occludeSpots[spots++] = (ball.Position, Mathf.Max(ball.Radius, BallOccludeRadius));
-            if (aimGuide.Shown) occludeSpots[spots++] = (aimGuide.Center, aimGuide.Radius);
-            if (mineGuide.Shown) occludeSpots[spots++] = (mineGuide.Center, mineGuide.Radius);
-            if (theirGuide.Shown) occludeSpots[spots++] = (theirGuide.Center, theirGuide.Radius);
+            if (ball.Shown) occludeSpots[spots++] = ball.Position;
+            if (aimGuide.Shown) occludeSpots[spots++] = aimGuide.Center;
+            if (mineGuide.Shown) occludeSpots[spots++] = mineGuide.Center;
+            if (theirGuide.Shown) occludeSpots[spots++] = theirGuide.Center;
             for (int i = 0; i < 2; i++) players[i].Occlude(cam, occludeSpots, spots, dt);
         }
 

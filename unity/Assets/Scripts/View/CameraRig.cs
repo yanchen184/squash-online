@@ -5,13 +5,14 @@ namespace WallRally.View
 {
     /// <summary>
     /// Play camera behind the back glass: playPose from src/render/camera.ts, auto zoom from
-    /// src/render/autoCamera.ts (desiredZoom + ZoomRig; fitZoom is not ported), and screen shake.
+    /// src/render/autoCamera.ts (desiredZoom + ZoomRig, capped by FitZoom so both players and the ball stay on screen), and screen shake.
     /// </summary>
     public sealed class CameraRig
     {
         public enum Kick { Hit, Save, Point, Kill }
         static readonly float[] KickAmp = { 0.05f, 0.1f, 0.09f, 0.16f };
         static readonly float[] KickDur = { 0.35f, 0.45f, 0.6f, 0.55f };
+        const float FitMargin = 0.95f, BodyHalfWidth = 0.45f, BodyHeight = 1.9f;
         const float FrameOmega = 3, OutRate = 2, NearZ = 5, FarZ = 9, LobFrom = 2.4f, LobFull = 5;
 
         readonly Camera cam;
@@ -59,21 +60,6 @@ namespace WallRally.View
             float step = Mathf.Clamp(dt, 0, 0.1f);
             camX += ((float)C.CENTER_X + ((float)me.x - (float)C.CENTER_X) * 0.45f - camX) * Mathf.Min(1, dt * 4);
 
-            float lo = MinZ, hi = MaxZ;
-            float rear = Mathf.Max((float)me.z, (float)them.z);
-            if (ball.HasValue && ball.Value.y < LobFrom) rear = Mathf.Max(rear, (float)ball.Value.z);
-            float near = hi + (1 - hi) * Smooth((rear - NearZ) / (FarZ - NearZ));
-            float lob = ball.HasValue ? Smooth(((float)ball.Value.y - LobFrom) / (LobFull - LobFrom)) : 0;
-            float frame = near + (lo - near) * lob;
-
-            float goal = Mathf.Log(Mathf.Clamp(frame, lo, hi));
-            float accel = FrameOmega * FrameOmega * (goal - logFrame) - 2 * FrameOmega * vel;
-            vel = Mathf.Clamp(vel + accel * step, -Rate * OutRate, Rate);
-            logFrame = Mathf.Clamp(logFrame + vel * step, Mathf.Log(lo), Mathf.Log(hi));
-            kickT = Mathf.Min(kickDur, kickT + step);
-            float env = kickAmp * Punch * Envelope(kickT / kickDur);
-            zoom = Mathf.Exp(logFrame) * (1 + env);
-
             bool portrait = Portrait;
             if (portrait && cam.aspect != fitAspect) { fitAspect = cam.aspect; fit = FitPortrait(fitAspect); }
             var pos = World.Of(camX, portrait ? fit.height : 5.1, C.COURT_L + (portrait ? fit.back : 3.9));
@@ -90,6 +76,23 @@ namespace WallRally.View
                 float baseFov = cam.aspect >= 1.2f ? 50 : Mathf.Min(82, 50 * Mathf.Pow(1.2f / cam.aspect, 0.75f));
                 halfTan = Mathf.Tan(baseFov * Mathf.Deg2Rad / 2);
             }
+            var rot = Quaternion.LookRotation(target - pos, Vector3.up);
+
+            float lo = MinZ, hi = MaxZ;
+            float rear = Mathf.Max((float)me.z, (float)them.z);
+            if (ball.HasValue && ball.Value.y < LobFrom) rear = Mathf.Max(rear, (float)ball.Value.z);
+            float near = hi + (1 - hi) * Smooth((rear - NearZ) / (FarZ - NearZ));
+            float lob = ball.HasValue ? Smooth(((float)ball.Value.y - LobFrom) / (LobFull - LobFrom)) : 0;
+            float frame = near + (lo - near) * lob;
+            frame = Mathf.Min(frame, FitZoom(pos, rot, halfTan, portrait, me, them, ball));
+
+            float goal = Mathf.Log(Mathf.Clamp(frame, lo, hi));
+            float accel = FrameOmega * FrameOmega * (goal - logFrame) - 2 * FrameOmega * vel;
+            vel = Mathf.Clamp(vel + accel * step, -Rate * OutRate, Rate);
+            logFrame = Mathf.Clamp(logFrame + vel * step, Mathf.Log(lo), Mathf.Log(hi));
+            kickT = Mathf.Min(kickDur, kickT + step);
+            float env = kickAmp * Punch * Envelope(kickT / kickDur);
+            zoom = Mathf.Exp(logFrame) * (1 + env);
             cam.fieldOfView = 2 * Mathf.Atan(halfTan / zoom) * Mathf.Rad2Deg;
 
             if (shakeT < shakeDur)
@@ -101,7 +104,39 @@ namespace WallRally.View
                 pos += off; target += off;
             }
             cam.transform.position = pos;
-            cam.transform.rotation = Quaternion.LookRotation(target - pos, Vector3.up);
+            cam.transform.rotation = rot;
+        }
+
+        /// <summary>
+        /// Largest zoom at which both players (feet to head, half a body width each side) and the ball stay inside
+        /// FitMargin of the screen; in portrait the top edge is PortraitTop, below the page HUD.
+        /// </summary>
+        float FitZoom(Vector3 pos, Quaternion rot, float halfTan, bool portrait, Player me, Player them, Vec3? ball)
+        {
+            var inv = Quaternion.Inverse(rot);
+            float top = portrait ? 2 * PortraitTop - 1 : 1, bottom = portrait ? 1 - 2 * PortraitBottom : 1;
+            float cap = float.MaxValue;
+            void Limit(Vector3 world)
+            {
+                var v = inv * (world - pos);
+                if (v.z <= 0.1f) return;
+                float sx = Mathf.Abs(v.x / v.z), sy = v.y / v.z;
+                if (sx > 1e-4f) cap = Mathf.Min(cap, halfTan * cam.aspect * FitMargin / sx);
+                if (sy > 1e-4f) cap = Mathf.Min(cap, halfTan * top * FitMargin / sy);
+                else if (sy < -1e-4f) cap = Mathf.Min(cap, halfTan * bottom * FitMargin / -sy);
+            }
+            void LimitBody(Player p)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Limit(World.Of(p.x + side * BodyHalfWidth, 0, p.z));
+                    Limit(World.Of(p.x + side * BodyHalfWidth, BodyHeight, p.z));
+                }
+            }
+            LimitBody(me);
+            LimitBody(them);
+            if (ball.HasValue) Limit(World.Of(ball.Value.x, ball.Value.y, ball.Value.z));
+            return cap;
         }
 
         /// <summary>
