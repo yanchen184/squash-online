@@ -39,6 +39,12 @@ sim 狀態 ──► deriveAnim（src/sim/anim.ts）──► 狀態名稱 ─�
 2. `python post.py <work> <anim> --write`：腳底貼第 77 列、頭部 x 對齊組中位數、整組身體 x 對齊 idle，寫回 webp 與幀表。
 3. `python measure.py <meta.json> <sheet_dir> <anim> <out_dir>`：量頭部擺動。
 
+其餘狀態（四位角色，包柏的 `run`、`dive` 除外）由 art-src/mannequin/stabilize.py 整組穩定化，同樣在 art-src/mannequin/ 執行：
+
+1. `python audit_chars.py --ref <commit> --json <before.json>`：量指定 commit 的頭部 x 全距與平均偏差、面向、`left` 是否為 `right` 鏡像、腳底列；不帶 `--ref` 量工作樹。
+2. `python stabilize.py <work> --write`：jimmy `celebrate` 左右列互換；`left` 的鏡像幀由 `right` 鏡像後把球拍畫到身體後面（包柏沒有 `left` 列的狀態新增一列）；頭部全距超過 1 像素的狀態逐朝向鎖頭部 x，整組身體 x 靠近 idle；寫回 webp 與幀表，`<work>` 存每個狀態的前後對照圖與 notes.json。腳本從工作樹讀素材，重跑前先 `git checkout -- assets/art/players`。
+3. `left` 的手臂姿勢仍是 `right` 的鏡像，只有球拍改畫在身體後面；真正換手要重畫。
+
 替代規則：src/art/fallback.ts 的 `STATE_FALLBACKS`。每一步先試原朝向，再試左右鏡像；全部不可畫時退到任一可畫的狀態與朝向。
 
 ## 揮拍：一套幀，八種球路

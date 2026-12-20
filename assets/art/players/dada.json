@@ -21,7 +21,7 @@
    "loop": true,
    "width": 2816,
    "height": 1280,
-   "bytes": 29816,
+   "bytes": 29904,
    "rects": [
     {
      "facing": "back",
@@ -288,7 +288,7 @@
    "loop": true,
    "width": 2816,
    "height": 1280,
-   "bytes": 32610,
+   "bytes": 32572,
    "rects": [
     {
      "facing": "back",
@@ -822,7 +822,7 @@
    "loop": false,
    "width": 2816,
    "height": 1280,
-   "bytes": 33704,
+   "bytes": 33736,
    "rects": [
     {
      "facing": "back",
@@ -1089,7 +1089,7 @@
    "loop": false,
    "width": 2816,
    "height": 1280,
-   "bytes": 33200,
+   "bytes": 33170,
    "rects": [
     {
      "facing": "back",
@@ -1356,7 +1356,7 @@
    "loop": false,
    "width": 2816,
    "height": 1280,
-   "bytes": 29024,
+   "bytes": 29078,
    "rects": [
     {
      "facing": "back",
@@ -1623,7 +1623,7 @@
    "loop": false,
    "width": 2816,
    "height": 1280,
-   "bytes": 28996,
+   "bytes": 29076,
    "rects": [
     {
      "facing": "back",
@@ -1890,7 +1890,7 @@
    "loop": false,
    "width": 2816,
    "height": 1280,
-   "bytes": 29360,
+   "bytes": 29390,
    "rects": [
     {
      "facing": "back",
@@ -2157,7 +2157,7 @@
    "loop": true,
    "width": 2816,
    "height": 1280,
-   "bytes": 23542,
+   "bytes": 23692,
    "rects": [
     {
      "facing": "back",
@@ -2424,7 +2424,7 @@
    "loop": true,
    "width": 2816,
    "height": 1280,
-   "bytes": 19748,
+   "bytes": 19952,
    "rects": [
     {
      "facing": "back",

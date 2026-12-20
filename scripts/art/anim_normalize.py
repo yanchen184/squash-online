@@ -9,7 +9,8 @@
   2. 水平：整幀平移，讓 x 中位數等於參考 x（不讓內容超出格子）
   3. 垂直：最低一列移到腳底列（celebrate 的跳躍幀只往上修，不往下壓）
 - left 若原本就是 right 的鏡像，處理完 right 後重新鏡像
-- GROUP_ALIGNED 列出的狀態由 art-src/mannequin/post.py 整組對齊（頭部 x 一致、整組身體 x 等於 idle 參考 x），這裡跳過
+- GROUP_ALIGNED 列出的狀態已整組對齊（頭部 x 一致、整組身體 x 等於 idle 參考 x），這裡跳過：
+  baobo 的 run、dive 由 art-src/mannequin/post.py 產出，其餘由 art-src/mannequin/stabilize.py 產出
 
 用法：
   python scripts/art/anim_normalize.py                 # 改寫 assets/art/players/<角色>/*.webp 與 <角色>.json 的 bytes
@@ -35,7 +36,8 @@ SCALE = 4
 SCALE_LO = 0.86
 SCALE_HI = 1.16
 AIRBORNE_STATES = {"celebrate"}
-GROUP_ALIGNED = {("baobo", "run"), ("baobo", "dive")}
+STATES = ["idle", "run", "shuffle", "swing_fore", "swing_back", "lunge", "dive", "serve", "celebrate", "dejected"]
+GROUP_ALIGNED = {(p, s) for p in PIXEL_PLAYERS for s in STATES}
 
 
 @dataclass(frozen=True)
