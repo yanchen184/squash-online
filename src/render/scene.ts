@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NICK_IMPACT, ShakeRig } from './impact';
 import { BALL_RADIUS, BACK_OUT, CENTER_X, COURT_L, COURT_W, FRONT_OUT, LINE_W, REACH, TIN } from '../sim/constants';
 import { outHeight } from '../sim/court';
 import { animationOf } from '../sim/anim';
@@ -148,8 +149,8 @@ export class CourtScene {
   private readonly guides = new CourtGuides();
   private readonly raycaster = new THREE.Raycaster();
   private readonly floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  private shakeAmp = 0;
-  private shakeT = 0;
+  private readonly shakeRig = new ShakeRig();
+  private lastShake = { x: 0, y: 0 };
   /** When true, camera shake is off. */
   reduceMotion = false;
   /** 自動鏡頭（拉近拉遠）；只影響畫面 */
@@ -404,11 +405,13 @@ export class CourtScene {
   }
 
   /** Draws `curr`, blended from `prev` by alpha in [0,1]; `events` are the simulation events since the last frame. */
-  render(prev: MatchState, curr: MatchState, alpha: number, viewer: Side, dt: number, events: readonly SimEvent[]): void {
+  /** `frozen` is hit-stop: players, ball, trail and effects hold still while the camera (zoom, shake) keeps moving. */
+  render(prev: MatchState, curr: MatchState, alpha: number, viewer: Side, dt: number, events: readonly SimEvent[], frozen = false): void {
     const ratio = this.resolution.sample(dt * 1000);
     if (ratio !== null) this.renderer.setPixelRatio(ratio);
     const t = Math.max(0, Math.min(1, alpha));
-    this.time += dt;
+    const step = frozen ? 0 : dt;
+    this.time += step;
     this.fx.reduceMotion = this.reduceMotion;
     this.sweat.reduceMotion = this.reduceMotion;
     for (const e of events) {
@@ -427,7 +430,7 @@ export class CourtScene {
       const x = lerp(a.x, b.x, t);
       const z = lerp(a.z, b.z, t);
       const last = this.lastHit[side];
-      if (last) last.age += dt * 60;
+      if (last) last.age += step * 60;
       if (curr.phase !== 'rally' && curr.phase !== 'serve') this.lastHit[side] = null;
       const anim = animationOf(curr, side);
       const hand = handOf(anim.facing, b.fore);
@@ -465,8 +468,10 @@ export class CourtScene {
     this.shadow.scale.set(hScale, hScale, 1);
     (this.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.12, 0.45 - by * 0.07);
     if (teleport) this.trailPos.forEach((p) => p.set(bx, by, bz));
-    for (let i = TRAIL - 1; i > 0; i--) this.trailPos[i]!.copy(this.trailPos[i - 1]!);
-    this.trailPos[0]!.copy(this.ball.position);
+    if (!frozen) {
+      for (let i = TRAIL - 1; i > 0; i--) this.trailPos[i]!.copy(this.trailPos[i - 1]!);
+      this.trailPos[0]!.copy(this.ball.position);
+    }
     this.trail.forEach((m, i) => {
       m.visible = ballVisible && curr.phase === 'rally' && !artReady;
       m.position.copy(this.trailPos[Math.min(TRAIL - 1, i + 1)]!);
@@ -493,16 +498,16 @@ export class CourtScene {
       else if (e.type === 'out' || e.type === 'tin') this.mark(e);
       this.playEffect(e, curr, bx, by, bz);
     }
-    this.fx.update(dt, this.fxPoint.set(bx, by, bz));
-    this.weather.update(dt);
-    this.sweat.update(dt, curr.players.map((p, i) => ({ x: this.shown.x[i]!, z: this.shown.z[i]!, stamina: p.stamina, active: p.active })));
-    this.tickFlashes(dt);
-    this.tickMarks(dt);
+    this.fx.update(step, this.fxPoint.set(bx, by, bz));
+    this.weather.update(step);
+    this.sweat.update(step, curr.players.map((p, i) => ({ x: this.shown.x[i]!, z: this.shown.z[i]!, stamina: p.stamina, active: p.active })));
+    this.tickFlashes(step);
+    this.tickMarks(step);
     this.setBackLine(ballVisible ? bz : 0);
 
     const ballSpeed = Math.hypot(curr.ball.v.x, curr.ball.v.y, curr.ball.v.z);
     this.art.update(
-      dt,
+      step,
       {
         ball: this.ballWorld.copy(this.ball.position),
         ballVisible,
@@ -520,12 +525,6 @@ export class CourtScene {
     const portrait = this.camera.aspect < 1.2;
     const pose = playPose(portrait, this.camX);
     this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
-    if (this.shakeAmp > 0.001 && !this.reduceMotion) {
-      this.shakeT += dt * 60;
-      this.camera.position.x += Math.sin(this.shakeT * 1.7) * this.shakeAmp;
-      this.camera.position.y += Math.cos(this.shakeT * 2.3) * this.shakeAmp * 0.6;
-    }
-    this.shakeAmp *= Math.exp(-dt * 14);
     const tuning = zoomTuning({ enabled: this.autoCamera, reduced: this.reduceMotion, portrait });
     const framing = this.framing(curr, viewer, ballVisible);
     const goal = aimOffset(framing);
@@ -537,7 +536,19 @@ export class CourtScene {
     this.camera.updateMatrixWorld();
     this.autoZoom(framing, tuning, dt);
     this.frameShot(target, dt);
+    this.shakeRig.reduceMotion = this.reduceMotion;
+    const shake = this.shakeRig.update(dt);
+    this.lastShake = shake;
+    this.shotCamera.translateX(shake.x).translateY(shake.y);
+    this.shotCamera.updateMatrixWorld();
     this.renderer.render(this.scene, this.shotCamera);
+    this.shotCamera.translateX(-shake.x).translateY(-shake.y);
+    this.shotCamera.updateMatrixWorld();
+  }
+
+  /** 這一幀鏡頭震動的位移（m，鏡頭右方與上方），給 e2e 讀 */
+  get shakeOffset(): { x: number; y: number } {
+    return this.lastShake;
   }
 
   /** 自動鏡頭目前的縮放與強調拉近（給 e2e 讀） */
@@ -621,7 +632,7 @@ export class CourtScene {
           if (isNick(by)) {
             this.fx.play('nick', this.fxPoint.set(wx, 0.02, bz));
             this.fx.speedLines(this.ballVel);
-            this.shake(0.04);
+            this.shake(NICK_IMPACT.shake, NICK_IMPACT.shakeMs);
           } else this.fx.play('side', this.fxPoint.set(wx, by, bz), e.wall === 'right');
         }
         break;
@@ -651,9 +662,10 @@ export class CourtScene {
     return { live: this.fx.liveCount, loaded: this.fx.loaded, lite: this.fx.lite };
   }
 
-  /** Light camera shake, `amount` in metres; ignored while `reduceMotion` is on. */
-  shake(amount: number): void {
-    if (!this.reduceMotion) this.shakeAmp = Math.max(this.shakeAmp, amount);
+  /** Camera shake of `amount` metres fading out over `ms`; ignored while `reduceMotion` is on. */
+  shake(amount: number, ms: number): void {
+    this.shakeRig.reduceMotion = this.reduceMotion;
+    this.shakeRig.kick(amount, ms);
   }
 
   private flash(x: number, y: number, z: number, color: number): void {

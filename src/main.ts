@@ -25,7 +25,9 @@ import { mountTunePanel } from './game/tunepanel';
 import { PullView } from './game/pullview';
 import { type CalledHit, ShotCallout } from './game/shotcall';
 import { OnlineController } from './online/controller';
-import { hitstopFrames, STROKES, strokeOf } from './render/motion';
+import { strokeOf } from './render/motion';
+import { hitImpact, type Impact, TIN_IMPACT, wallImpact, withReduced } from './render/impact';
+import { Presenter } from './game/present';
 import type { EffectName } from './effects/catalog';
 import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
@@ -129,11 +131,8 @@ let run: Run | null = null;
 let paused = false;
 let stats: MatchStats = emptyStats();
 let shownState: MatchState | null = null;
-let stopUntil = 0;
-/** 線上對戰的擊球停格：sim 照伺服器時間走，畫面停在擊球那一幀，停格期間的事件延後交給場景 */
-let holdUntil = 0;
-let held: Frame | null = null;
-let heldEvents: SimEvent[] = [];
+/** 擊球停格與追趕：模擬照牆鐘走，只有畫面停住 */
+const presenter = new Presenter();
 let callTimer = 0;
 let timingTimer = 0;
 let scheme: ControlScheme = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
@@ -251,10 +250,7 @@ function start(next: Run, weather: WeatherId = resolveWeather(settings.weather))
   run = next;
   paused = false;
   stats = emptyStats();
-  stopUntil = 0;
-  holdUntil = 0;
-  held = null;
-  heldEvents = [];
+  presenter.reset();
   show(null);
   setPlaying(true);
   coach.hidden = next.kind !== 'tutorial';
@@ -337,14 +333,13 @@ function showCall(card: CallCard): void {
   callTimer = window.setTimeout(() => { callEl.hidden = true; }, 2600);
 }
 
-/** Pops the shot name above the hitter's head and shouts it; a kill also shakes the screen harder. */
+/** Pops the shot name above the hitter's head and shouts it. */
 function callShot(e: CalledHit, me: Side, state: MatchState): void {
   const p = state.players[e.side];
   const at = scene.screenOf(p.x, p.z, CALL_HEIGHT);
   const call = shotCallout.show(e, me, at.x, at.y);
   if (!call) return;
   sfx.play(call.heavy ? 'killShout' : 'shout', e.side === me ? 1 : 0.6);
-  if (call.heavy && !settings.reduceMotion) scene.shake(0.09);
 }
 
 function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
@@ -392,6 +387,29 @@ function record(events: readonly SimEvent[], now: number, state: MatchState): vo
   if (feed.length > 80) feed.splice(0, feed.length - 80);
 }
 
+/** Hit-stop holds the picture; the shake runs on the scene camera. Both start on the frame the event is shown. */
+function impact(i: Impact, kind: string): void {
+  if (i.stopFrames > 0) presenter.hold(i.stopFrames * FRAME_MS);
+  scene.shake(i.shake, i.shakeMs);
+  if (i.stopFrames > 0 || i.shake > 0) {
+    impactLog.push({ t: performance.now(), kind, stopMs: Math.round(i.stopFrames * FRAME_MS), shake: i.shake, shakeMs: i.shakeMs });
+    if (impactLog.length > 40) impactLog.splice(0, impactLog.length - 40);
+  }
+}
+
+/** Test hook: impacts applied and the ball as drawn each frame, read by e2e/impact.spec.ts. */
+interface ImpactItem { t: number; kind: string; stopMs: number; shake: number; shakeMs: number }
+interface ShownBall { t: number; frozen: boolean; lag: number; x: number; y: number; z: number; shakeX: number; shakeY: number }
+const impactLog: ImpactItem[] = [];
+const ballLog: ShownBall[] = [];
+
+function logBall(now: number, prev: MatchState, curr: MatchState, alpha: number, frozen: boolean): void {
+  const lerp = (a: number, b: number): number => a + (b - a) * alpha;
+  const off = scene.shakeOffset;
+  ballLog.push({ t: now, frozen, lag: presenter.lag, x: lerp(prev.ball.p.x, curr.ball.p.x), y: lerp(prev.ball.p.y, curr.ball.p.y), z: lerp(prev.ball.p.z, curr.ball.p.z), shakeX: off.x, shakeY: off.y });
+  if (ballLog.length > 240) ballLog.splice(0, ballLog.length - 240);
+}
+
 function react(events: readonly SimEvent[], now: number, state: MatchState): void {
   record(events, now, state);
   const me = viewer();
@@ -400,28 +418,22 @@ function react(events: readonly SimEvent[], now: number, state: MatchState): voi
       case 'hit':
         sfx.play('hit', e.side === me ? 1 : 0.7);
         if (e.shot !== 'serve') {
-          const key = state.players[e.side].key;
-          if (!settings.reduceMotion) {
-            const until = now + hitstopFrames(e, key) * FRAME_MS;
-            if (run?.kind === 'online') holdUntil = until;
-            else stopUntil = until;
-          }
-          const heavy = STROKES[strokeOf(key, e)].heavy && e.quality !== 'loose';
-          if (heavy) scene.shake(0.06);
-          else if (e.side === me) scene.shake(0.035);
+          const stroke = strokeOf(state.players[e.side].key, e);
+          impact(hitImpact(e, stroke, me, settings.reduceMotion), stroke);
         }
         if (e.side === me && e.shot !== 'serve') showTiming(e);
         callShot(e, me, state);
         break;
       case 'wall':
         sfx.play('wall', Math.min(1, e.speed / 14));
+        if (e.wall === 'front') impact(wallImpact(e.speed, settings.reduceMotion), 'front');
         break;
       case 'floor':
         sfx.play('floor', Math.min(1, e.speed / 10));
         break;
       case 'tin':
         sfx.play('tin');
-        scene.shake(0.06);
+        impact(withReduced(TIN_IMPACT, settings.reduceMotion), 'tin');
         break;
       case 'out':
         sfx.play('call');
@@ -623,7 +635,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   run.session.reset(t.state);
   return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
 }
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), effects: () => scene.effects, establishing: () => scene.establishing, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), impacts: () => impactLog.slice(), shownBall: () => ballLog.slice(), effects: () => scene.effects, establishing: () => scene.establishing, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
   simple: () => simple.info,
   guides: () => scene.guideState,
   moveMarker: () => scene.moveMarkerState,
@@ -689,21 +701,14 @@ let last = performance.now();
 function loop(now: number): void {
   const wall = Math.min(250, now - last);
   last = now;
-  const f = run && !paused && !hud.hidden ? frameOf(run, now < stopUntil ? 0 : wall) : null;
+  const f = run && !paused && !hud.hidden ? frameOf(run, wall) : null;
   if (run?.kind === 'online' && !hud.hidden) online.tick();
   if (run && f) {
-    const wasHolding = now < holdUntil && held !== null;
-    react(f.events, now, f.curr);
     stats = addEvents(stats, f.events);
-    if (wasHolding && held) {
-      heldEvents.push(...f.events);
-      scene.render(held.prev, held.curr, held.alpha, viewer(), wall / 1000, []);
-    } else {
-      const events = heldEvents.length ? [...heldEvents, ...f.events] : f.events;
-      heldEvents = [];
-      scene.render(f.prev, f.curr, f.alpha, viewer(), wall / 1000, events);
-      held = now < holdUntil ? f : null;
-    }
+    const shown = presenter.advance(f, wall);
+    react(shown.events, now, shown.curr);
+    scene.render(shown.prev, shown.curr, shown.alpha, viewer(), wall / 1000, shown.events, shown.frozen);
+    logBall(now, shown.prev, shown.curr, shown.alpha, shown.frozen);
     shownState = f.curr;
     updateMeters(f.curr);
     if (run.kind === 'tutorial') {

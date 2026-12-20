@@ -2,7 +2,7 @@
 
 ## Purpose
 
-讓玩家看得出球會落在哪、擊球時機好不好，並在擊球瞬間有短暫停頓與輕微鏡頭晃動。停頓與晃動可在設定「減少動態」關閉。判定與預測在 `src/game/feel.ts`，畫面在 `src/render/scene.ts`，觸發在 `src/main.ts`，揮拍與步法姿態在 `src/render/motion.ts`，特效在 `src/effects/`。
+讓玩家看得出球會落在哪、擊球時機好不好，並在擊球瞬間有短暫停頓與輕微鏡頭晃動。設定「減少動態」時不晃動、停頓減半。判定與預測在 `src/game/feel.ts`，畫面在 `src/render/scene.ts`，停頓與晃動的數值在 `src/render/impact.ts`，畫面時間在 `src/game/present.ts`，觸發在 `src/main.ts`，揮拍與步法姿態在 `src/render/motion.ts`，特效在 `src/effects/`。
 
 ## Requirements
 
@@ -42,47 +42,54 @@
 - **WHEN** 擊球偏移為 0.1
 - **THEN** 顯示「完美！」
 
-### Requirement: 擊球停格基準
+### Requirement: 擊球停格只停畫面
 
-非發球的擊球 SHALL 暫停畫面推進數幀（60fps 幀）。基準幀數取 PixelFX act 第一個 hit 的 freeze 秒數 × 30 四捨五入，夾在 2～6（`STROKES`，`src/render/motion.ts`）：
+擊球停格 SHALL 只停住畫面：角色動畫、球的位置、特效、天氣、拖尾停在擊球那一刻，鏡頭縮放、震動與點地標記照常更新。模擬（`src/sim`）照牆鐘時間繼續走，單機與線上相同，不影響模擬結果與連線同步。停格結束後畫面以 1.5 倍速（`CATCHUP`）播放保留的 tick 狀態追上模擬，球與角色不跳格（`Presenter`，`src/game/present.ts`）。音效、招式名大字與特效跟著畫面時間觸發，每個事件只觸發一次。
 
-| 揮拍型態 | PixelFX act | freeze (s) | 停格幀 |
-|---|---|---|---|
-| kill | melee/heavy-cleave | 0.20 | 6 |
-| drive | melee/sword-slash | 0.14 | 4 |
-| drop | melee/claw-swipe | 0.03 | 2 |
-| lob | melee/spear-sweep | 0.12 | 4 |
-| boast、rboast | melee/spin-slash | 0.12 | 4 |
-| volley | melee/double-slash | 0.05 | 2 |
-| overhead | moves/dash-strike | 0.17 | 5 |
+#### Scenario: 開關停格不改變模擬
 
-#### Scenario: 普通的 drive
+- **WHEN** 同一 seed 的電腦對打分別開啟停格、關閉停格、開啟減少動態各跑 3600 幀
+- **THEN** 三次最後的比賽狀態 JSON 相同（`tests/impact.test.ts`）
 
-- **WHEN** 以 drive 擊球且時機為好
-- **THEN** 停格 4 幀
+#### Scenario: 殺球停格後球不跳格
 
-### Requirement: 停格依時機調整
+- **WHEN** 擊球後停格 6 幀
+- **THEN** 停格的 6 幀球位移為 0，之後每幀位移不超過當下球速每 tick 位移的 1.6 倍，約 11 幀後回到 1 倍（`tests/impact.test.ts`）
 
-停格幀數 SHALL 在時機完美時 +1、失準時 -1、魚躍救球時 -1，結果夾在 2～6（`hitstopFrames`）。
+### Requirement: 擊球停格幀數依揮拍力道
+
+非發球的擊球 SHALL 依揮拍型態停格（60fps 幀，`IMPACTS`，`src/render/impact.ts`）。時機完美 +1、失準 -2、魚躍救球 -1，夾在 0～7（約 117 ms）；基準為 0 的短球不停。
+
+| 揮拍型態 | 停格幀 | 約 ms | 鏡頭晃動 (m) | 晃動 ms |
+|---|---|---|---|---|
+| kill | 6 | 100 | 0.08 | 180 |
+| overhead | 5 | 83 | 0.07 | 170 |
+| drive | 3 | 50 | 0.035 | 140 |
+| boast、rboast | 2 | 33 | 0.025 | 120 |
+| volley | 1 | 17 | 0 | 0 |
+| lob | 1 | 17 | 0 | 0 |
+| drop | 0 | 0 | 0 | 0 |
 
 #### Scenario: 完美的 kill
 
 - **WHEN** 以 kill 擊球且時機為完美
-- **THEN** 停格 6 幀
+- **THEN** 停格 7 幀（117 ms）
 
-#### Scenario: 失準的 drop
+#### Scenario: 短球
 
-- **WHEN** 以 drop 擊球且時機為失準
-- **THEN** 停格 2 幀
+- **WHEN** 以 drop 擊球
+- **THEN** 不停格、不晃動
 
 ### Requirement: 鏡頭晃動
 
-重擊型態（kill、overhead）且時機不是失準時鏡頭 SHALL 晃動 0.06 m；其他擊球只在觀看者自己擊球時晃動 0.035 m；打到 tin 晃動 0.06 m；擦邊晃動 0.04 m。開啟「減少動態」時停格與晃動都 SHALL 關閉。
+擊球 SHALL 依上表晃動鏡頭，失準時幅度減半，對手擊球時幅度乘 0.6。球以 16 m/s 以上撞前牆晃動 0.02 m、110 ms；打到 tin 與擦邊晃動 0.04 m、150 ms。晃動以二次方衰減，時長內歸零，同時有多個晃動時取當下較強的（`ShakeRig`）。晃動只在繪製時平移比賽鏡頭，不影響自動取景縮放與點地換算，繪製後鏡頭回原位。
+
+開啟「減少動態」（預設跟隨系統 `prefers-reduced-motion`）時 SHALL 不晃動，停格幀數減半（無條件捨去）。
 
 #### Scenario: 減少動態
 
-- **WHEN** 設定開啟「減少動態」
-- **THEN** 擊球不停頓，鏡頭不晃動
+- **WHEN** 瀏覽器要求減少動態並開始電腦對打
+- **THEN** 每次擊球的晃動幅度為 0、停格不超過 50 ms，每幀鏡頭位移為 0（`e2e/impact.spec.ts`、`tests/impact.test.ts`）
 
 ### Requirement: 自動鏡頭取景
 

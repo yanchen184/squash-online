@@ -1,5 +1,5 @@
 import { DIVE_RECOVER_TICKS, LUNGE_RECOVER_TICKS, SPLIT_TICKS, STAMINA_LOW, SWING_SWEET, SWING_TICKS } from '../sim/constants';
-import type { Player, Quality, Reach, ShotKeyName, SimEvent } from '../sim/types';
+import type { Player, Quality, Reach, ShotKeyName } from '../sim/types';
 import { type MotionStyle, STYLE_SCALES } from '../game/characters';
 
 /** 揮拍型態：六個球路鍵，加上截擊與高壓兩種擊球情境（由 hit 事件的 volley / overhead 決定） */
@@ -7,7 +7,7 @@ export type StrokeKind = ShotKeyName | 'volley' | 'overhead';
 
 /**
  * 一種揮拍的手感。windup / recovery 取自 PixelFX act 的 actTiming（秒），freeze 取第一個 hit 的 stop（球拍只碰球一次），
- * 其餘是把它換算成 sprite 變形的幅度；hitstop 是 freeze × 30 取整後夾在 2～6 幀。
+ * 其餘是把它換算成 sprite 變形的幅度。擊球停格與震動在 impact.ts。
  */
 export interface StrokeProfile {
   /** 參考的 PixelFX act 模組 */
@@ -15,8 +15,6 @@ export interface StrokeProfile {
   windup: number;
   freeze: number;
   recovery: number;
-  /** 擊球停格幀數（60fps），2～6 */
-  hitstop: number;
   /** 引拍幅度 0～1：身體後拉與壓低的比例 */
   coil: number;
   /** 出手曲線指數：>1 慢拉快甩（重擊），<1 一路推出去（輕推） */
@@ -33,23 +31,15 @@ export interface StrokeProfile {
   heavy: boolean;
 }
 
-function hitstopOf(freeze: number): number {
-  return Math.max(2, Math.min(6, Math.round(freeze * 30)));
-}
-
-function profile(p: Omit<StrokeProfile, 'hitstop'>): StrokeProfile {
-  return { ...p, hitstop: hitstopOf(p.freeze) };
-}
-
 export const STROKES: Record<StrokeKind, StrokeProfile> = {
-  kill: profile({ act: 'melee/heavy-cleave', windup: 0.42, freeze: 0.2, recovery: 0, coil: 1, release: 1.9, follow: 18, lift: 0, turn: 0.25, lean: 0.32, heavy: true }),
-  drive: profile({ act: 'melee/sword-slash', windup: 0.55, freeze: 0.14, recovery: 0.11, coil: 0.7, release: 1.4, follow: 12, lift: 0.02, turn: 0.2, lean: 0.18, heavy: false }),
-  drop: profile({ act: 'melee/claw-swipe', windup: 0.46, freeze: 0.03, recovery: 0, coil: 0.3, release: 0.8, follow: 6, lift: 0, turn: 0.08, lean: 0.1, heavy: false }),
-  lob: profile({ act: 'melee/spear-sweep', windup: 0.56, freeze: 0.12, recovery: 0, coil: 0.55, release: 1, follow: 14, lift: 0.16, turn: 0.1, lean: -0.12, heavy: false }),
-  boast: profile({ act: 'melee/spin-slash', windup: 0.46, freeze: 0.12, recovery: 0.12, coil: 0.65, release: 1.2, follow: 14, lift: 0.03, turn: 0.55, lean: 0.12, heavy: false }),
-  rboast: profile({ act: 'melee/spin-slash', windup: 0.46, freeze: 0.12, recovery: 0.12, coil: 0.65, release: 1.2, follow: 14, lift: 0.03, turn: 0.55, lean: 0.12, heavy: false }),
-  volley: profile({ act: 'melee/double-slash', windup: 0.42, freeze: 0.05, recovery: 0.12, coil: 0.25, release: 1, follow: 5, lift: 0, turn: 0.1, lean: 0.08, heavy: false }),
-  overhead: profile({ act: 'moves/dash-strike', windup: 0.5, freeze: 0.17, recovery: 0, coil: 0.9, release: 1.7, follow: 16, lift: 0.08, turn: 0.15, lean: 0.28, heavy: true }),
+  kill: { act: 'melee/heavy-cleave', windup: 0.42, freeze: 0.2, recovery: 0, coil: 1, release: 1.9, follow: 18, lift: 0, turn: 0.25, lean: 0.32, heavy: true },
+  drive: { act: 'melee/sword-slash', windup: 0.55, freeze: 0.14, recovery: 0.11, coil: 0.7, release: 1.4, follow: 12, lift: 0.02, turn: 0.2, lean: 0.18, heavy: false },
+  drop: { act: 'melee/claw-swipe', windup: 0.46, freeze: 0.03, recovery: 0, coil: 0.3, release: 0.8, follow: 6, lift: 0, turn: 0.08, lean: 0.1, heavy: false },
+  lob: { act: 'melee/spear-sweep', windup: 0.56, freeze: 0.12, recovery: 0, coil: 0.55, release: 1, follow: 14, lift: 0.16, turn: 0.1, lean: -0.12, heavy: false },
+  boast: { act: 'melee/spin-slash', windup: 0.46, freeze: 0.12, recovery: 0.12, coil: 0.65, release: 1.2, follow: 14, lift: 0.03, turn: 0.55, lean: 0.12, heavy: false },
+  rboast: { act: 'melee/spin-slash', windup: 0.46, freeze: 0.12, recovery: 0.12, coil: 0.65, release: 1.2, follow: 14, lift: 0.03, turn: 0.55, lean: 0.12, heavy: false },
+  volley: { act: 'melee/double-slash', windup: 0.42, freeze: 0.05, recovery: 0.12, coil: 0.25, release: 1, follow: 5, lift: 0, turn: 0.1, lean: 0.08, heavy: false },
+  overhead: { act: 'moves/dash-strike', windup: 0.5, freeze: 0.17, recovery: 0, coil: 0.9, release: 1.7, follow: 16, lift: 0.08, turn: 0.15, lean: 0.28, heavy: true },
 };
 
 /** 擊球事件對應的揮拍型態：高壓、截擊優先於球路鍵；發球用 drive 的手感 */
@@ -59,13 +49,6 @@ export function strokeOf(key: ShotKeyName, hit?: { volley: boolean; overhead: bo
   return key;
 }
 
-/** 擊球停格幀數：時機完美 +1、失準 -1，夾在 2～6 */
-export function hitstopFrames(e: Extract<SimEvent, { type: 'hit' }>, key: ShotKeyName): number {
-  const base = STROKES[strokeOf(key, e)].hitstop;
-  const bonus = e.quality === 'perfect' ? 1 : e.quality === 'loose' ? -1 : 0;
-  const reach = e.reach === 'dive' ? -1 : 0;
-  return Math.max(2, Math.min(6, base + bonus + reach));
-}
 
 /** sprite 的表現層變形：全部疊在 sim 位置上，不回寫 sim */
 export interface MotionTransform {
