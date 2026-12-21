@@ -1,6 +1,6 @@
 # wallrally CrazyGames verification (chromium)
 
-Run at: 2026-12-21T18:27:52.389Z
+Run at: 2026-12-21T19:03:50.831Z
 Result: 43/43 passed
 
 - PASS zip has index.html at its root
@@ -9,12 +9,12 @@ Result: 43/43 passed
 - PASS no online / lobby entry in the menu
 - PASS menu in English — WallRally / Original 3D squash / Level 1 / 0/100 XP / ★ 0/36 / 1-day streak / Play: Club Circuit 1/4 / Tour map / Daily 
 - PASS one click from the menu starts gameplay
-- PASS initial download before first gameplay start <= 20 MB — 1.70 MB game + 0.03 MB SDK in 45 requests, 14.2 s
+- PASS initial download before first gameplay start <= 20 MB — 2.07 MB game + 0.03 MB SDK in 55 requests, 11.8 s
 - PASS in-game tutorial hint in English — Arrows/WASD move. J drive, K drop, L lob, I kill / Got it
-- PASS match HUD in English — You 0 : 1 CPU · Easy Games 0–0 Stamina Momentum Rival Pause
+- PASS match HUD in English — You 0 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause
 - PASS stage 1 match plays to the result screen
 - PASS gameplay stop sent on the result screen
-- PASS result screen in English with XP — You win / Games 1 : 0 / Rallies / 17 / Longest rally / 20 shots / Straight / 6 / Cross-court / 4 / Drop / 8 / Lob / 6 / Kill / 5 / Boast / 2 / Reverse boast / 3
+- PASS result screen in English with XP — You win / Games 1 : 0 / Rallies / 15 / Longest rally / 17 shots / Straight / 4 / Cross-court / 10 / Drop / 11 / Lob / 8 / Kill / 2 / Boast / 3 / Reverse boast /
 - PASS double XP button requests a rewarded ad
 - PASS rewarded: SDK reported adStarted
 - PASS rewarded: UI blocked during ad
@@ -33,7 +33,7 @@ Result: 43/43 passed
 - PASS midgame: audio silent during ad — {"contexts":["suspended"],"media":[]}
 - PASS midgame: UI unblocked after ad
 - PASS progress kept after reload — Level 4, ★ 4/36, stage 1 won: true
-- PASS SDK events seen — 0.7s game loading start > 1.6s game loading stop > 14.2s gameplay start > 76.2s gameplay stop > 76.2s happytime > 81.3s rewarded ad > 86.4s happytime > 102.8s gameplay start > 170.9s gameplay stop > 170.9s happytime > 271.7s midgame ad > 285.4s game loading start > 291.8s game loading stop
+- PASS SDK events seen — 0.4s game loading start > 1.0s game loading stop > 11.8s gameplay start > 79.7s gameplay stop > 79.7s happytime > 91.9s rewarded ad > 98.9s happytime > 121.1s gameplay start > 205.7s gameplay stop > 205.7s happytime > 282.8s midgame ad > 309.2s game loading start > 325.8s game loading stop
 - PASS loading stop comes before the first gameplay start
 - PASS no 404 or other failed responses
 - PASS no page errors

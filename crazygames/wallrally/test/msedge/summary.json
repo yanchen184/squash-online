@@ -1,28 +1,30 @@
 {
   "slug": "wallrally",
   "browser": "msedge",
-  "passed": 43,
-  "total": 43,
+  "passed": 50,
+  "total": 50,
   "initialDownload": {
-    "atMs": 38309,
-    "gameBytes": 2044463,
+    "atMs": 10998,
+    "gameBytes": 2058889,
     "sdkBytes": 30101,
-    "gameRequests": 55
+    "gameRequests": 57
   },
   "events": [
-    "4.7s game loading start",
-    "19.7s game loading stop",
-    "38.3s gameplay start",
-    "114.0s gameplay stop",
-    "114.0s happytime",
-    "115.5s rewarded ad",
-    "120.5s happytime",
-    "127.6s gameplay start",
-    "193.3s gameplay stop",
-    "193.3s happytime",
-    "301.9s midgame ad",
-    "310.3s game loading start",
-    "311.7s game loading stop"
+    "0.5s game loading start",
+    "1.4s game loading stop",
+    "11.0s gameplay start",
+    "82.6s gameplay stop",
+    "83.8s rewarded ad",
+    "88.8s gameplay start",
+    "101.3s gameplay stop",
+    "101.3s happytime",
+    "108.0s gameplay start",
+    "163.7s gameplay stop",
+    "164.9s rewarded ad",
+    "169.9s happytime",
+    "351.3s midgame ad",
+    "364.7s game loading start",
+    "374.7s game loading stop"
   ],
   "results": [
     {
@@ -58,7 +60,7 @@
     {
       "label": "initial download before first gameplay start <= 20 MB",
       "ok": true,
-      "detail": "1.95 MB game + 0.03 MB SDK in 55 requests, 38.3 s"
+      "detail": "1.96 MB game + 0.03 MB SDK in 57 requests, 11.0 s"
     },
     {
       "label": "in-game tutorial hint in English",
@@ -68,7 +70,37 @@
     {
       "label": "match HUD in English",
       "ok": true,
-      "detail": "You 2 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause"
+      "detail": "You 1 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause"
+    },
+    {
+      "label": "replay offer requests a rewarded ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: SDK reported adStarted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: UI blocked during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: game paused during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: audio silent during ad",
+      "ok": true,
+      "detail": "{\"contexts\":[\"suspended\"],\"media\":[]}"
+    },
+    {
+      "label": "rewarded: UI unblocked after ad",
+      "ok": true,
+      "detail": ""
     },
     {
       "label": "stage 1 match plays to the result screen",
@@ -83,7 +115,27 @@
     {
       "label": "result screen in English with XP",
       "ok": true,
-      "detail": "You win / Games 1 : 0 / Rallies / 16 / Longest rally / 12 shots / Straight / 10 / Cross-court / 8 / Drop / 9 / Lob / 12 / Kill / 1 / Boast / 3 / Reverse boast /"
+      "detail": "You lose / Games 0 : 1 / Rallies / 19 / Longest rally / 25 shots / Straight / 10 / Cross-court / 10 / Drop / 10 / Lob / 15 / Kill / 5 / Boast / 5 / Reverse boas"
+    },
+    {
+      "label": "double XP withheld only after a loss or within 60 s of the last ad",
+      "ok": true,
+      "detail": "won: false; 14 s since the last ad"
+    },
+    {
+      "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "next stage starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "second match plays to the result screen",
+      "ok": true,
+      "detail": ""
     },
     {
       "label": "double XP button requests a rewarded ad",
@@ -117,21 +169,6 @@
     },
     {
       "label": "double XP confirmed and the offer removed",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "next stage starts gameplay",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "second match plays to the result screen",
       "ok": true,
       "detail": ""
     },
@@ -173,12 +210,12 @@
     {
       "label": "progress kept after reload",
       "ok": true,
-      "detail": "Level 4, ★ 5/36, stage 1 won: true"
+      "detail": "Level 3, ★ 2/36, stage 1 won: false"
     },
     {
       "label": "SDK events seen",
       "ok": true,
-      "detail": "4.7s game loading start > 19.7s game loading stop > 38.3s gameplay start > 114.0s gameplay stop > 114.0s happytime > 115.5s rewarded ad > 120.5s happytime > 127.6s gameplay start > 193.3s gameplay stop > 193.3s happytime > 301.9s midgame ad > 310.3s game loading start > 311.7s game loading stop"
+      "detail": "0.5s game loading start > 1.4s game loading stop > 11.0s gameplay start > 82.6s gameplay stop > 83.8s rewarded ad > 88.8s gameplay start > 101.3s gameplay stop > 101.3s happytime > 108.0s gameplay start > 163.7s gameplay stop > 164.9s rewarded ad > 169.9s happytime > 351.3s midgame ad > 364.7s game loading start > 374.7s game loading stop"
     },
     {
       "label": "loading stop comes before the first gameplay start",
