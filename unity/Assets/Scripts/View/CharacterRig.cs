@@ -19,6 +19,10 @@ namespace WallRally.View
         /// <summary>Racket geometry in hand-bone space: the grip starts at the wrist and the head centre (sweet spot) lies along -Y.</summary>
         public const float SweetSpot = 0.49f;
         const float HeadA = 0.115f, HeadB = 0.155f;
+        const int HeadSegments = 10, HeadRings = 6;
+        /// <summary>Eye block in head space (before character scale): centre offset from the head centre, size along the face (width, height) and depth.</summary>
+        const float EyeX = 0.055f, EyeY = 0.003f, EyeW = 0.028f, EyeH = 0.038f, EyeDepth = 0.012f, EyeSink = 0.004f;
+        static readonly Color EyeColor = new Color(0.07f, 0.07f, 0.1f);
 
         static readonly int[] Parent = { -1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15 };
         static readonly Dictionary<string, Mesh> MeshCache = new Dictionary<string, Mesh>();
@@ -199,16 +203,50 @@ namespace WallRally.View
             int head = (int)Bone.Head;
             var h = new Vector3(0, 1.615f * k, 0.005f * k);
             var r = new Vector3(0.105f, 0.12f, 0.11f) * (HeadScale * k);
-            kit.Ellipsoid(h, r, 10, 6, c.skin, head);
+            kit.Ellipsoid(h, r, HeadSegments, HeadRings, c.skin, head);
             for (int s = -1; s <= 1; s += 2)
             {
                 kit.Ellipsoid(h + new Vector3(s * r.x * 0.97f, -0.008f * k, -0.006f * k), new Vector3(0.02f, 0.034f, 0.026f) * k, 5, 3, c.skin, head);
-                kit.Box(h + new Vector3(s * 0.045f * k, 0.002f * k, r.z * 0.9f), new Vector3(0.026f, 0.032f, 0.03f) * k, Quaternion.Euler(0, s * 20, 0), new Color(0.1f, 0.1f, 0.13f), head);
+                Eye(kit, h, r, k, s);
             }
             kit.Box(h + new Vector3(0, -0.03f * k, r.z * 0.97f), new Vector3(0.024f, 0.04f, 0.03f) * k, Quaternion.identity, c.skin * 0.9f, head);
             kit.Box(h + new Vector3(0, -0.075f * k, r.z * 0.84f), new Vector3(0.04f, 0.01f, 0.02f) * k, Quaternion.identity, new Color(0.45f, 0.2f, 0.18f), head);
             if (c.glasses) Glasses(kit, h, r, k);
             Hair(kit, c, h, r, k);
+        }
+
+        /// <summary>A flat dark block lying on the head facet in front of (side * EyeX, EyeY), aligned with that facet.</summary>
+        static void Eye(MeshKit kit, Vector3 h, Vector3 r, float k, int side)
+        {
+            var point = HeadFacet(h, r, side * EyeX * k, EyeY * k, out var normal);
+            var up = Vector3.ProjectOnPlane(Vector3.up, normal).normalized;
+            float depth = EyeDepth * k;
+            kit.Box(point + normal * (depth / 2 - EyeSink * k), new Vector3(EyeW, EyeH, EyeDepth) * k, Quaternion.LookRotation(normal, up), EyeColor, (int)Bone.Head);
+        }
+
+        /// <summary>
+        /// Where the +Z ray through head-space (x, y) meets the low-poly head ellipsoid (same grid as <see cref="MeshKit.Ellipsoid"/>),
+        /// with that facet's outward normal.
+        /// </summary>
+        static Vector3 HeadFacet(Vector3 h, Vector3 r, float x, float y, out Vector3 normal)
+        {
+            float ux = x / r.x, uy = y / r.y;
+            float lon = Mathf.Atan2(ux, Mathf.Sqrt(Mathf.Max(0, 1 - ux * ux - uy * uy)));
+            float lat = Mathf.Asin(Mathf.Clamp(uy, -1, 1));
+            float step = Mathf.PI * 2 / HeadSegments, ringStep = Mathf.PI / HeadRings;
+            int s0 = Mathf.FloorToInt(lon / step - 0.5f);
+            int r0 = Mathf.Clamp(Mathf.FloorToInt((Mathf.PI / 2 - lat) / ringStep), 0, HeadRings - 1);
+            Vector3 G(int s, int ring)
+            {
+                float lo = (s + 0.5f) * step, la = Mathf.PI / 2 - ring * ringStep, cl = Mathf.Cos(la);
+                return h + new Vector3(Mathf.Sin(lo) * cl * r.x, Mathf.Sin(la) * r.y, Mathf.Cos(lo) * cl * r.z);
+            }
+            Vector3 a = G(s0, r0), b = G(s0, r0 + 1), d = G(s0 + 1, r0);
+            normal = Vector3.Cross(b - a, d - a).normalized;
+            if (Vector3.Dot(normal, a - h) < 0) normal = -normal;
+            var origin = new Vector3(h.x + x, h.y + y, h.z);
+            float t = Vector3.Dot(a - origin, normal) / normal.z;
+            return origin + Vector3.forward * t;
         }
 
         static void Glasses(MeshKit kit, Vector3 h, Vector3 r, float k)
