@@ -103,6 +103,13 @@ C# 模擬 SHALL 與網頁版模擬在相同種子與相同輸入下產生相同�
 
 四位角色（包柏、達達、吉米、小白）SHALL 各有一個由程式產生的低多邊形 3D 模型（單一 SkinnedMeshRenderer、人形骨架、球拍掛在右手），髮型、髮色、膚色、衣服配色與體型取自 repo 內 `assets/art/players` 的像素圖，不使用外部模型或照片。骨架動畫 SHALL 涵蓋 idle、run、shuffle、swing_fore、swing_back、lunge、dive、serve、celebrate、dejected 十種狀態；擊球瞬間拍面中心 SHALL 位於球心，持拍手固定為右手、不鏡像。
 
+每位角色臉上 SHALL 有兩個深色方塊眼睛（頭部空間 2.8×3.8 cm、離臉中線 5.5 cm），貼在所在的低多邊形臉部面片上，綁在頭骨隨頭轉動；背對鏡頭時被頭部擋住，球員淡化成半透明時也看不到背面的眼睛。
+
+#### Scenario: 臉部特寫與比賽距離
+
+- **WHEN** 執行 `"C:/Program Files/Unity/Hub/Editor/6000.3.4f1/Editor/Unity.exe" -batchmode -quit -projectPath unity -executeMethod WallRally.EditorTools.FaceReport.CommandLine -reportDir <資料夾> -logFile <資料夾>/face.log`
+- **THEN** 每位角色輸出 `face-<id>.png`：上排近拍（正面、斜 -35°、側面、背面）正面與斜角看得到兩眼、背面看不到；下排把頭部縮到比賽鏡頭在 1440 寬（28 px）與 390 寬（14 px）時的大小，正面仍可分辨兩個深色點
+
 #### Scenario: 擊球對位與跑步晃動
 
 - **WHEN** 執行 `"C:/Program Files/Unity/Hub/Editor/6000.3.4f1/Editor/Unity.exe" -batchmode -quit -projectPath unity -executeMethod WallRally.EditorTools.RigReport.CommandLine -reportDir <資料夾> -logFile <資料夾>/rig.log`
