@@ -72,6 +72,7 @@ function card(c: CharacterParams, testPrefix: string): HTMLButtonElement {
 export class CharacterPicker {
   private readonly cards: HTMLButtonElement[];
   private selected: CharacterId;
+  private lockedIds: readonly CharacterId[] = [];
 
   /** testPrefix：卡片 data-testid 前綴，同頁有兩組選角時區分用 */
   constructor(
@@ -106,8 +107,18 @@ export class CharacterPicker {
     for (const b of this.cards) b.disabled = on;
   }
 
+  /** Locked characters cannot be picked and show a lock label. */
+  set locked(ids: readonly CharacterId[]) {
+    this.lockedIds = ids;
+    this.cards.forEach((b, i) => {
+      const on = ids.includes(CHARACTERS[i]!.id);
+      b.disabled = on;
+      b.dataset.locked = String(on);
+    });
+  }
+
   private choose(id: CharacterId): void {
-    if (id === this.selected) return;
+    if (id === this.selected || this.lockedIds.includes(id)) return;
     this.selected = id;
     this.render();
     this.onPick(id);

@@ -62,6 +62,15 @@
   <section id="menu" class="sheet" data-testid="menu">
     <h1>迴牆對決</h1>
     <p class="sub">原創 3D 壁球</p>
+    <div id="career" class="career" data-testid="career" hidden>
+      <div class="career-head"><strong id="career-level"></strong><span id="career-xp"></span></div>
+      <div class="career-track"><i id="career-bar"></i></div>
+      <div class="career-head"><span id="career-stars"></span><span id="career-streak"></span></div>
+      <button class="primary" type="button" id="career-play" data-testid="career-play">開打</button>
+      <button type="button" data-go="tours" data-testid="tours-btn">巡迴賽地圖</button>
+      <h3>今日目標</h3>
+      <ul id="career-daily" class="daily" data-testid="daily"></ul>
+    </div>
     <button class="primary" type="button" data-go="pick" data-testid="vs-ai">對戰 AI</button>
     <button type="button" id="online-btn" data-testid="online">線上對戰</button>
     <button type="button" data-start="practice">發球機練習</button>
@@ -192,9 +201,33 @@
     <h1 id="result-title"></h1>
     <p id="result-score" class="sub"></p>
     <dl id="result-stats" class="stats"></dl>
+    <div id="result-career" class="result-career" data-testid="result-career" hidden></div>
+    <button class="primary" type="button" id="next-stage" data-testid="next-stage" hidden>下一站</button>
+    <button type="button" id="double-xp" data-testid="double-xp" hidden>看廣告，經驗加倍</button>
     <button class="primary" type="button" id="rematch" data-testid="rematch">再來一場</button>
     <button type="button" data-menu>回選單</button>
   </section>
+
+  <section id="tours" class="sheet wide" data-testid="tours" hidden>
+    <h2>巡迴賽</h2>
+    <p class="sub">贏下一站就開放下一站，贏得越漂亮星星越多</p>
+    <div id="tour-list" class="tours"></div>
+    <button class="ghost" type="button" data-go="menu">返回</button>
+  </section>
+
+  <section id="replay" class="sheet" data-testid="replay" hidden>
+    <h2>這局輸了</h2>
+    <p class="sub">看一段廣告，重打最後一分？</p>
+    <button class="primary" type="button" id="replay-yes" data-testid="replay-yes">看廣告重打</button>
+    <button type="button" id="replay-no" data-testid="replay-no">不用了</button>
+  </section>
+
+  <div id="cg-hint" class="cg-hint" data-testid="cg-hint" hidden>
+    <p class="keys" data-scheme="keys">方向鍵／WASD 移動，J 抽球 K 短球 L 高球 I 殺球</p>
+    <p class="keys" data-scheme="touch" data-controls="simple">點地板跑位，按住往外拉、放開就擊球</p>
+    <p class="keys" data-scheme="touch" data-controls="advanced">左手拖曳搖桿移動，右手按球路鍵</p>
+    <button class="link" type="button" id="cg-hint-skip" data-testid="cg-hint-skip">知道了</button>
+  </div>
 
   <section id="tutorial-done" class="sheet" data-testid="tutorial-done" hidden>
     <h1>教學完成</h1>

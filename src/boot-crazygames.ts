@@ -1,5 +1,5 @@
 import './platform/cg-bridge.js';
-import { setLang } from './i18n';
+import { localizeDom, setLang } from './i18n';
 import { setPlatform } from './platform';
 import { crazyGamesPlatform } from './platform/crazygames';
 
@@ -7,11 +7,14 @@ import { crazyGamesPlatform } from './platform/crazygames';
 async function boot(): Promise<void> {
   const bridge = window.CGBridge;
   if (!bridge) throw new Error('cg-bridge.js did not install window.CGBridge');
-  bridge.loadingStart();
   await bridge.init();
+  bridge.loadingStart();
   setLang(bridge.lang);
   setPlatform(crazyGamesPlatform(bridge));
+  document.getElementById('login')?.remove();
+  localizeDom(document);
   await import('./main');
+  bridge.loadingStop();
 }
 
 void boot();

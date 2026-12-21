@@ -22,6 +22,7 @@ export class Sfx {
   private volume = 0.7;
   private sfxOn = true;
   private musicOn = true;
+  private muted = false;
   private readonly last = new Map<Sound, number>();
 
   constructor(private readonly createContext: () => AudioContext | null = () =>
@@ -52,7 +53,16 @@ export class Sfx {
       this.music = new Music(ctx, this.musicBus);
       this.apply();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.muted) void this.ctx.suspend();
+    else if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /** Platform mute: suspends the audio context so nothing plays until unmuted. */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (!this.ctx) return;
+    if (muted) void this.ctx.suspend();
+    else void this.ctx.resume();
   }
 
   /** Master volume 0..1 and the two switches. */

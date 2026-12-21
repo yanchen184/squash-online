@@ -9,6 +9,7 @@
     "dev": "vite",
     "dev:crazygames": "vite --mode crazygames --port 4418",
     "build": "tsc --noEmit && tsc -p worker/tsconfig.json && vite build",
+    "pack:crazygames": "npm run build:crazygames && python crazygames/tools/pack.py dist-crazygames crazygames/wallrally/wallrally-crazygames.zip crazygames",
     "build:crazygames": "tsc --noEmit && vite build --mode crazygames",
     "preview": "vite preview --port 4417 --strictPort",
     "test": "vitest run --exclude \"tests/feel/**\"",

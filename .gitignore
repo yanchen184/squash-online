@@ -9,3 +9,4 @@ tmp/
 art-src/raw/
 art-src/logs/
 __pycache__/
+dist-crazygames/

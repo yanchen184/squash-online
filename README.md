@@ -35,6 +35,21 @@
 
 網址參數：`?autopilot` 讓 AI 代打自己，`?speed=8` 八倍速（單機），`?online=1` 開線上頁，`?room=<房號>` 直接加入，`?court=club|glass&player=<角色>&opponent=<角色>` 指定球場、自己與對手的角色（單機；角色為 `baobo`、`dada`、`jimmy`、`xiaobai`），`?touchpilot` 在 `window.__wallrallyHint()` 公開代打 AI 的輸入給觸控／鍵盤 e2e 照著按。
 
+## CrazyGames 版
+
+英文介面、單人巡迴賽、CrazyGames SDK 廣告與存檔；規格見 `openspec/specs/crazygames/spec.md`，上架資料見 `crazygames/wallrally/listing.md`。
+
+1. `npm run pack:crazygames`（build 到 `dist-crazygames/` → 打包成 `crazygames/wallrally/wallrally-crazygames.zip`）
+2. `node crazygames/wallrally/test/verify.mjs`（SDK local 模式全流程：一鍵開打、獎勵與插頁廣告、存檔、800×450、390 手機；結果寫到 `crazygames/wallrally/test/result.md`）。`CG_CHANNEL=msedge` 改用 Edge，結果寫到 `crazygames/wallrally/test/msedge/`
+3. `CG_SCALE=1.5 node crazygames/wallrally/test/cover-shot.mjs .scratch/hires` → `python crazygames/tools/make_covers.py .scratch/hires`（封面 1920×1080、800×1200、800×800 寫到 `crazygames/wallrally/covers/`）
+
+| 東西 | 位置 |
+|------|------|
+| 平台層（SDK 包裝） | `src/platform/` |
+| 生涯、每日目標、進度 | `src/career/` |
+| 廣告節奏 | `src/platform/adpolicy.ts` |
+| 英文翻譯表 | `src/i18n/en.ts` |
+
 ## 操作
 
 | 鍵 | 動作 |

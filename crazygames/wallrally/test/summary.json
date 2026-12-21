@@ -1,0 +1,232 @@
+{
+  "slug": "wallrally",
+  "browser": "chromium",
+  "passed": 39,
+  "total": 41,
+  "initialDownload": {
+    "atMs": 11452,
+    "gameBytes": 1785454,
+    "sdkBytes": 30101,
+    "gameRequests": 45
+  },
+  "events": [
+    "0.9s game loading stop",
+    "11.5s gameplay start",
+    "79.9s gameplay stop",
+    "83.4s rewarded ad",
+    "88.4s gameplay start",
+    "92.4s gameplay stop",
+    "92.5s happytime",
+    "103.1s gameplay start",
+    "200.0s gameplay stop",
+    "270.4s midgame ad",
+    "283.7s game loading stop"
+  ],
+  "results": [
+    {
+      "label": "zip has index.html at its root",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "zip within CrazyGames limits (<=1500 files, <=250 MB)",
+      "ok": true,
+      "detail": "82 files, 7.6 MB"
+    },
+    {
+      "label": "SDK runs in local mode",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no online / lobby entry in the menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "menu in English",
+      "ok": true,
+      "detail": "WallRally / Original 3D squash / Level 1 / 0/100 XP / ★ 0/36 / 1-day streak / Play: Club Circuit 1/4 / Tour map / Daily "
+    },
+    {
+      "label": "one click from the menu starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "initial download before first gameplay start <= 20 MB",
+      "ok": true,
+      "detail": "1.70 MB game + 0.03 MB SDK in 45 requests, 11.5 s"
+    },
+    {
+      "label": "in-game tutorial hint in English and skippable",
+      "ok": true,
+      "detail": "Arrows/WASD move. J drive, K drop, L lob, I kill / Got it"
+    },
+    {
+      "label": "match HUD in English",
+      "ok": true,
+      "detail": "You 0 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause"
+    },
+    {
+      "label": "replay offer requests a rewarded ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: SDK reported adStarted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: UI blocked during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: game paused during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: audio silent during ad",
+      "ok": true,
+      "detail": "{\"contexts\":[\"suspended\"],\"media\":[]}"
+    },
+    {
+      "label": "rewarded: UI unblocked after ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "stage 1 match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "gameplay stop sent on the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "result screen in English with XP",
+      "ok": true,
+      "detail": "You lose / Games 0 : 1 / Rallies / 20 / Longest rally / 13 shots / Straight / 8 / Cross-court / 5 / Drop / 10 / Lob / 12 / Kill / 2 / Boast / 1 / Reverse boast "
+    },
+    {
+      "label": "double XP offered after the first match (rewarded gap 60 s from session start)",
+      "ok": false,
+      "detail": "98 s since start; replay offer used: true"
+    },
+    {
+      "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "next stage starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "second match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "back to menu 3 minutes after the last ad requests a midgame ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "midgame: SDK reported adStarted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "midgame: UI blocked during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "midgame: game paused during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "midgame: audio silent during ad",
+      "ok": true,
+      "detail": "{\"contexts\":[\"suspended\"],\"media\":[]}"
+    },
+    {
+      "label": "midgame: UI unblocked after ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "progress kept after reload",
+      "ok": true,
+      "detail": "Level 2, ★ 1/36, stage 1 won: false"
+    },
+    {
+      "label": "SDK events seen",
+      "ok": false,
+      "detail": "0.9s game loading stop > 11.5s gameplay start > 79.9s gameplay stop > 83.4s rewarded ad > 88.4s gameplay start > 92.4s gameplay stop > 92.5s happytime > 103.1s gameplay start > 200.0s gameplay stop > 270.4s midgame ad > 283.7s game loading stop"
+    },
+    {
+      "label": "loading stop comes before the first gameplay start",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no 404 or other failed responses",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "SDK muteAudio setting silences the game",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Play button inside 800x450 without scrolling",
+      "ok": true,
+      "detail": "bottom 255px"
+    },
+    {
+      "label": "menu text >= 11px at 800x450",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "match HUD and hint text >= 11px at 800x450",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "result text >= 11px at 800x450",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "phone: tap on Play starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "phone: full match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "phone: no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

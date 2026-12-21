@@ -2,7 +2,7 @@
 
 Usage: python tools/make_covers.py <hires-dir>
 <hires-dir>/<slug>/<shot>.png are screenshots taken by crazygames/<slug>/test/verify.mjs
-with CG_SCALE=1.5. Output: crazygames/<slug>/covers/cover-{1920x1080,800x1200,800x800}.png
+with CG_SCALE=1.5 (WallRally: crazygames/wallrally/test/cover-shot.mjs). Output: crazygames/<slug>/covers/cover-{1920x1080,800x1200,800x800}.png
 """
 import sys
 from pathlib import Path
@@ -14,21 +14,9 @@ SIZES = {"1920x1080": (1920, 1080), "800x1200": (800, 1200), "800x800": (800, 80
 
 # Per game: title, font, source shot and a crop box (x, y, w, h) per size, in source pixels.
 GAMES = {
-    "skipstone": {
-        "title": "Skipstone", "font": "seguibl.ttf", "shot": "02-play",
-        "crop": {"1920x1080": (0, 0, 1920, 1080), "800x1200": (600, 0, 720, 1080), "800x800": (420, 0, 1080, 1080)},
-    },
-    "lantern-wisp": {
-        "title": "Lantern Wisp", "font": "georgiab.ttf", "shot": "02-play",
-        "crop": {"1920x1080": (71, 80, 1778, 1000), "800x1200": (600, 100, 640, 960), "800x800": (480, 100, 980, 980)},
-    },
-    "taipei-bike": {
-        "title": "Taipei Bike", "font": "seguibl.ttf", "shot": "04-racing",
-        "crop": {"1920x1080": (300, 160, 1320, 742), "800x1200": (680, 160, 560, 840), "800x800": (560, 160, 800, 800)},
-    },
-    "j7-reborn": {
-        "title": "J7 Reborn", "font": "cambriab.ttf", "shot": "04-battle",
-        "crop": {"1920x1080": (300, 110, 1320, 742), "800x1200": (600, 110, 720, 1080), "800x800": (460, 110, 1000, 1000)},
+    "wallrally": {
+        "title": "WallRally", "font": "seguibl.ttf", "shot": "cover",
+        "crop": {"1920x1080": (160, 140, 1600, 900), "800x1200": (640, 130, 640, 960), "800x800": (560, 140, 900, 900)},
     },
 }
 
