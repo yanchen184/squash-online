@@ -1,7 +1,7 @@
 # wallrally CrazyGames verification (chromium)
 
-Run at: 2026-12-21T19:49:45.578Z
-Result: 43/43 passed
+Run at: 2026-12-21T21:26:57.099Z
+Result: 47/47 passed
 
 - PASS zip has index.html at its root
 - PASS zip within CrazyGames limits (<=1500 files, <=250 MB) — 82 files, 7.6 MB
@@ -9,12 +9,13 @@ Result: 43/43 passed
 - PASS no online / lobby entry in the menu
 - PASS menu in English — WallRally / Original 3D squash / Level 1 / 0/100 XP / ★ 0/36 / 1-day streak / Play: Club Circuit 1/4 / Tour map / Daily 
 - PASS one click from the menu starts gameplay
-- PASS initial download before first gameplay start <= 20 MB — 2.07 MB game + 0.03 MB SDK in 55 requests, 11.0 s
+- PASS initial download before first gameplay start <= 20 MB — 1.80 MB game + 0.03 MB SDK in 47 requests, 30.2 s
 - PASS in-game tutorial hint in English — Arrows/WASD move. J drive, K drop, L lob, I kill / Got it
 - PASS match HUD in English — You 0 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause
 - PASS stage 1 match plays to the result screen
 - PASS gameplay stop sent on the result screen
-- PASS result screen in English with XP — You win / Games 1 : 0 / Rallies / 19 / Longest rally / 20 shots / Straight / 11 / Cross-court / 3 / Drop / 10 / Lob / 12 / Kill / 2 / Boast / 3 / Reverse boast 
+- PASS result screen in English with XP — You win / Games 1 : 0 / Rallies / 16 / Longest rally / 17 shots / Straight / 10 / Cross-court / 6 / Drop / 10 / Lob / 9 / Kill / 7 / Boast / 5 / Reverse boast /
+- PASS result shows total stars and a racket unlock teaser — Next racket / Ember / Win Club Circuit stage 3
 - PASS double XP button requests a rewarded ad
 - PASS rewarded: SDK reported adStarted
 - PASS rewarded: UI blocked during ad
@@ -32,8 +33,10 @@ Result: 43/43 passed
 - PASS midgame: game paused during ad
 - PASS midgame: audio silent during ad — {"contexts":["suspended"],"media":[]}
 - PASS midgame: UI unblocked after ad
-- PASS progress kept after reload — Level 3, ★ 2/36, stage 1 won: true
-- PASS SDK events seen — 0.4s game loading start > 0.9s game loading stop > 11.0s gameplay start > 87.9s gameplay stop > 87.9s happytime > 110.6s rewarded ad > 117.0s happytime > 149.6s gameplay start > 244.6s gameplay stop > 244.6s happytime > 304.2s midgame ad > 314.8s game loading start > 316.5s game loading stop
+- PASS player screen has the 7-racket row in English with one equipped — Racket / Classic / Equipped / Ember / Win Club Circuit stage 3 / Tidal / Unlocks at ★ 6 / Neon Volt / Win City Open stage 2 / Sakura / Unlocks at ★ 15 / Frost /
+- PASS a locked racket cannot be equipped
+- PASS progress kept after reload — Level 4, ★ 3/36, stage 1 won: true
+- PASS SDK events seen — 0.4s game loading start > 1.6s game loading stop > 30.2s gameplay start > 106.8s gameplay stop > 106.8s happytime > 112.2s rewarded ad > 117.3s happytime > 134.4s gameplay start > 234.4s gameplay stop > 234.4s happytime > 298.8s midgame ad > 334.7s game loading start > 345.0s game loading stop
 - PASS loading stop comes before the first gameplay start
 - PASS no 404 or other failed responses
 - PASS no page errors
@@ -43,6 +46,7 @@ Result: 43/43 passed
 - PASS menu text >= 11px at 800x450
 - PASS match HUD and hint text >= 11px at 800x450
 - PASS result text >= 11px at 800x450
+- PASS phone: racket row fits the 390px width — 41-349px
 - PASS phone: tap on Play starts gameplay
 - PASS phone: full match plays to the result screen
 - PASS phone: no page errors

@@ -1,28 +1,28 @@
 {
   "slug": "wallrally",
   "browser": "chromium",
-  "passed": 43,
-  "total": 43,
+  "passed": 47,
+  "total": 47,
   "initialDownload": {
-    "atMs": 11011,
-    "gameBytes": 2172421,
+    "atMs": 30184,
+    "gameBytes": 1886762,
     "sdkBytes": 30101,
-    "gameRequests": 55
+    "gameRequests": 47
   },
   "events": [
     "0.4s game loading start",
-    "0.9s game loading stop",
-    "11.0s gameplay start",
-    "87.9s gameplay stop",
-    "87.9s happytime",
-    "110.6s rewarded ad",
-    "117.0s happytime",
-    "149.6s gameplay start",
-    "244.6s gameplay stop",
-    "244.6s happytime",
-    "304.2s midgame ad",
-    "314.8s game loading start",
-    "316.5s game loading stop"
+    "1.6s game loading stop",
+    "30.2s gameplay start",
+    "106.8s gameplay stop",
+    "106.8s happytime",
+    "112.2s rewarded ad",
+    "117.3s happytime",
+    "134.4s gameplay start",
+    "234.4s gameplay stop",
+    "234.4s happytime",
+    "298.8s midgame ad",
+    "334.7s game loading start",
+    "345.0s game loading stop"
   ],
   "results": [
     {
@@ -58,7 +58,7 @@
     {
       "label": "initial download before first gameplay start <= 20 MB",
       "ok": true,
-      "detail": "2.07 MB game + 0.03 MB SDK in 55 requests, 11.0 s"
+      "detail": "1.80 MB game + 0.03 MB SDK in 47 requests, 30.2 s"
     },
     {
       "label": "in-game tutorial hint in English",
@@ -83,7 +83,12 @@
     {
       "label": "result screen in English with XP",
       "ok": true,
-      "detail": "You win / Games 1 : 0 / Rallies / 19 / Longest rally / 20 shots / Straight / 11 / Cross-court / 3 / Drop / 10 / Lob / 12 / Kill / 2 / Boast / 3 / Reverse boast "
+      "detail": "You win / Games 1 : 0 / Rallies / 16 / Longest rally / 17 shots / Straight / 10 / Cross-court / 6 / Drop / 10 / Lob / 9 / Kill / 7 / Boast / 5 / Reverse boast /"
+    },
+    {
+      "label": "result shows total stars and a racket unlock teaser",
+      "ok": true,
+      "detail": "Next racket / Ember / Win Club Circuit stage 3"
     },
     {
       "label": "double XP button requests a rewarded ad",
@@ -171,14 +176,24 @@
       "detail": ""
     },
     {
+      "label": "player screen has the 7-racket row in English with one equipped",
+      "ok": true,
+      "detail": "Racket / Classic / Equipped / Ember / Win Club Circuit stage 3 / Tidal / Unlocks at ★ 6 / Neon Volt / Win City Open stage 2 / Sakura / Unlocks at ★ 15 / Frost /"
+    },
+    {
+      "label": "a locked racket cannot be equipped",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "label": "progress kept after reload",
       "ok": true,
-      "detail": "Level 3, ★ 2/36, stage 1 won: true"
+      "detail": "Level 4, ★ 3/36, stage 1 won: true"
     },
     {
       "label": "SDK events seen",
       "ok": true,
-      "detail": "0.4s game loading start > 0.9s game loading stop > 11.0s gameplay start > 87.9s gameplay stop > 87.9s happytime > 110.6s rewarded ad > 117.0s happytime > 149.6s gameplay start > 244.6s gameplay stop > 244.6s happytime > 304.2s midgame ad > 314.8s game loading start > 316.5s game loading stop"
+      "detail": "0.4s game loading start > 1.6s game loading stop > 30.2s gameplay start > 106.8s gameplay stop > 106.8s happytime > 112.2s rewarded ad > 117.3s happytime > 134.4s gameplay start > 234.4s gameplay stop > 234.4s happytime > 298.8s midgame ad > 334.7s game loading start > 345.0s game loading stop"
     },
     {
       "label": "loading stop comes before the first gameplay start",
@@ -224,6 +239,11 @@
       "label": "result text >= 11px at 800x450",
       "ok": true,
       "detail": ""
+    },
+    {
+      "label": "phone: racket row fits the 390px width",
+      "ok": true,
+      "detail": "41-349px"
     },
     {
       "label": "phone: tap on Play starts gameplay",

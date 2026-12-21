@@ -47,6 +47,20 @@ CrazyGames 版主入口 SHALL 為單人巡迴賽：三個巡迴（Club Circuit�
 - **WHEN** 打完一站後重新載入頁面
 - **THEN** 等級、星數與過站紀錄與重新載入前相同
 
+### Requirement: 球拍皮膚
+
+CrazyGames 版 SHALL 提供 6 款球拍皮膚加標準拍（`src/career/rackets.ts`）：餘燼（贏 club-3）、潮汐（6 星）、霓虹（贏 city-2）、櫻舞（15 星）、霜晶（贏 glass-1）、北極光（27 星）。玩家在選角畫面的球拍列（`#racket-pick`）換上已解鎖的皮膚，未解鎖的不能選；選擇存在進度裡（`racket` 欄位），存檔裡的皮膚未解鎖或不存在時退回標準拍。換上的皮膚改變玩家一側的揮拍殘影色與擊球閃光色盤。結算畫面在巡迴賽站後顯示總星數（★ n／36）與球拍預告卡（`data-testid="racket-teaser"`）：剛解鎖時寫「新球拍」，否則寫下一把球拍與還差幾顆星或要贏哪一站。網頁正式版不載入這些程式。
+
+#### Scenario: 結算顯示下一把球拍
+
+- **WHEN** 新存檔贏下 club-1
+- **THEN** 結算畫面顯示總星數，預告卡寫下一把是 Ember、條件是贏 Club Circuit 第 3 站
+
+#### Scenario: 鎖住的球拍不能換
+
+- **WHEN** 在選角畫面點一把未解鎖的球拍
+- **THEN** 使用中的球拍不變
+
 ### Requirement: 廣告節奏
 
 廣告 SHALL 只走 CrazyGames SDK，節奏由 `src/platform/adpolicy.ts` 的 `AdPolicy` 決定：插頁廣告只在離開結算畫面時播，距上一支廣告（任何種類）結束 MUST 滿 180 秒；獎勵廣告只在「輸掉一局後重打該分」與「勝場經驗加倍」兩處提供，每場每種最多一次，距上一支廣告結束 MUST 滿 60 秒。廣告播放時遊戲暫停、聲音靜音、畫面不可操作。

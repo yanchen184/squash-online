@@ -2,6 +2,7 @@ import { CHARACTER_IDS, type CharacterId, isCharacterId } from '../game/characte
 import type { CourtChoice } from '../game/settings';
 import type { WeatherId } from '../game/weather';
 import { addProgress, DAILY_GOALS, DAILY_IDS, type DailyId, dailyFor, type MatchFacts, previousDay } from './daily';
+import { DEFAULT_RACKET, isRacketId, isRacketUnlocked, racketOf, type RacketId, unlockedRackets } from './rackets';
 import { ALL_STAGES, type Stage, stageById, TOURS } from './tour';
 
 export const PROGRESS_KEY = 'wallrally.cg.progress.v1';
@@ -27,10 +28,12 @@ export interface Progress {
   readonly daily: Daily;
   readonly streak: number;
   readonly hintSeen: boolean;
+  /** Equipped racket skin; the unlocked set follows from stars. */
+  readonly racket: RacketId;
 }
 
 export function emptyProgress(day: string): Progress {
-  return { xp: 0, stars: {}, characters: [STARTER], daily: newDaily(day), streak: 1, hintSeen: false };
+  return { xp: 0, stars: {}, characters: [STARTER], daily: newDaily(day), streak: 1, hintSeen: false, racket: DEFAULT_RACKET };
 }
 
 function newDaily(day: string): Daily {
@@ -73,6 +76,7 @@ export function parseProgress(raw: string | null, today: string): Progress {
     daily,
     streak: isCount(o.streak) && o.streak >= 1 ? Math.floor(o.streak) : 1,
     hintSeen: o.hintSeen === true,
+    racket: isRacketId(o.racket) && isRacketUnlocked(racketOf(o.racket), stars) ? o.racket : DEFAULT_RACKET,
   };
   return rollDay(p, today);
 }
@@ -148,6 +152,7 @@ export interface MatchReward {
   readonly unlocked: readonly CharacterId[];
   readonly completedGoals: readonly DailyId[];
   readonly newStars: number;
+  readonly rackets: readonly RacketId[];
 }
 
 /** Applies a finished match: stars, character unlocks, daily goals and XP. */
@@ -175,7 +180,14 @@ export function applyMatch(p: Progress, f: MatchFacts, stage: Stage | null): Mat
     characters: [...p.characters, ...unlock],
     daily: { ...p.daily, counts, bonus: p.daily.bonus || allDone },
   };
-  return { progress, xp, levelUp: levelOf(progress.xp).level > levelOf(p.xp).level, unlocked: unlock, completedGoals, newStars };
+  const had = unlockedRackets(p.stars);
+  const rackets = unlockedRackets(stars).filter((r) => !had.includes(r));
+  return { progress, xp, levelUp: levelOf(progress.xp).level > levelOf(p.xp).level, unlocked: unlock, completedGoals, newStars, rackets };
+}
+
+/** Equips a racket when it is unlocked; otherwise returns the progress unchanged. */
+export function equipRacket(p: Progress, id: RacketId): Progress {
+  return isRacketUnlocked(racketOf(id), p.stars) ? { ...p, racket: id } : p;
 }
 
 export function addXp(p: Progress, xp: number): Progress {

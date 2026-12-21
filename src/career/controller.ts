@@ -5,12 +5,15 @@ import { WEATHER_IDS, type WeatherChoice, type WeatherId } from '../game/weather
 import { tr } from '../i18n';
 import { AdPolicy } from '../platform/adpolicy';
 import { platform } from '../platform';
+import type { SwingLook } from '../render/scene';
 import type { MatchState, SimEvent } from '../sim/types';
 import { DAILY_GOALS, dayKey, type MatchFacts } from './daily';
 import {
-  addXp, applyMatch, courtsAt, isStageOpen, levelOf, lockedCharacters, MAX_STARS, nextStage,
+  addXp, applyMatch, courtsAt, equipRacket, isStageOpen, levelOf, lockedCharacters, MAX_STARS, nextStage,
   parseProgress, type Progress, PROGRESS_KEY, totalStars, weathersAt,
 } from './progress';
+import { RacketShelf, racketTeaser } from './racketUi';
+import { racketOf } from './rackets';
 import { opponentFor, type Stage, starsFor, TOURS, tourOf } from './tour';
 
 /** What the career layer needs from the game shell. */
@@ -25,6 +28,8 @@ export interface CareerHost {
   character(): CharacterId;
   setCharacter(c: CharacterId): void;
   sfxMuted(on: boolean): void;
+  /** The player's racket skin on court: swing trail and hit flash. */
+  setSwingLook(look: SwingLook): void;
 }
 
 const $ = <T extends HTMLElement>(sel: string): T => {
@@ -50,6 +55,7 @@ export class Career {
   private perfect = 0;
   private servePoint: MatchState | null = null;
   private lastReward = 0;
+  private readonly shelf: RacketShelf;
 
   constructor(private readonly host: CareerHost) {
     this.progress = parseProgress(platform().storage?.getItem(PROGRESS_KEY) ?? null, dayKey(new Date()));
@@ -62,6 +68,12 @@ export class Career {
     $('#double-xp').addEventListener('click', () => void this.doubleXp());
     $('#cg-hint-skip').addEventListener('click', () => this.hideHint());
     if (lockedCharacters(this.progress).includes(host.character())) host.setCharacter('dada');
+    this.shelf = new RacketShelf($('#racket-pick'), (id) => {
+      this.progress = equipRacket(this.progress, id);
+      this.save();
+      this.applyRacket();
+    });
+    this.applyRacket();
     this.save();
     this.render();
   }
@@ -109,18 +121,21 @@ export class Career {
     const box = $('#result-career');
     const lines: string[] = [];
     if (stage) lines.push(tr('{0} 第 {1} 站　{2}', tr(tourOf(stage).name), tourOf(stage).stages.indexOf(stage) + 1, starText(stars)));
+    if (stage) lines.push(tr('總星數 ★ {0}／{1}', totalStars(this.progress), MAX_STARS));
     lines.push(tr('+{0} 經驗', reward.xp));
     if (reward.levelUp) lines.push(tr('升到 {0} 級！', levelOf(this.progress.xp).level));
     for (const c of reward.unlocked) lines.push(tr('解鎖角色：{0}', characterOf(c).name));
+    for (const r of reward.rackets) lines.push(tr('解鎖球拍：{0}', tr(racketOf(r).name)));
     for (const id of reward.completedGoals) lines.push(tr('每日目標完成：{0}', tr(DAILY_GOALS[id].label, DAILY_GOALS[id].target)));
-    box.replaceChildren(...lines.map((t) => el('p', '', t)));
+    const teaser = racketTeaser(this.progress.stars, reward.rackets);
+    box.replaceChildren(...lines.map((t) => el('p', '', t)), ...(teaser ? [teaser] : []));
     box.hidden = false;
     const next = $<HTMLButtonElement>('#next-stage');
     next.hidden = !stage;
     next.textContent = won ? tr('下一站') : tr('再挑戰');
     $('#rematch').hidden = stage !== null;
     $('#double-xp').hidden = !(won && platform().adsAvailable && this.ads.canOffer('double', performance.now()));
-    if (reward.levelUp || reward.unlocked.length > 0 || (stage && won && levelOf(this.progress.xp).level > before)) platform().happytime();
+    if (reward.levelUp || reward.unlocked.length > 0 || reward.rackets.length > 0 || (stage && won && levelOf(this.progress.xp).level > before)) platform().happytime();
     this.render();
   }
 
@@ -199,6 +214,11 @@ export class Career {
     this.save();
   }
 
+  private applyRacket(): void {
+    this.host.setSwingLook(racketOf(this.progress.racket));
+    this.shelf.render(this.progress.stars, this.progress.racket);
+  }
+
   private save(): void {
     platform().storage?.setItem(PROGRESS_KEY, JSON.stringify(this.progress));
   }
@@ -211,6 +231,7 @@ export class Career {
     $('#career-bar').style.transform = `scaleX(${lv.into / lv.need})`;
     $('#career-stars').textContent = tr('★ {0}／{1}', totalStars(p), MAX_STARS);
     $('#career-streak').textContent = tr('連續 {0} 天', p.streak);
+    this.shelf.render(p.stars, p.racket);
     const stage = nextStage(p);
     const tour = tourOf(stage);
     $('#career-play').textContent = tr('開打：{0} {1}／{2}', tr(tour.name), tour.stages.indexOf(stage) + 1, tour.stages.length);

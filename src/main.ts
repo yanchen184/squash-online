@@ -787,5 +787,6 @@ if (IS_CRAZYGAMES) {
       pickPicker.value = character;
     },
     sfxMuted: (on) => sfx.setMuted(on),
+    setSwingLook: (look) => scene.setSwingLook(0, look),
   });
 }

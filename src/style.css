@@ -327,6 +327,29 @@ html[data-scheme="touch"] .timing { top: 26%; }
 .tour-stages .stage { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; padding: 6px 4px; font-size: 0.8rem; }
 .tour-stages .stage small { color: #ffd23f; font-size: 0.75rem; }
 .pick-card[data-locked="true"] { opacity: 0.45; }
+.rackets[hidden] { display: none; }
+.rackets h3 { margin: 2px 0 4px; font-size: 0.9rem; text-align: left; }
+.racket-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 560px) { .racket-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.racket-card { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 44px; padding: 6px 4px;
+  border: 2px solid transparent; background: rgba(255, 255, 255, 0.07); font-size: 0.75rem; }
+.racket-card strong { font-size: 0.8rem; line-height: 1.2; }
+.racket-card small { min-height: 1em; font-size: 0.7rem; line-height: 1.2; color: #c8d0de; }
+.racket-card[aria-checked="true"] { border-color: var(--trail); background: color-mix(in srgb, var(--trail) 18%, rgba(255, 255, 255, 0.06)); }
+.racket-card[aria-checked="true"] small { color: var(--trail); }
+.racket-card[data-locked="true"] { cursor: default; }
+.racket-card[data-locked="true"] .racket-art { filter: grayscale(1) brightness(0.45); }
+.racket-art { display: block; width: 44px; height: 44px; object-fit: contain; }
+span.racket-art { border-radius: 50%; background: radial-gradient(circle, var(--trail) 0 30%, transparent 70%); }
+.racket-teaser { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 6px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--trail) 60%, transparent); background: color-mix(in srgb, var(--trail) 14%, rgba(10, 14, 24, 0.6)); text-align: left; }
+.racket-teaser .racket-art { width: 56px; height: 56px; }
+.racket-teaser[data-state="next"] .racket-art { filter: grayscale(0.6) brightness(0.7); }
+.racket-teaser-text { display: flex; flex-direction: column; color: #f2f4f8; }
+.racket-teaser-text small { font-size: 0.75rem; color: #c8d0de; }
+.racket-teaser-text strong { font-size: 1rem; color: var(--trail); }
+.racket-teaser-text span { font-size: 0.8rem; color: #ffd23f; }
+@media (max-height: 480px) { .racket-card small { display: none; } .racket-art { width: 32px; height: 32px; } .racket-teaser .racket-art { width: 40px; height: 40px; } }
 .cg-hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px;
   padding: 8px 14px; border-radius: 12px; background: rgba(10, 14, 24, 0.82); max-width: calc(100vw - 32px); }
 .cg-hint .keys { margin: 0; color: #f2f4f8; font-size: 0.85rem; }
