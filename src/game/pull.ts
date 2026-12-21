@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { CENTER_X } from '../sim/constants';
 import { IN_BACK, IN_LEFT, IN_RIGHT, IN_WOBBLE_SHIFT, SHOT_KEY_BITS, type ShotKey } from '../sim/input';
 import { DEFAULT_TUNE, lengthCurve, powerCurve, snapAngle, type PullTune } from './pulltune';
@@ -95,14 +96,14 @@ export function shotFromPull(pull: Pull, ballX: number, radius: number, tune: Pu
 /** Rising-edge bit of the shot key a pull plays. */
 export const pullKeyBit = (shot: PullShot): number => SHOT_KEY_BITS[shot.key];
 
-const KEY_TEXT: Record<ShotKey, string> = { drive: '抽球', drop: '短球', lob: '高球', kill: '殺球', boast: '反角', rboast: '逆反角' };
-const HEIGHT_TEXT: Record<PullHeight, string> = { low: '低', mid: '中', high: '高' };
-const PACE_TEXT: Record<PullPace, string> = { slow: '慢', mid: '中速', fast: '快' };
+const KEY_TEXT: Record<ShotKey, string> = { drive: tr('抽球'), drop: tr('短球'), lob: tr('高球'), kill: tr('殺球'), boast: tr('反角'), rboast: tr('逆反角') };
+const HEIGHT_TEXT: Record<PullHeight, string> = { low: tr('低'), mid: tr('中'), high: tr('高') };
+const PACE_TEXT: Record<PullPace, string> = { slow: tr('慢'), mid: tr('中速'), fast: tr('快') };
 
 /** Label drawn next to the pull arrow, e.g. 「斜線抽球．高．快」. */
 export function pullLabel(shot: PullShot): string {
-  const name = shot.back ? '後牆球' : shot.key === 'drive' && shot.cross ? '斜線抽球' : KEY_TEXT[shot.key];
-  return `${name}．${HEIGHT_TEXT[shot.height]}．${PACE_TEXT[shot.pace]}`;
+  const name = shot.back ? tr('後牆球') : shot.key === 'drive' && shot.cross ? tr('斜線抽球') : KEY_TEXT[shot.key];
+  return tr('{0}．{1}．{2}', name, HEIGHT_TEXT[shot.height], PACE_TEXT[shot.pace]);
 }
 
 /** Pointer samples newer than this (ms) set the release speed. */

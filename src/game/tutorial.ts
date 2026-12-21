@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { moveBits } from '../sim/ai';
 import { MOMENTUM_MAX } from '../sim/constants';
 import { IN_DIRS, IN_LUNGE, IN_SWING, IN_VARIANT, SHOT_KEY_BITS, SHOT_KEYS, type ShotKey } from '../sim/input';
@@ -29,43 +30,43 @@ const SHOT_ITEMS: readonly ShotKey[] = ['drive', 'drop', 'lob', 'kill', 'boast',
 const SERVE_ITEMS: readonly ServeKind[] = ['lob', 'hard', 'slice', 'body', 'angle'];
 
 export const ITEM_TEXT: Record<string, string> = {
-  drive: '抽球', drop: '短球', lob: '高球', kill: '殺球', boast: '反角', rboast: '逆反角',
-  variant: '變化球', lunge: '弓步', dive: '飛撲', clear: '讓位',
-  'serve:lob': '高吊', 'serve:hard': '重發', 'serve:slice': '切削', 'serve:body': '追身', 'serve:angle': '角度',
+  drive: tr('抽球'), drop: tr('短球'), lob: tr('高球'), kill: tr('殺球'), boast: tr('反角'), rboast: tr('逆反角'),
+  variant: tr('變化球'), lunge: tr('弓步'), dive: tr('飛撲'), clear: tr('讓位'),
+  'serve:lob': tr('高吊'), 'serve:hard': tr('重發'), 'serve:slice': tr('切削'), 'serve:body': tr('追身'), 'serve:angle': tr('角度'),
 };
 
 /** Shot key that serves each serve kind (see serveKindFor). */
 const SERVE_KEY: Record<ServeKind, ShotKey> = { lob: 'lob', hard: 'drive', slice: 'drop', body: 'kill', angle: 'boast' };
 
 export const LESSONS: readonly Lesson[] = [
-  { kind: 'move', title: '移動與擊球', mode: 'practice', items: [],
-    instruction: '用方向鍵走到綠圈，再按 J 把發球機的球打回前牆 3 次',
-    touchInstruction: '拖曳左下搖桿走到綠圈，再按抽球把發球機的球打回前牆 3 次',
-    simpleInstruction: '點地板跑到綠圈。球來時按住往前牆方向拉、放開就擊球，打回前牆 3 次' },
-  { kind: 'shots', title: '六種球路', mode: 'practice', items: SHOT_ITEMS,
-    instruction: 'J 抽球、K 短球、L 高球、I 殺球、U 反角、O 逆反角，各打一次。擊球時按左右選直線或斜線',
-    touchInstruction: '抽球、短球、高球、殺球、反角、逆反角鍵各打一次。擊球時推搖桿左右選直線或斜線',
-    simpleInstruction: '往哪拉球就往哪飛；拉越快球越快，拉越遠球越高。輕拉慢放＝短球、拉中段＝抽球、拉長慢放＝高球、拉長快甩＝殺球、往側邊拉＝反角／逆反角' },
-  { kind: 'variant', title: '變化球', mode: 'practice', items: ['variant'],
-    instruction: '氣勢條已滿。按住 Shift 再按任一球路鍵，打出一次變化球（切削、假動作短球、跳殺或欺敵）',
-    touchInstruction: '氣勢條已滿。按住「變化」再按任一球路鍵，打出一次變化球',
-    simpleInstruction: '氣勢條已滿。氣勢滿時拉出去擊球，會自動打出變化球（切削、假動作短球、跳殺或欺敵）' },
-  { kind: 'footwork', title: '弓步與飛撲', mode: 'practice', items: ['lunge', 'dive'],
-    instruction: '球離你一步多時，按空白鍵弓步去接；更遠的低球連按兩下空白鍵飛撲。各接到一次。跑太多會累，累了會變慢；站在中間（T 點）休息回得比較快',
-    touchInstruction: '球離你一步多時按弓步去接；更遠的低球連按兩下弓步飛撲。各接到一次。跑太多會累，累了會變慢；站在中間（T 點）休息回得比較快',
-    simpleInstruction: '球離你一步多時直接拉出去擊球，會自動弓步；更遠的低球會自動飛撲。各接到一次。跑太多會累，累了會變慢；站在中間（T 點）休息回得比較快' },
-  { kind: 'serves', title: '五種發球', mode: 'match', items: SERVE_ITEMS.map((k) => `serve:${k}`),
-    instruction: '發球時 J 重發、K 切削、L 高吊、I 追身、U 角度，各發一次。方向鍵可微調',
-    touchInstruction: '發球時抽球＝重發、短球＝切削、高球＝高吊、殺球＝追身、反角＝角度，各發一次',
-    simpleInstruction: '發球也用拉的：拉中段＝重發、輕拉慢放＝切削、拉長慢放＝高吊、拉長快甩＝追身、往側邊拉＝角度，各發一次' },
-  { kind: 'clear', title: '讓位', mode: 'match', items: ['clear'],
-    instruction: '對手擊球時按空白鍵，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke',
-    touchInstruction: '對手擊球時按弓步，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke',
-    simpleInstruction: '站在對手旁邊等他擊球。你擋到他時會自動讓位，讓位不擋路，就不會被判 Stroke' },
-  { kind: 'let', title: '計分與 Let', mode: 'match', items: [],
-    instruction: '對手擋在你身後，你揮拍會打到他。按 J 揮拍，看裁判怎麼判；再打完一分',
-    touchInstruction: '對手擋在你身後，你揮拍會打到他。按抽球，看裁判怎麼判；再打完一分',
-    simpleInstruction: '對手擋在你身後，你揮拍會打到他。拉出去擊球，看裁判怎麼判；再打完一分' },
+  { kind: 'move', title: tr('移動與擊球'), mode: 'practice', items: [],
+    instruction: tr('用方向鍵走到綠圈，再按 J 把發球機的球打回前牆 3 次'),
+    touchInstruction: tr('拖曳左下搖桿走到綠圈，再按抽球把發球機的球打回前牆 3 次'),
+    simpleInstruction: tr('點地板跑到綠圈。球來時按住往前牆方向拉、放開就擊球，打回前牆 3 次') },
+  { kind: 'shots', title: tr('六種球路'), mode: 'practice', items: SHOT_ITEMS,
+    instruction: tr('J 抽球、K 短球、L 高球、I 殺球、U 反角、O 逆反角，各打一次。擊球時按左右選直線或斜線'),
+    touchInstruction: tr('抽球、短球、高球、殺球、反角、逆反角鍵各打一次。擊球時推搖桿左右選直線或斜線'),
+    simpleInstruction: tr('往哪拉球就往哪飛；拉越快球越快，拉越遠球越高。輕拉慢放＝短球、拉中段＝抽球、拉長慢放＝高球、拉長快甩＝殺球、往側邊拉＝反角／逆反角') },
+  { kind: 'variant', title: tr('變化球'), mode: 'practice', items: ['variant'],
+    instruction: tr('氣勢條已滿。按住 Shift 再按任一球路鍵，打出一次變化球（切削、假動作短球、跳殺或欺敵）'),
+    touchInstruction: tr('氣勢條已滿。按住「變化」再按任一球路鍵，打出一次變化球'),
+    simpleInstruction: tr('氣勢條已滿。氣勢滿時拉出去擊球，會自動打出變化球（切削、假動作短球、跳殺或欺敵）') },
+  { kind: 'footwork', title: tr('弓步與飛撲'), mode: 'practice', items: ['lunge', 'dive'],
+    instruction: tr('球離你一步多時，按空白鍵弓步去接；更遠的低球連按兩下空白鍵飛撲。各接到一次。跑太多會累，累了會變慢；站在中間（T 點）休息回得比較快'),
+    touchInstruction: tr('球離你一步多時按弓步去接；更遠的低球連按兩下弓步飛撲。各接到一次。跑太多會累，累了會變慢；站在中間（T 點）休息回得比較快'),
+    simpleInstruction: tr('球離你一步多時直接拉出去擊球，會自動弓步；更遠的低球會自動飛撲。各接到一次。跑太多會累，累了會變慢；站在中間（T 點）休息回得比較快') },
+  { kind: 'serves', title: tr('五種發球'), mode: 'match', items: SERVE_ITEMS.map((k) => `serve:${k}`),
+    instruction: tr('發球時 J 重發、K 切削、L 高吊、I 追身、U 角度，各發一次。方向鍵可微調'),
+    touchInstruction: tr('發球時抽球＝重發、短球＝切削、高球＝高吊、殺球＝追身、反角＝角度，各發一次'),
+    simpleInstruction: tr('發球也用拉的：拉中段＝重發、輕拉慢放＝切削、拉長慢放＝高吊、拉長快甩＝追身、往側邊拉＝角度，各發一次') },
+  { kind: 'clear', title: tr('讓位'), mode: 'match', items: ['clear'],
+    instruction: tr('對手擊球時按空白鍵，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke'),
+    touchInstruction: tr('對手擊球時按弓步，自動讓出他的擊球路線。讓位不擋路，就不會被判 Stroke'),
+    simpleInstruction: tr('站在對手旁邊等他擊球。你擋到他時會自動讓位，讓位不擋路，就不會被判 Stroke') },
+  { kind: 'let', title: tr('計分與 Let'), mode: 'match', items: [],
+    instruction: tr('對手擋在你身後，你揮拍會打到他。按 J 揮拍，看裁判怎麼判；再打完一分'),
+    touchInstruction: tr('對手擋在你身後，你揮拍會打到他。按抽球，看裁判怎麼判；再打完一分'),
+    simpleInstruction: tr('對手擋在你身後，你揮拍會打到他。拉出去擊球，看裁判怎麼判；再打完一分') },
 ];
 
 export interface Progress {
@@ -127,10 +128,10 @@ export function lessonDone(lesson: number, p: Progress): boolean {
 
 export function progressText(lesson: number, p: Progress, scheme: ControlScheme = 'keys'): string {
   const l = LESSONS[lesson]!;
-  if (l.kind === 'move') return p.reached ? `回擊 ${Math.min(p.hits, MOVE_HITS)}／${MOVE_HITS}` : '走到綠圈';
+  if (l.kind === 'move') return p.reached ? tr('回擊 {0}／{1}', Math.min(p.hits, MOVE_HITS), MOVE_HITS) : tr('走到綠圈');
   if (l.kind === 'let') {
     if (!p.letSeen) return LET_PROMPT[scheme];
-    return p.pointPlayed ? '完成' : '11 分先到者贏一局，三局兩勝。打完這一分';
+    return p.pointPlayed ? tr('完成') : tr('11 分先到者贏一局，三局兩勝。打完這一分');
   }
   return l.items.map((i) => `${p.done.includes(i) ? '✓' : '○'} ${ITEM_TEXT[i]}`).join('　');
 }
@@ -138,7 +139,7 @@ export function progressText(lesson: number, p: Progress, scheme: ControlScheme 
 /** Which controls the wording refers to: keyboard, the on-screen stick and buttons, or simple tap-and-pull. */
 export type ControlScheme = 'keys' | 'touch' | 'simple';
 
-const LET_PROMPT: Record<ControlScheme, string> = { keys: '按 J 揮拍', touch: '按抽球', simple: '拉出去擊球' };
+const LET_PROMPT: Record<ControlScheme, string> = { keys: tr('按 J 揮拍'), touch: tr('按抽球'), simple: tr('拉出去擊球') };
 
 /** The lesson's instruction worded for a control scheme. */
 export function instructionFor(lesson: Lesson, scheme: ControlScheme): string {

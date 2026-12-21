@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { SPREAD_CONTROL } from '../sim/accuracy';
 import { STAMINA_MAX } from '../sim/constants';
 import { STAMINA_STYLES } from '../sim/stamina';
@@ -21,12 +22,12 @@ interface RatingDef {
 }
 
 const RATINGS: readonly RatingDef[] = [
-  { key: 'speed', label: '速度', ratio: (s) => STAMINA_STYLES[s].speed, gain: 20 },
-  { key: 'power', label: '力量', ratio: (s) => STYLE_SCALES[s].power / STAMINA_STYLES[s].heavyHit, gain: 6 },
-  { key: 'accuracy', label: '準度', ratio: (s) => 1 / SPREAD_CONTROL[s], gain: 6 },
+  { key: 'speed', label: tr('速度'), ratio: (s) => STAMINA_STYLES[s].speed, gain: 20 },
+  { key: 'power', label: tr('力量'), ratio: (s) => STYLE_SCALES[s].power / STAMINA_STYLES[s].heavyHit, gain: 6 },
+  { key: 'accuracy', label: tr('準度'), ratio: (s) => 1 / SPREAD_CONTROL[s], gain: 6 },
   {
     key: 'stamina',
-    label: '體力',
+    label: tr('體力'),
     ratio: (s) => (STAMINA_STYLES[s].max / STAMINA_MAX) * STAMINA_STYLES[s].regen / STAMINA_STYLES[s].runDrain,
     gain: 8,
   },

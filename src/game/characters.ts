@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import type { PlayStyle } from '../sim/types';
 
 /** 角色打法：表現層用它決定動作幅度，sim 用它決定體力與步速（src/sim/stamina.ts 的 STAMINA_STYLES） */
@@ -36,10 +37,10 @@ export interface CharacterParams {
 }
 
 export const CHARACTERS: readonly CharacterParams[] = [
-  { id: 'baobo', name: '包柏', style: 'speed', styleLabel: '速度型', color: '#B6F23A', blurb: '步伐快、跨步撲救幅度大' },
-  { id: 'dada', name: '達達', style: 'allround', styleLabel: '全能型', color: '#F5C21B', blurb: '各種球路手感平均' },
-  { id: 'jimmy', name: '吉米', style: 'control', styleLabel: '控球型', color: '#3FC4E8', blurb: '放短、反彈球準，失準晃動小' },
-  { id: 'xiaobai', name: '小白', style: 'power', styleLabel: '力量型', color: '#FF5A1F', blurb: '殺球引拍大、重擊停格長' },
+  { id: 'baobo', name: tr('包柏'), style: 'speed', styleLabel: tr('速度型'), color: '#B6F23A', blurb: tr('步伐快、跨步撲救幅度大') },
+  { id: 'dada', name: tr('達達'), style: 'allround', styleLabel: tr('全能型'), color: '#F5C21B', blurb: tr('各種球路手感平均') },
+  { id: 'jimmy', name: tr('吉米'), style: 'control', styleLabel: tr('控球型'), color: '#3FC4E8', blurb: tr('放短、反彈球準，失準晃動小') },
+  { id: 'xiaobai', name: tr('小白'), style: 'power', styleLabel: tr('力量型'), color: '#FF5A1F', blurb: tr('殺球引拍大、重擊停格長') },
 ];
 
 export const DEFAULT_CHARACTER: CharacterId = 'dada';

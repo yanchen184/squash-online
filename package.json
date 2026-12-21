@@ -7,7 +7,9 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
+    "dev:crazygames": "vite --mode crazygames --port 4418",
     "build": "tsc --noEmit && tsc -p worker/tsconfig.json && vite build",
+    "build:crazygames": "tsc --noEmit && vite build --mode crazygames",
     "preview": "vite preview --port 4417 --strictPort",
     "test": "vitest run --exclude \"tests/feel/**\"",
     "test:e2e": "playwright test",

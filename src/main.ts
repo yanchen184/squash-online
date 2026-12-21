@@ -28,6 +28,7 @@ import { OnlineController } from './online/controller';
 import { strokeOf } from './render/motion';
 import { hitImpact, type Impact, TIN_IMPACT, wallImpact, withReduced } from './render/impact';
 import { Presenter } from './game/present';
+import { tr } from './i18n';
 import type { EffectName } from './effects/catalog';
 import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
@@ -46,7 +47,7 @@ const $ = <T extends HTMLElement>(sel: string): T => {
 
 const SHEETS = ['menu', 'pick', 'difficulty', 'settings', 'help', 'pause', 'result', 'tutorial-done', 'online', 'room'] as const;
 type Sheet = (typeof SHEETS)[number];
-const DIFFICULTY_TEXT: Record<Difficulty, string> = { easy: '簡單', normal: '普通', hard: '困難' };
+const DIFFICULTY_TEXT: Record<Difficulty, string> = { easy: tr('簡單'), normal: tr('普通'), hard: tr('困難') };
 const SHOT_STATS = ['drive', 'cross', 'drop', 'lob', 'kill', 'boast', 'rboast', 'bwboast', 'retrieve'] as const;
 /** Cheapest variant: the momentum bar turns gold once a variant is affordable. */
 const VARIANT_MIN = Math.min(...Object.values(VARIANT_COST));
@@ -269,7 +270,7 @@ function startMatch(difficulty: Difficulty, intro = true): void {
   const go = (): void => start({ kind: 'match', difficulty, session: new LocalSession({ mode: 'match', bestOf: 3, difficulty, seed: seed(), speed, autopilot, pilotHint: touchpilot, styles: lineupStyles(lineup) }) });
   if (!intro) return go();
   show(null);
-  versus.show([{ character: lineup[0], name: '你' }, { character: lineup[1], name: `AI・${DIFFICULTY_TEXT[difficulty]}` }], VERSUS_SECONDS, go);
+  versus.show([{ character: lineup[0], name: tr('你') }, { character: lineup[1], name: tr('AI・{0}', DIFFICULTY_TEXT[difficulty]) }], VERSUS_SECONDS, go);
 }
 
 function startPractice(): void {
@@ -310,12 +311,12 @@ type ScoreLines = readonly [points: string, who: string, sub: string];
 
 function scoreText(s: MatchState): ScoreLines {
   if (!run) return ['', '', ''];
-  if (run.kind === 'practice') return [`練習　命中 ${s.practice.hits}`, '', `連續 ${s.practice.streak}　最佳 ${s.practice.best}`];
+  if (run.kind === 'practice') return [tr('練習　命中 {0}', s.practice.hits), '', tr('連續 {0}　最佳 {1}', s.practice.streak, s.practice.best)];
   const { points, games } = s.score;
   const me = viewer();
   const opp = me === 0 ? 1 : 0;
-  const label = run.kind === 'match' ? `AI・${DIFFICULTY_TEXT[run.difficulty]}` : run.kind === 'online' ? online.opponentName() : '對手';
-  return [`你 ${points[me]} : ${points[opp]}`, label, `局 ${games[me]}–${games[opp]}`];
+  const label = run.kind === 'match' ? tr('AI・{0}', DIFFICULTY_TEXT[run.difficulty]) : run.kind === 'online' ? online.opponentName() : tr('對手');
+  return [tr('你 {0} : {1}', points[me], points[opp]), label, tr('局 {0}–{1}', games[me], games[opp])];
 }
 
 function setScore([points, who, sub]: ScoreLines): void {
@@ -350,7 +351,7 @@ function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
   $('#ring-good').setAttribute('d', zones.good);
   $('#ring-mark').setAttribute('cx', String(mark.x));
   $('#ring-mark').setAttribute('cy', String(mark.y));
-  $('#timing-text').textContent = e.quality === 'loose' && t === 'perfect' ? '鬆球' : TIMING_TEXT[t];
+  $('#timing-text').textContent = e.quality === 'loose' && t === 'perfect' ? tr('鬆球') : TIMING_TEXT[t];
   $('#timing-detail').textContent = hitDetail(e);
   timingEl.dataset.timing = t;
   timingEl.dataset.quality = e.quality;
@@ -460,17 +461,17 @@ function finish(s: MatchState): void {
   setPlaying(false);
   const won = s.score.winner === 0;
   const title = $('#result-title');
-  title.textContent = won ? '你贏了' : '你輸了';
+  title.textContent = won ? tr('你贏了') : tr('你輸了');
   title.dataset.winner = won ? 'you' : 'ai';
-  $('#result-score').textContent = `局數 ${s.score.games[0]} : ${s.score.games[1]}`;
+  $('#result-score').textContent = tr('局數 {0} : {1}', s.score.games[0], s.score.games[1]);
   const mine = stats.shots[0];
   const rows: [string, string][] = [
-    ['回合數', String(stats.rallies)],
-    ['最長回合', `${stats.longest} 拍`],
+    [tr('回合數'), String(stats.rallies)],
+    [tr('最長回合'), tr('{0} 拍', stats.longest)],
     ...SHOT_STATS.map((k): [string, string] => [SHOT_NAME[k], String(mine[k])]),
     ['Let／Stroke', `${stats.lets}／${stats.strokes}`],
   ];
-  $('#rematch').textContent = '再來一場';
+  $('#rematch').textContent = tr('再來一場');
   $<HTMLButtonElement>('#rematch').disabled = false;
   const dl = $('#result-stats');
   dl.hidden = false;
@@ -489,12 +490,12 @@ function finish(s: MatchState): void {
 function finishOnline(won: boolean, reason: 'score' | 'forfeit', games: [number, number]): void {
   setPlaying(false);
   const title = $('#result-title');
-  title.textContent = won ? '你贏了' : '你輸了';
+  title.textContent = won ? tr('你贏了') : tr('你輸了');
   title.dataset.winner = won ? 'you' : 'opponent';
   const forfeit = reason === 'forfeit' ? (won ? '．對手棄權' : '．斷線逾時判負') : '';
   $('#result-score').textContent = `局數 ${games[0]} : ${games[1]}${forfeit}`;
   $('#result-stats').hidden = true;
-  $('#rematch').textContent = '再來一場';
+  $('#rematch').textContent = tr('再來一場');
   $<HTMLButtonElement>('#rematch').disabled = false;
   show('result');
 }
@@ -522,10 +523,10 @@ function autoChaseBit(): number {
 
 function updateCoach(r: Extract<Run, { kind: 'tutorial' }>): void {
   const v = r.tutorial.view(tutorialScheme());
-  $('#coach-step').textContent = `教學 ${v.lesson + 1}／${v.count}`;
+  $('#coach-step').textContent = tr('教學 {0}／{1}', v.lesson + 1, v.count);
   $('#coach-title').textContent = v.title;
   $('#coach-text').textContent = v.instruction;
-  $('#coach-progress').textContent = v.complete ? '完成！' : v.progress;
+  $('#coach-progress').textContent = v.complete ? tr('完成！') : v.progress;
   coach.dataset.complete = String(v.complete);
   scene.setTarget(v.target);
 }
@@ -713,7 +714,7 @@ function loop(now: number): void {
     updateMeters(f.curr);
     if (run.kind === 'tutorial') {
       updateCoach(run);
-      setScore(f.curr.mode === 'match' ? scoreText(f.curr) : ['教學', '', '']);
+      setScore(f.curr.mode === 'match' ? scoreText(f.curr) : [tr('教學'), '', '']);
       if (run.tutorial.finished) {
         setPlaying(false);
         scene.setTarget(null);
