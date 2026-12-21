@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import type { ShotType, Side, SimEvent, Variant } from '../sim/types';
 
 /** The parts of a hit the callout reads. */
@@ -5,10 +6,10 @@ export type CalledHit = Pick<Extract<SimEvent, { type: 'hit' }>, 'side' | 'shot'
 
 /** Text shouted for each shot; a serve is not called. */
 const CALL_TEXT: Record<Exclude<ShotType, 'serve'>, string> = {
-  drive: '抽球！', cross: '抽球！', drop: '短球！', lob: '高球！', kill: '殺球！',
-  boast: '反角！', rboast: '逆反角！', bwboast: '後牆！', retrieve: '救球！',
+  drive: tr('抽球！'), cross: tr('抽球！'), drop: tr('短球！'), lob: tr('高球！'), kill: tr('殺球！'),
+  boast: tr('反角！'), rboast: tr('逆反角！'), bwboast: tr('後牆！'), retrieve: tr('救球！'),
 };
-const VARIANT_TEXT: Record<Variant, string> = { slice: '切削！', disguise: '假短球！', smash: '跳殺！', deception: '欺敵！' };
+const VARIANT_TEXT: Record<Variant, string> = { slice: tr('切削！'), disguise: tr('假短球！'), smash: tr('跳殺！'), deception: tr('欺敵！') };
 
 /** What a hit calls out: the text and whether it is a power shot (kill or smash). */
 export interface ShotCall {

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { integrateBall } from '../sim/physics';
 import { GOOD_FACTOR } from '../sim/shots';
 import type { Ball, Reach, ShotType, Variant } from '../sim/types';
@@ -7,7 +8,7 @@ export type Timing = 'early' | 'perfect' | 'late';
 /** |offset| at or below this counts as perfect timing. */
 export const PERFECT_WINDOW = 0.25;
 
-export const TIMING_TEXT: Record<Timing, string> = { early: '太早', perfect: '完美！', late: '太晚' };
+export const TIMING_TEXT: Record<Timing, string> = { early: tr('太早'), perfect: tr('完美！'), late: tr('太晚') };
 
 /** Timing of a hit from the sim's swing offset (-1 earliest .. 1 latest, 0 = sweet spot) and the contact's perfect half-width. */
 export function timingOf(offset: number, window = PERFECT_WINDOW): Timing {
@@ -28,10 +29,10 @@ export function predictLanding(ball: Ball, maxTicks = 300): { x: number; z: numb
 export const FRAME_MS = 1000 / 60;
 
 export const SHOT_NAME: Record<ShotType, string> = {
-  serve: '發球', drive: '直線', cross: '斜線', drop: '短球', lob: '高球', kill: '殺球', boast: '反角', rboast: '逆反角', bwboast: '後牆球', retrieve: '救球',
+  serve: tr('發球'), drive: tr('直線'), cross: tr('斜線'), drop: tr('短球'), lob: tr('高球'), kill: tr('殺球'), boast: tr('反角'), rboast: tr('逆反角'), bwboast: tr('後牆球'), retrieve: tr('救球'),
 };
-export const VARIANT_NAME: Record<Variant, string> = { slice: '切削', disguise: '假動作短球', smash: '跳殺', deception: '欺敵' };
-const REACH_NAME: Partial<Record<Reach, string>> = { lunge: '弓步', dive: '飛撲' };
+export const VARIANT_NAME: Record<Variant, string> = { slice: tr('切削'), disguise: tr('假動作短球'), smash: tr('跳殺'), deception: tr('欺敵') };
+const REACH_NAME: Partial<Record<Reach, string>> = { lunge: tr('弓步'), dive: tr('飛撲') };
 
 export interface HitTags {
   readonly shot: ShotType;
@@ -45,12 +46,12 @@ export interface HitTags {
 /** Short description of a hit for the timing ring: shot, then volley / overhead / reach / variant tags. */
 export function hitDetail(h: HitTags): string {
   const parts: string[] = [h.variant ? VARIANT_NAME[h.variant] : SHOT_NAME[h.shot]];
-  if (h.overhead) parts.push('高壓');
-  else if (h.volley) parts.push('截擊');
+  if (h.overhead) parts.push(tr('高壓'));
+  else if (h.volley) parts.push(tr('截擊'));
   const reach = REACH_NAME[h.reach];
   if (reach) parts.push(reach);
-  if (h.denied) parts.push('氣勢不足，打出一般球');
-  return parts.join('・');
+  if (h.denied) parts.push(tr('氣勢不足，打出一般球'));
+  return parts.join(tr('・'));
 }
 
 /** Timing ring geometry: offsets -1..1 map onto a half circle from the left end over the top to the right end. */

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { characterOf, type CharacterId } from '../game/characters';
 import { RATING_MAX, ratingsOf } from '../game/ratings';
 import type { PlayStyle } from '../sim/types';
@@ -76,7 +77,7 @@ function row(r: VersusRow): HTMLElement {
     c.append(value, bar);
     return c;
   };
-  el.setAttribute('aria-label', `${r.label} ${r.scores[0]} 比 ${r.scores[1]}`);
+  el.setAttribute('aria-label', tr('{0} {1} 比 {2}', r.label, r.scores[0], r.scores[1]));
   el.append(cell(0), node('span', 'vs-label', r.label), cell(1));
   return el;
 }
@@ -109,7 +110,7 @@ export class VersusScreen {
     const count = node('p', 'vs-count');
     count.setAttribute('data-testid', 'vs-count');
     count.setAttribute('aria-live', 'polite');
-    const hint = node('small', 'vs-skip', '點一下畫面直接開始');
+    const hint = node('small', 'vs-skip', tr('點一下畫面直接開始'));
     this.root.style.setProperty('--c0', characterOf(sides[0].character).color);
     this.root.style.setProperty('--c1', characterOf(sides[1].character).color);
     this.root.replaceChildren(top, list, count, hint);
@@ -118,7 +119,7 @@ export class VersusScreen {
     const end = performance.now() + seconds * 1000;
     const tickDown = (): void => {
       const left = Math.max(0, Math.ceil((end - performance.now()) / 1000));
-      count.textContent = `比賽將在 ${left} 秒後開始…`;
+      count.textContent = tr('比賽將在 {0} 秒後開始…', left);
       if (left <= 0) this.finish();
       else this.timer = window.setTimeout(tickDown, 200);
     };

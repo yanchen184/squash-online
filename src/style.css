@@ -308,3 +308,26 @@ html[data-scheme="touch"] .timing { top: 26%; }
   70% { transform: translate(-50%, -108%) scale(1); } 100% { transform: translate(-50%, -120%) scale(1); } }
 @keyframes callfade { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .shotcall.pop, .shotcall.pop[data-heavy="true"] { animation: fade 760ms ease forwards; } }
+
+/* CrazyGames build: career panel, tour map, replay offer, first-match hint */
+.career { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 6px; }
+.career[hidden], .result-career[hidden], .cg-hint[hidden] { display: none; }
+.career-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; color: #c8d0de; }
+.career-head strong { color: #ffd23f; }
+.career-track { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.career-track i { display: block; height: 100%; background: #ffd23f; transform-origin: left; transform: scaleX(0); }
+.career h3 { margin: 4px 0 0; font-size: 0.85rem; text-align: left; color: #f2f4f8; }
+.daily { margin: 0; padding-left: 18px; text-align: left; font-size: 0.8rem; color: #c8d0de; display: flex; flex-direction: column; gap: 2px; }
+.daily li.done { color: #7ee08a; text-decoration: line-through; }
+.result-career { display: flex; flex-direction: column; gap: 2px; margin: 0 0 6px; font-size: 0.9rem; color: #ffd23f; }
+.result-career p { margin: 0; }
+.tours { display: flex; flex-direction: column; gap: 10px; }
+.tour h3 { margin: 0 0 4px; font-size: 0.95rem; text-align: left; }
+.tour-stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tour-stages .stage { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; padding: 6px 4px; font-size: 0.8rem; }
+.tour-stages .stage small { color: #ffd23f; font-size: 0.75rem; }
+.pick-card[data-locked="true"] { opacity: 0.45; }
+.cg-hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; border-radius: 12px; background: rgba(10, 14, 24, 0.82); max-width: calc(100vw - 32px); }
+.cg-hint .keys { margin: 0; color: #f2f4f8; font-size: 0.85rem; }
+html[data-scheme="touch"] .cg-hint { top: 70px; bottom: auto; }

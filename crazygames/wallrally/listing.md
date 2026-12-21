@@ -1,0 +1,59 @@
+# WallRally — CrazyGames listing
+
+照表格逐欄貼到 CrazyGames 開發者後台的上傳表單。文案是英文；遊戲依瀏覽器語系切換，非中文語系一律英文。
+
+| 欄位 | 內容 |
+|---|---|
+| Game name | WallRally |
+| Upload | `crazygames/wallrally/wallrally-crazygames.zip`（HTML5，index.html 在根目錄；82 個檔、解壓 7.6 MB；第一場比賽開打前下載約 2.1 MB，數字見 `test/summary.json`） |
+| Category | Sports（備選 Casual） |
+| Tags | `squash`, `sports`, `3d`, `tournament`, `racket`, `1-player`, `mouse`, `mobile` |
+| Orientation | Landscape（直向手機也可玩） |
+| Devices | Desktop + Mobile（鍵盤、滑鼠或觸控） |
+| Languages | English, Chinese (Traditional) |
+| Age rating | PEGI 12（運動競技，無暴力、無血腥、無聊天、無外部連結） |
+| Ads | rewarded：輸掉一局時「Watch ad and replay」重打該局最後一分（每場最多一次）；巡迴賽結算「Watch an ad: double XP」（每場最多一次）。兩種之間至少隔 60 秒。midgame：離開結算畫面時，距上一支廣告滿 3 分鐘才播。happytime：贏下巡迴賽一站時 |
+| Covers | `covers/cover-1920x1080.png`、`covers/cover-800x1200.png`、`covers/cover-800x800.png` |
+
+## Short description
+
+Fast 3D squash against the computer. Climb three tours, earn stars and unlock new players.
+
+## Description
+
+WallRally is an original 3D squash game. Read the bounce off the front wall, get to the ball and pick your shot: a low drive, a soft drop, a high lob or a hard kill. Every shot costs stamina and builds momentum, so long rallies are a battle of legs as much as of aim.
+
+- Tour mode: 12 stages across the Club Circuit, the City Open and the Glass Masters. Win a stage to open the next; win convincingly to earn up to 3 stars.
+- Unlock three more players by winning tour stages, and new courts and weather as you level up.
+- Three daily goals each day, a level bar and a day streak.
+- Quick matches against the computer at three difficulty levels.
+- The first match shows the controls inside the game; dismiss it any time. A match takes 2–5 minutes.
+- Progress is saved automatically.
+
+## Controls
+
+- Move: arrow keys or WASD
+- Shots: J drive, K drop, L lob, I kill
+- Mouse / touch (simple mode): tap where you want the ball to go
+- Touch (advanced mode): pull back from the ball and release to hit
+- Pause: Esc or the Pause button
+
+## Retention design (internal, not for the form)
+
+| 做了什麼 | 為什麼 |
+|---|---|
+| 主入口「Play」直接開打下一站，一鍵進比賽 | CrazyGames 新玩家要 ≤1 click 進遊戲；Basic Launch 玩家少，線上配對配不到人，所以主軸是對電腦的巡迴賽 |
+| 3 個巡迴賽共 12 站，難度 easy → normal → hard，後段改三戰兩勝 | 給 10 分鐘以上的目標：每站 2–5 分鐘，打完一個巡迴賽約 15 分鐘 |
+| 每站 0–3 星（贏、沒掉局、對手得分少） | 讓已過的站有重打理由（收集滿星，總共 36 顆） |
+| 贏特定站解鎖角色（包柏、吉米、小白），初始只有達達 | 收集與解鎖是明確的中期目標 |
+| 經驗值與等級，等級解鎖天氣與場地 | 每場都有進度條往前，輸了也拿經驗 |
+| 每天 3 個每日目標（依日期固定挑選）＋全部完成獎勵、連續天數 | 明天回來的理由 |
+| 遊戲內提示列出操作，可隨時關閉，第一次回擊（不含發球）後自動收起 | 教學在遊戲中、可跳過 |
+| rewarded 只放在兩個自然位置：輸一局時重打最後一分、巡迴賽結算經驗加倍；每場各一次、兩支廣告至少隔 60 秒 | 符合「不是每次死亡都問、不連續」 |
+| midgame 只在離開結算畫面時，至少隔 3 分鐘 | 符合自然停頓、最多每 3 分鐘一次 |
+
+## Test evidence
+
+- `test/result.md`、`test/summary.json`：Playwright Chromium 跑 `test/verify.mjs`（SDK local mode）
+- `test/msedge/`：同一支腳本用本機 Edge 跑
+- 截圖：`test/*.png`（1440×900 桌機、800×450 iframe、390×844 手機）

@@ -28,6 +28,10 @@ import { OnlineController } from './online/controller';
 import { strokeOf } from './render/motion';
 import { hitImpact, type Impact, TIN_IMPACT, wallImpact, withReduced } from './render/impact';
 import { Presenter } from './game/present';
+import { tr } from './i18n';
+import { IS_CRAZYGAMES, platform } from './platform';
+import type { Career } from './career/controller';
+import type { Stage } from './career/tour';
 import type { EffectName } from './effects/catalog';
 import type { OnlineSession } from './online/session';
 import { PALETTES, SHIRTS } from './render/palettes';
@@ -44,9 +48,9 @@ const $ = <T extends HTMLElement>(sel: string): T => {
   return el;
 };
 
-const SHEETS = ['menu', 'pick', 'difficulty', 'settings', 'help', 'pause', 'result', 'tutorial-done', 'online', 'room'] as const;
+const SHEETS = ['menu', 'pick', 'difficulty', 'settings', 'help', 'pause', 'result', 'tutorial-done', 'online', 'room', 'tours', 'replay'] as const;
 type Sheet = (typeof SHEETS)[number];
-const DIFFICULTY_TEXT: Record<Difficulty, string> = { easy: '簡單', normal: '普通', hard: '困難' };
+const DIFFICULTY_TEXT: Record<Difficulty, string> = { easy: tr('簡單'), normal: tr('普通'), hard: tr('困難') };
 const SHOT_STATS = ['drive', 'cross', 'drop', 'lob', 'kill', 'boast', 'rboast', 'bwboast', 'retrieve'] as const;
 /** Cheapest variant: the momentum bar turns gold once a variant is affordable. */
 const VARIANT_MIN = Math.min(...Object.values(VARIANT_COST));
@@ -98,7 +102,7 @@ const pullSvg = document.querySelector<SVGSVGElement>('#pull');
 if (!pullSvg) throw new Error('missing element #pull');
 let pullTune = loadTune();
 const pullLog = new PullLog();
-if (params.get('tune') === '1') mountTunePanel(pullTune, (t) => { pullTune = t; }, pullLog);
+if (!IS_CRAZYGAMES && params.get('tune') === '1') mountTunePanel(pullTune, (t) => { pullTune = t; }, pullLog);
 /** Aim assist follows the opponent: strong against the easy AI and in practice, medium online, weak against the hard AI. */
 function snapStrength(): number {
   if (!run || run.kind === 'online') return pullTune.snap.normal;
@@ -122,7 +126,7 @@ const simple = new SimpleControls(canvas, scene, new PullView(pullSvg), {
 const input = new CombinedInput([new Keyboard(), new TouchControls(touchEl, () => sfx.unlock()), simple]);
 
 type Run =
-  | { kind: 'match'; difficulty: Difficulty; session: LocalSession }
+  | { kind: 'match'; difficulty: Difficulty; session: LocalSession; stage: Stage | null }
   | { kind: 'practice'; session: LocalSession }
   | { kind: 'tutorial'; tutorial: TutorialRun }
   | { kind: 'online'; session: OnlineSession };
@@ -135,7 +139,11 @@ let shownState: MatchState | null = null;
 const presenter = new Presenter();
 let callTimer = 0;
 let timingTimer = 0;
-let scheme: ControlScheme = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+/** CrazyGames reports the device type; elsewhere a coarse pointer means touch. */
+const coarse = IS_CRAZYGAMES ? platform().device !== 'desktop' : window.matchMedia('(pointer: coarse)').matches;
+let scheme: ControlScheme = coarse ? 'touch' : 'keys';
+/** Tour, levels and daily goals; CrazyGames build only. */
+let career: Career | null = null;
 
 /** Bottom band kept clear of the court in portrait touch play: the stick and the shot pad sit there. */
 const TOUCH_BAND_PX = 270;
@@ -159,7 +167,8 @@ function setScheme(next: ControlScheme): void {
   layoutTouch();
 }
 
-function storage(): Storage | null {
+function storage(): Storage | ReturnType<typeof platform>['storage'] {
+  if (IS_CRAZYGAMES) return platform().storage;
   try {
     return window.localStorage;
   } catch {
@@ -168,7 +177,6 @@ function storage(): Storage | null {
 }
 
 const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const coarse = window.matchMedia('(pointer: coarse)').matches;
 const stored = parseSettings(storage()?.getItem(SETTINGS_KEY) ?? null, defaultSettings(prefersReduced, coarse));
 let settings: Settings = {
   ...stored,
@@ -229,6 +237,8 @@ function setPlaying(on: boolean): void {
   layoutTouch();
   if (on) input.attach();
   else input.detach();
+  if (on) platform().gameplayStart();
+  else platform().gameplayStop();
   if (!on) {
     coach.hidden = true;
     callEl.hidden = true;
@@ -265,11 +275,15 @@ const seed = (): number => (Date.now() ^ Math.floor(Math.random() * 0x7fffffff))
 /** Seconds the versus card stays up before a match. */
 const VERSUS_SECONDS = 5;
 
-function startMatch(difficulty: Difficulty, intro = true): void {
-  const go = (): void => start({ kind: 'match', difficulty, session: new LocalSession({ mode: 'match', bestOf: 3, difficulty, seed: seed(), speed, autopilot, pilotHint: touchpilot, styles: lineupStyles(lineup) }) });
+function startMatch(difficulty: Difficulty, intro = true, stage: Stage | null = null): void {
+  const weather = stage?.weather ?? (career ? career.weather(settings.weather) : resolveWeather(settings.weather));
+  const go = (): void => {
+    start({ kind: 'match', difficulty, stage, session: new LocalSession({ mode: 'match', bestOf: stage?.bestOf ?? 3, difficulty, seed: seed(), speed, autopilot, pilotHint: touchpilot, styles: lineupStyles(lineup) }) }, weather);
+    career?.matchStarted(stage);
+  };
   if (!intro) return go();
   show(null);
-  versus.show([{ character: lineup[0], name: '你' }, { character: lineup[1], name: `AI・${DIFFICULTY_TEXT[difficulty]}` }], VERSUS_SECONDS, go);
+  versus.show([{ character: lineup[0], name: tr('你') }, { character: lineup[1], name: tr('AI・{0}', DIFFICULTY_TEXT[difficulty]) }], VERSUS_SECONDS, go);
 }
 
 function startPractice(): void {
@@ -282,14 +296,14 @@ function startTutorial(): void {
 
 function restart(): void {
   if (!run) return;
-  if (run.kind === 'match') startMatch(run.difficulty, false);
+  if (run.kind === 'match') startMatch(run.difficulty, false, run.stage);
   else if (run.kind === 'practice') startPractice();
   else startTutorial();
 }
 
 function toMenu(): void {
   versus.hide();
-  online.leave();
+  online?.leave();
   run = null;
   paused = false;
   setPlaying(false);
@@ -303,6 +317,8 @@ function setPaused(on: boolean): void {
   show(on ? 'pause' : null);
   if (on) input.detach();
   else input.attach();
+  if (on) platform().gameplayStop();
+  else platform().gameplayStart();
 }
 
 /** HUD score lines: points and who is on the other side, then games (match) or streaks (practice). */
@@ -310,12 +326,12 @@ type ScoreLines = readonly [points: string, who: string, sub: string];
 
 function scoreText(s: MatchState): ScoreLines {
   if (!run) return ['', '', ''];
-  if (run.kind === 'practice') return [`練習　命中 ${s.practice.hits}`, '', `連續 ${s.practice.streak}　最佳 ${s.practice.best}`];
+  if (run.kind === 'practice') return [tr('練習　命中 {0}', s.practice.hits), '', tr('連續 {0}　最佳 {1}', s.practice.streak, s.practice.best)];
   const { points, games } = s.score;
   const me = viewer();
   const opp = me === 0 ? 1 : 0;
-  const label = run.kind === 'match' ? `AI・${DIFFICULTY_TEXT[run.difficulty]}` : run.kind === 'online' ? online.opponentName() : '對手';
-  return [`你 ${points[me]} : ${points[opp]}`, label, `局 ${games[me]}–${games[opp]}`];
+  const label = run.kind === 'match' ? tr('AI・{0}', DIFFICULTY_TEXT[run.difficulty]) : run.kind === 'online' && online ? online.opponentName() : tr('對手');
+  return [tr('你 {0} : {1}', points[me], points[opp]), label, tr('局 {0}–{1}', games[me], games[opp])];
 }
 
 function setScore([points, who, sub]: ScoreLines): void {
@@ -350,7 +366,7 @@ function showTiming(e: Extract<SimEvent, { type: 'hit' }>): void {
   $('#ring-good').setAttribute('d', zones.good);
   $('#ring-mark').setAttribute('cx', String(mark.x));
   $('#ring-mark').setAttribute('cy', String(mark.y));
-  $('#timing-text').textContent = e.quality === 'loose' && t === 'perfect' ? '鬆球' : TIMING_TEXT[t];
+  $('#timing-text').textContent = e.quality === 'loose' && t === 'perfect' ? tr('鬆球') : TIMING_TEXT[t];
   $('#timing-detail').textContent = hitDetail(e);
   timingEl.dataset.timing = t;
   timingEl.dataset.quality = e.quality;
@@ -460,17 +476,17 @@ function finish(s: MatchState): void {
   setPlaying(false);
   const won = s.score.winner === 0;
   const title = $('#result-title');
-  title.textContent = won ? '你贏了' : '你輸了';
+  title.textContent = won ? tr('你贏了') : tr('你輸了');
   title.dataset.winner = won ? 'you' : 'ai';
-  $('#result-score').textContent = `局數 ${s.score.games[0]} : ${s.score.games[1]}`;
+  $('#result-score').textContent = tr('局數 {0} : {1}', s.score.games[0], s.score.games[1]);
   const mine = stats.shots[0];
   const rows: [string, string][] = [
-    ['回合數', String(stats.rallies)],
-    ['最長回合', `${stats.longest} 拍`],
+    [tr('回合數'), String(stats.rallies)],
+    [tr('最長回合'), tr('{0} 拍', stats.longest)],
     ...SHOT_STATS.map((k): [string, string] => [SHOT_NAME[k], String(mine[k])]),
-    ['Let／Stroke', `${stats.lets}／${stats.strokes}`],
+    [tr('Let／Stroke'), tr('{0}／{1}', stats.lets, stats.strokes)],
   ];
-  $('#rematch').textContent = '再來一場';
+  $('#rematch').textContent = tr('再來一場');
   $<HTMLButtonElement>('#rematch').disabled = false;
   const dl = $('#result-stats');
   dl.hidden = false;
@@ -482,6 +498,7 @@ function finish(s: MatchState): void {
     dd.dataset.stat = k;
     return [dt, dd];
   }));
+  career?.finish(s, stats);
   show('result');
 }
 
@@ -489,12 +506,12 @@ function finish(s: MatchState): void {
 function finishOnline(won: boolean, reason: 'score' | 'forfeit', games: [number, number]): void {
   setPlaying(false);
   const title = $('#result-title');
-  title.textContent = won ? '你贏了' : '你輸了';
+  title.textContent = won ? tr('你贏了') : tr('你輸了');
   title.dataset.winner = won ? 'you' : 'opponent';
   const forfeit = reason === 'forfeit' ? (won ? '．對手棄權' : '．斷線逾時判負') : '';
   $('#result-score').textContent = `局數 ${games[0]} : ${games[1]}${forfeit}`;
   $('#result-stats').hidden = true;
-  $('#rematch').textContent = '再來一場';
+  $('#rematch').textContent = tr('再來一場');
   $<HTMLButtonElement>('#rematch').disabled = false;
   show('result');
 }
@@ -504,14 +521,14 @@ function rematch(): void {
     restart();
     return;
   }
-  online.requestRematch();
+  online?.requestRematch();
   $('#rematch').textContent = '等待對手…';
   $<HTMLButtonElement>('#rematch').disabled = true;
 }
 
 function frameOf(r: Run, dt: number): Frame | null {
   if (r.kind === 'tutorial') return r.tutorial.frame(dt, () => input.read());
-  if (r.kind === 'online') return r.session.frame(dt, () => online.read(() => input.read() | autoChaseBit()));
+  if (r.kind === 'online') return r.session.frame(dt, () => online?.read(() => input.read() | autoChaseBit()) ?? 0);
   return r.session.frame(dt, () => input.read() | autoChaseBit());
 }
 
@@ -522,10 +539,10 @@ function autoChaseBit(): number {
 
 function updateCoach(r: Extract<Run, { kind: 'tutorial' }>): void {
   const v = r.tutorial.view(tutorialScheme());
-  $('#coach-step').textContent = `教學 ${v.lesson + 1}／${v.count}`;
+  $('#coach-step').textContent = tr('教學 {0}／{1}', v.lesson + 1, v.count);
   $('#coach-title').textContent = v.title;
   $('#coach-text').textContent = v.instruction;
-  $('#coach-progress').textContent = v.complete ? '完成！' : v.progress;
+  $('#coach-progress').textContent = v.complete ? tr('完成！') : v.progress;
   coach.dataset.complete = String(v.complete);
   scene.setTarget(v.target);
 }
@@ -550,7 +567,13 @@ document.querySelectorAll<HTMLButtonElement>('[data-start]').forEach((b) =>
   }),
 );
 const pickPicker = new CharacterPicker($('#pick-cards'), settings.character, (character) => applySettings({ ...settings, character }));
-document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', toMenu));
+/** Leaving the result sheet goes through the career layer, which may show a midgame ad first. */
+function leaveResult(then: () => void): void {
+  if (career) void career.leaveResult(then);
+  else then();
+}
+document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', () => (b.closest('#result') ? leaveResult(toMenu) : toMenu())));
+$('#next-stage').addEventListener('click', () => leaveResult(() => career?.next()));
 const pauseGate = new PauseGate(() => simple.info.touching);
 window.addEventListener('pointerdown', (e) => {
   const onButton = e.target instanceof Node && pauseBtn.contains(e.target);
@@ -559,7 +582,7 @@ window.addEventListener('pointerdown', (e) => {
 pauseBtn.addEventListener('click', (e) => { if (pauseGate.click(e.detail === 0)) setPaused(true); });
 $('#resume').addEventListener('click', () => setPaused(false));
 $('#restart').addEventListener('click', restart);
-$('#rematch').addEventListener('click', rematch);
+$('#rematch').addEventListener('click', () => leaveResult(rematch));
 $('#coach-skip').addEventListener('click', () => {
   if (run?.kind === 'tutorial') run.tutorial.skip();
 });
@@ -593,7 +616,7 @@ $<HTMLInputElement>('#set-autochase').addEventListener('change', (e) =>
 $<HTMLSelectElement>('#set-controls').addEventListener('change', (e) =>
   applySettings({ ...settings, controls: oneOf(CONTROLS_CHOICES, (e.target as HTMLSelectElement).value) ?? settings.controls }),
 );
-const online = new OnlineController(
+const online = IS_CRAZYGAMES ? null : new OnlineController(
   {
     show: (sheet) => show(sheet),
     play: (session, weather, characters, introSeconds) => {
@@ -606,7 +629,7 @@ const online = new OnlineController(
       }
       start({ kind: 'online', session }, weather);
       if (introSeconds > 0) {
-        const { seat, names } = online.info();
+        const { seat, names } = online!.info();
         const me = seat ?? 0;
         const opp = me === 0 ? 1 : 0;
         versus.show([
@@ -626,7 +649,7 @@ const online = new OnlineController(
   },
   autopilot,
 );
-$('#online-btn').addEventListener('click', () => void online.open());
+$('#online-btn').addEventListener('click', () => void online?.open());
 /** Test hook: stages a ball at a wall's out line in the running local game and reports the expected call. */
 function lineTest(target: LineTarget): { expected: string | null; contactY: number; waitMs: number } {
   if (!run || (run.kind !== 'practice' && run.kind !== 'match')) throw new Error('lineTest needs a practice or match run');
@@ -635,7 +658,7 @@ function lineTest(target: LineTarget): { expected: string | null; contactY: numb
   run.session.reset(t.state);
   return { expected: t.expected, contactY: t.contactY, waitMs: 600 };
 }
-(window as unknown as { __wallrally: object }).__wallrally = { online: () => online.info(), drop: () => online.drop(), lineTest, feed: () => feed.slice(), impacts: () => impactLog.slice(), shownBall: () => ballLog.slice(), effects: () => scene.effects, establishing: () => scene.establishing, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
+(window as unknown as { __wallrally: object }).__wallrally = { online: () => online?.info(), drop: () => online?.drop(), lineTest, feed: () => feed.slice(), impacts: () => impactLog.slice(), shownBall: () => ballLog.slice(), effects: () => scene.effects, establishing: () => scene.establishing, playEffect: (n: EffectName, x: number, y: number, z: number) => scene.playTestEffect(n, x, y, z), weather: () => scene.weatherState,
   simple: () => simple.info,
   guides: () => scene.guideState,
   moveMarker: () => scene.moveMarkerState,
@@ -661,7 +684,7 @@ window.addEventListener('pointerdown', (e) => {
 }, { capture: true });
 window.addEventListener('keydown', (e) => {
   if (scheme !== 'keys' && !(e.target instanceof HTMLInputElement) && e.code !== 'Escape') setScheme('keys');
-  if (e.code !== 'Escape' || !run || !$('#result').hidden || !$('#tutorial-done').hidden) return;
+  if (e.code !== 'Escape' || !run || !$('#result').hidden || !$('#tutorial-done').hidden || !$('#replay').hidden) return;
   setPaused(!paused);
 });
 function autoPause(): void {
@@ -702,18 +725,19 @@ function loop(now: number): void {
   const wall = Math.min(250, now - last);
   last = now;
   const f = run && !paused && !hud.hidden ? frameOf(run, wall) : null;
-  if (run?.kind === 'online' && !hud.hidden) online.tick();
+  if (run?.kind === 'online' && !hud.hidden) online?.tick();
   if (run && f) {
     stats = addEvents(stats, f.events);
     const shown = presenter.advance(f, wall);
     react(shown.events, now, shown.curr);
+    if (career && run.kind === 'match') career.frame(f.events, f.curr);
     scene.render(shown.prev, shown.curr, shown.alpha, viewer(), wall / 1000, shown.events, shown.frozen);
     logBall(now, shown.prev, shown.curr, shown.alpha, shown.frozen);
     shownState = f.curr;
     updateMeters(f.curr);
     if (run.kind === 'tutorial') {
       updateCoach(run);
-      setScore(f.curr.mode === 'match' ? scoreText(f.curr) : ['教學', '', '']);
+      setScore(f.curr.mode === 'match' ? scoreText(f.curr) : [tr('教學'), '', '']);
       if (run.tutorial.finished) {
         setPlaying(false);
         scene.setTarget(null);
@@ -721,7 +745,7 @@ function loop(now: number): void {
       }
     } else {
       setScore(scoreText(f.curr));
-      if (run.kind !== 'online' && f.curr.phase === 'matchover' && $('#result').hidden) finish(f.curr);
+      if (run.kind !== 'online' && !paused && f.curr.phase === 'matchover' && $('#result').hidden) finish(f.curr);
     }
   } else {
     shownState ??= new LocalSession({ mode: 'practice', bestOf: 1, difficulty: 'easy', seed: 1, speed: 1, autopilot: false }).state;
@@ -732,4 +756,36 @@ function loop(now: number): void {
 requestAnimationFrame(loop);
 
 const roomParam = params.get('room');
-if (roomParam || params.has('online')) void online.open(roomParam?.toUpperCase() ?? null);
+if (online && (roomParam || params.has('online'))) void online.open(roomParam?.toUpperCase() ?? null);
+
+if (IS_CRAZYGAMES) {
+  const { Career } = await import('./career/controller');
+  platform().onMuteChange((m) => sfx.setMuted(m));
+  career = new Career({
+    show: (sheet) => show(sheet as Sheet | null),
+    hold: (on) => {
+      paused = on;
+      if (on) input.detach();
+      else input.attach();
+      if (on) platform().gameplayStop();
+      else platform().gameplayStart();
+    },
+    playStage: (stage, opponent) => {
+      lineup = [settings.character, opponent];
+      scene.setArt({ court: stage.court, characters: lineup });
+      startMatch(stage.difficulty, true, stage);
+    },
+    rewind: (state) => {
+      if (run?.kind !== 'match') return;
+      run.session.reset(state);
+      presenter.reset();
+    },
+    setLockedCharacters: (ids) => { pickPicker.locked = ids; },
+    character: () => settings.character,
+    setCharacter: (character) => {
+      applySettings({ ...settings, character });
+      pickPicker.value = character;
+    },
+    sfxMuted: (on) => sfx.setMuted(on),
+  });
+}
