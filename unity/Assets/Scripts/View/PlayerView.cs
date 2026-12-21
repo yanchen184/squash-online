@@ -1,40 +1,34 @@
-using System;
 using UnityEngine;
 using WallRally.Sim;
 
 namespace WallRally.View
 {
-    /// <summary>Draws one sim player as a camera-facing pixel sprite with a ground shadow (port of render/spritePlayer.ts timing).</summary>
+    /// <summary>Draws one sim player as a skinned low-poly character with a ground shadow.</summary>
     public sealed class PlayerView : MonoBehaviour
     {
-        const float FacingHysteresis = 0.17f;
-        const float ContactFrame = 5.5f;
-        const float MinRate = 0.3f, MaxRate = 1.6f;
-        /// <summary>Sprite alpha while it covers the ball or a landing circle behind it, and how fast alpha follows (per second).</summary>
+        /// <summary>Body alpha while it covers the ball or a landing circle behind it, and how fast alpha follows (per second).</summary>
         const float FadedAlpha = 0.4f, FadeRate = 8f;
         const float DepthMargin = 0.4f, FeetShare = 0.2f;
+        const int OpaqueQueue = 2000, FadedQueue = 3050;
+        static readonly int AlphaId = Shader.PropertyToID("_Alpha");
 
-        static readonly (string facing, float center)[] Sectors =
-        {
-            ("back", 0f), ("right", Mathf.PI / 2), ("front", Mathf.PI), ("left", -Mathf.PI / 2),
-        };
-
-        SpriteRenderer body;
-        Transform shadow;
-        PlayerSheets sheets;
-        string facing;
-        AnimState lastState = AnimState.Idle;
-        float cycles;
+        Transform model, shadow;
+        CharacterRig rig;
+        CharacterAnimator animator;
+        Material material;
+        string id;
+        bool lastHit;
+        Vector3 toss;
         float alpha = 1;
 
-        public void Init(PlayerSheets sheets, Material shadowMaterial, Mesh disc)
+        public CharacterRig Rig => rig;
+        /// <summary>How far the sweet spot ended from its target on the last frame (metres; 0 when it had none).</summary>
+        public float SweetError { get; private set; }
+
+        public void Init(string characterId, Material characterMaterial, Material shadowMaterial, Mesh disc)
         {
-            this.sheets = sheets;
-            if (body == null)
+            if (shadow == null)
             {
-                var sprite = new GameObject("Sprite");
-                sprite.transform.SetParent(transform, false);
-                body = sprite.AddComponent<SpriteRenderer>();
                 var sh = new GameObject("Shadow");
                 sh.transform.SetParent(transform, false);
                 sh.AddComponent<MeshFilter>().sharedMesh = disc;
@@ -42,22 +36,31 @@ namespace WallRally.View
                 sh.transform.localScale = new Vector3(0.84f, 1f, 0.46f);
                 sh.transform.localPosition = new Vector3(0, 0.008f, 0);
                 shadow = sh.transform;
+                model = new GameObject("Model").transform;
+                model.SetParent(transform, false);
+                material = new Material(characterMaterial);
             }
-            facing = null;
-            cycles = 0;
+            if (id != characterId)
+            {
+                if (rig != null) Destroy(rig.root.gameObject);
+                id = characterId;
+                rig = new CharacterRig(CharacterLook.Of(characterId), model, material);
+            }
+            animator = new CharacterAnimator(rig.scale, rig.width);
+            lastHit = false;
             SetAlpha(1);
         }
 
         /// <summary>
-        /// Fades the sprite while the screen position of any given spot lies on its body (sprite bounds minus the
-        /// bottom FeetShare) and the spot is more than DepthMargin metres farther from the camera; otherwise it stays opaque.
+        /// Fades the body while the screen position of any given spot lies on it (posed bounds minus the bottom
+        /// FeetShare) and the spot is more than DepthMargin metres farther from the camera; otherwise it stays opaque.
         /// </summary>
         public void Occlude(Camera cam, Vector3[] spots, int count, float dt)
         {
             bool covers = false;
-            if (count > 0 && body.sprite != null)
+            if (count > 0 && rig != null)
             {
-                var b = body.bounds;
+                var b = rig.PosedBounds();
                 float depth = cam.WorldToViewportPoint(transform.position).z;
                 Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
                 for (int i = 0; i < 8; i++)
@@ -79,73 +82,41 @@ namespace WallRally.View
         void SetAlpha(float a)
         {
             alpha = a;
-            if (body != null) body.color = new Color(1, 1, 1, a);
+            if (material == null) return;
+            material.SetFloat(AlphaId, a);
+            material.renderQueue = a >= 0.999f ? OpaqueQueue : FadedQueue;
         }
 
-        /// <summary>Places the sprite at the sim player and picks its frame; dt is the real frame time in seconds.</summary>
-        public void Show(Player p, Camera cam, float dt)
+        /// <summary>Places and poses the player for this frame; dt is sim time elapsed (0 during hit-stop).</summary>
+        public void Show(MatchState s, int side, float dt)
         {
+            var p = s.players[side];
             transform.position = World.Of(p.x, 0, p.z);
-            body.transform.rotation = cam.transform.rotation;
-            facing = FacingFromAngle((float)p.facing, facing);
-            string state = PlayerSheets.NameOf(p.anim);
-            var meta = sheets.State(state);
-            float speed = Mathf.Sqrt((float)(p.vx * p.vx + p.vz * p.vz));
-            int index = FrameIndex(p, meta, speed, dt);
-            var frame = sheets.Frame(state, facing, index);
-            body.sprite = frame.sprite;
-            body.flipX = frame.mirrored;
-            lastState = p.anim;
-        }
-
-        int FrameIndex(Player p, SheetStateMeta meta, float speed, float dt)
-        {
-            float? once = OneShot(p.anim, p.animT, meta.frames);
-            if (once.HasValue) return Mathf.FloorToInt(once.Value * meta.frames);
-            if (!IsGait(p.anim) || !IsGait(lastState)) { if (p.anim != lastState) cycles = 0; }
-            cycles += dt * meta.fps * Rate(p.anim, speed) / meta.frames;
-            int raw = Mathf.FloorToInt(cycles * meta.frames + 1e-6f);
-            return meta.loop ? raw % meta.frames : Math.Min(raw, meta.frames - 1);
-        }
-
-        static bool IsGait(AnimState a) => a == AnimState.Idle || a == AnimState.Run || a == AnimState.Shuffle;
-
-        static float Rate(AnimState a, float speed)
-        {
-            float reference = a == AnimState.Run ? 2.5f : a == AnimState.Shuffle ? 1f : 0f;
-            return reference == 0f ? 1f : Mathf.Clamp(speed / reference, MinRate, MaxRate);
-        }
-
-        static float? OneShot(AnimState a, int ticks, int frames)
-        {
-            float t = Mathf.Max(0, ticks);
-            float end = (frames - 0.001f) / frames;
-            if (a == AnimState.SwingFore || a == AnimState.SwingBack || a == AnimState.Serve)
+            model.rotation = Quaternion.Euler(0, (float)p.facing * Mathf.Rad2Deg, 0);
+            bool waiting = s.phase == Phase.Serve && s.score.server == side && p.swingT < 0;
+            if (s.phase == Phase.Serve && s.score.server == side) toss = World.Of(s.ball.p);
+            bool hit = p.swingHit && !lastHit && s.ball.lastHitter == side;
+            lastHit = p.swingHit;
+            var contact = p.serving || s.ball.strike == null ? toss : World.Of(s.ball.strike.contact);
+            var input = new AnimInput
             {
-                float sweet = (float)C.SWING_SWEET, total = (float)C.SWING_TICKS;
-                float f = t < sweet ? t / sweet * ContactFrame : ContactFrame + (t - sweet) / (total - sweet) * (frames - ContactFrame);
-                return Mathf.Min(end, f / frames);
-            }
-            if (a == AnimState.Lunge) return Mathf.Min(end, t / (float)C.LUNGE_RECOVER_TICKS);
-            if (a == AnimState.Dive) return Mathf.Min(end, t / (float)C.DIVE_RECOVER_TICKS);
-            return null;
+                anim = p.anim,
+                animT = p.animT,
+                swingT = p.swingT,
+                fore = p.fore,
+                velocity = Local(World.Of(p.vx, 0, p.vz), false),
+                reachable = PlayerSim.ReachFor(p, s.ball.p).HasValue && Match.CanHit(s, side),
+                ball = Local(World.Of(s.ball.p), true),
+                hit = hit,
+                contact = Local(contact, true),
+                serveReady = waiting,
+                toss = Local(toss, true),
+                dt = dt,
+            };
+            var pose = animator.Update(input);
+            SweetError = rig.Solve(pose);
         }
 
-        static float AngleDiff(float a, float b)
-        {
-            float twoPi = 2 * Mathf.PI;
-            float d = ((a - b) % twoPi + 3 * Mathf.PI) % twoPi;
-            return d - Mathf.PI;
-        }
-
-        public static string FacingFromAngle(float angle, string prev)
-        {
-            var nearest = Sectors[0];
-            foreach (var s in Sectors) if (Mathf.Abs(AngleDiff(angle, s.center)) < Mathf.Abs(AngleDiff(angle, nearest.center))) nearest = s;
-            if (prev == null || prev == nearest.facing) return nearest.facing;
-            foreach (var s in Sectors)
-                if (s.facing == prev) return Mathf.Abs(AngleDiff(angle, s.center)) <= Mathf.PI / 4 + FacingHysteresis ? prev : nearest.facing;
-            return nearest.facing;
-        }
+        Vector3 Local(Vector3 world, bool point) => point ? rig.root.InverseTransformPoint(world) : rig.root.InverseTransformDirection(world);
     }
 }
