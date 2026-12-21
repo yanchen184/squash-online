@@ -57,24 +57,13 @@ namespace WallRally.EditorTools
         }
     }
 
-    /// <summary>Player sheets: point filter, no mipmaps, uncompressed. Court textures: repeat wrap.</summary>
+    /// <summary>Court textures: repeat wrap.</summary>
     public sealed class ArtImporter : AssetPostprocessor
     {
         void OnPreprocessTexture()
         {
             var ti = (TextureImporter)assetImporter;
-            if (assetPath.StartsWith("Assets/Resources/Players/"))
-            {
-                ti.textureType = TextureImporterType.Default;
-                ti.filterMode = FilterMode.Point;
-                ti.mipmapEnabled = false;
-                ti.textureCompression = TextureImporterCompression.Uncompressed;
-                ti.alphaIsTransparency = true;
-                ti.wrapMode = TextureWrapMode.Clamp;
-                ti.npotScale = TextureImporterNPOTScale.None;
-                ti.isReadable = false;
-            }
-            else if (assetPath.StartsWith("Assets/Resources/Court/"))
+            if (assetPath.StartsWith("Assets/Resources/Court/"))
             {
                 ti.wrapMode = TextureWrapMode.Repeat;
                 ti.mipmapEnabled = true;

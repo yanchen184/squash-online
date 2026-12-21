@@ -25,6 +25,7 @@ Unity 6 WebGL 版的迴牆對決：單人對電腦（不用登入）、線上 1v
 | `npx vitest run --config unity/tools/parity/vitest.config.ts` | 網頁版同一組模擬，用來對照 |
 | `SNAP_OUT=/tmp/snap.jsonl npx vitest run --config unity/tools/parity/vitest.config.ts snapshot` 後 `bash unity/tools/simreport/run.sh snapshot /tmp/snap.jsonl` | 線上快照 JSON 解碼後重播，與網頁版逐 tick 比對 |
 | `npx tsc -p unity/deploy/tsconfig.json` | 部署端 Worker 與房間的型別檢查 |
+| `"C:/Program Files/Unity/Hub/Editor/6000.3.4f1/Editor/Unity.exe" -batchmode -quit -projectPath unity -executeMethod WallRally.EditorTools.RigReport.CommandLine -reportDir <資料夾> -logFile <資料夾>/rig.log` | 四位角色各打 3 場電腦對電腦：每次擊球拍面中心到球心的距離、跑步時頭部上下幅度，寫進 `rig-report.txt`；每位角色一張 10 種動作的截圖 `rig-<id>.png` |
 
 ## 東西放哪
 
@@ -33,13 +34,13 @@ Unity 6 WebGL 版的迴牆對決：單人對電腦（不用登入）、線上 1v
 | `Assets/Scripts/Sim` | 網頁版 `src/sim` 的 C# 移植，不引用 UnityEngine |
 | `Assets/Scripts/Control` | 拉拍轉擊球、點地移動 |
 | `Assets/Scripts/Game` | `GameDirector`、角色表、與頁面的橋接、打擊感 |
-| `Assets/Scripts/View` | 場地、球員精靈、落點圈、移動標記、鏡頭 |
+| `Assets/Scripts/View` | 場地、球員 3D 低多邊形模型與骨架動畫（`Character*.cs`，程式建模、不用外部素材）、落點圈、移動標記、鏡頭 |
 | `Assets/Scripts/Game/GameDirector.Net.cs` | 線上模式：本地預測、快照校正、比分與結果 |
 | `Assets/Scripts/Game/Predictor.cs`、`StateJson.cs`、`Json.cs` | 預測重播、快照 JSON 轉 `MatchState` |
 | `Assets/WebGLTemplates/WallRally` | 頁面 DOM、CSS、`ui.js`；線上連線 `net.js` |
 | `deploy/worker.ts`、`deploy/room-do.ts` | Cloudflare Worker：靜態檔、`GET /api/config`、`POST /api/rooms` 驗票開房、房間 Durable Object（hello 驗票，名字取自大廳）；票證只能用一次，由 `worker/ledger.ts` 的 `TicketLedger` 記錄 |
-| `Assets/Editor` | 命令列建置與場景產生 |
-| `tools/art/convert.py` | 從 repo 的像素圖產生 `Assets/Resources/Players` 與頭像 |
+| `Assets/Editor` | 命令列建置、場景產生、`RigReport`（角色擊球對位與跑步頭部晃動報告） |
+| `tools/art/convert.py` | 從 repo 的像素圖產生大廳頭像與場地貼圖 |
 
 ## 網址參數
 

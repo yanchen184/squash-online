@@ -1,4 +1,4 @@
-"""Converts the repo pixel art (assets/art) into Unity Resources.
+"""Converts the repo pixel art (assets/art) into the lobby portraits and the Unity court textures.
 
 Player sheets are drawn in 4x4 pixel blocks, so they are downscaled 4x without loss.
 Usage: python unity/tools/art/convert.py   (from the repo root)
@@ -27,32 +27,14 @@ def downscale(src: Path) -> Image.Image:
     return Image.fromarray(small)
 
 
-def convert_player(pid: str) -> None:
-    table = json.loads((SRC / "players" / f"{pid}.json").read_text(encoding="utf-8"))
-    out = DST / "Players" / pid
-    out.mkdir(parents=True, exist_ok=True)
-    states = {}
-    for name, sheet in table["states"].items():
-        downscale(SRC / sheet["file"]).save(out / f"{name}.png", optimize=True)
-        rows = sorted({(r["y"], r["facing"]) for r in sheet["rects"]})
-        states[name] = {
-            "frames": sheet["frames"], "fps": sheet["fps"], "loop": sheet["loop"],
-            "rows": [f for _, f in rows],
-        }
-    meta = {
-        "cellWidth": table["cellWidth"] // SCALE, "cellHeight": table["cellHeight"] // SCALE,
-        "anchorX": table["anchor"]["x"] / SCALE, "anchorY": table["anchor"]["y"] / SCALE,
-        "pixelsPerMeter": 152 / SCALE,
-        "states": [{"name": k, **v} for k, v in states.items()],
-    }
-    (DST / "Players" / f"{pid}.json").write_text(json.dumps(meta), encoding="utf-8")
-    front = states["idle"]["rows"].index("front")
-    write_portrait(pid, out / "idle.png", meta["cellWidth"], meta["cellHeight"], front)
-
-
-def write_portrait(pid: str, idle: Path, cw: int, ch: int, row: int) -> None:
+def write_portrait(pid: str) -> None:
     """First front-facing idle cell, trimmed to its opaque pixels and enlarged 3x for the page UI."""
-    cell = Image.open(idle).crop((0, row * ch, cw, (row + 1) * ch))
+    table = json.loads((SRC / "players" / f"{pid}.json").read_text(encoding="utf-8"))
+    idle = table["states"]["idle"]
+    cw, ch = table["cellWidth"] // SCALE, table["cellHeight"] // SCALE
+    rows = sorted({(r["y"], r["facing"]) for r in idle["rects"]})
+    row = [f for _, f in rows].index("front")
+    cell = downscale(SRC / idle["file"]).crop((0, row * ch, cw, (row + 1) * ch))
     cell = cell.crop(cell.getbbox())
     PORTRAITS.mkdir(parents=True, exist_ok=True)
     cell.resize((cell.width * 3, cell.height * 3), Image.NEAREST).save(PORTRAITS / f"{pid}.png", optimize=True)
@@ -60,7 +42,7 @@ def write_portrait(pid: str, idle: Path, cw: int, ch: int, row: int) -> None:
 
 def main() -> None:
     for pid in PLAYERS:
-        convert_player(pid)
+        write_portrait(pid)
     (DST / "Court").mkdir(parents=True, exist_ok=True)
     for name in COURT:
         Image.open(SRC / "court" / f"{name}.webp").convert("RGBA").save(DST / "Court" / f"{name}.png", optimize=True)

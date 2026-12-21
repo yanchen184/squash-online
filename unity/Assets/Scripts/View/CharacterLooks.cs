@@ -5,7 +5,7 @@ namespace WallRally.View
     public enum HairStyle { Messy, Short, Bowl, SideSwept }
     public enum TrimStyle { ZipJacket, ChestBand, SleeveStripes, Collar }
 
-    /// <summary>Body proportions and colours of one roster character, read off its pixel-art sheet (Resources/Players).</summary>
+    /// <summary>Body proportions and colours of one roster character, read off its pixel-art sheet (assets/art/players at the repo root).</summary>
     public sealed class CharacterLook
     {
         public string id;
