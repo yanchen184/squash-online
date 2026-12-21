@@ -4,25 +4,25 @@
   "passed": 43,
   "total": 43,
   "initialDownload": {
-    "atMs": 11833,
-    "gameBytes": 2172377,
-    "sdkBytes": 30102,
+    "atMs": 11011,
+    "gameBytes": 2172421,
+    "sdkBytes": 30101,
     "gameRequests": 55
   },
   "events": [
     "0.4s game loading start",
-    "1.0s game loading stop",
-    "11.8s gameplay start",
-    "79.7s gameplay stop",
-    "79.7s happytime",
-    "91.9s rewarded ad",
-    "98.9s happytime",
-    "121.1s gameplay start",
-    "205.7s gameplay stop",
-    "205.7s happytime",
-    "282.8s midgame ad",
-    "309.2s game loading start",
-    "325.8s game loading stop"
+    "0.9s game loading stop",
+    "11.0s gameplay start",
+    "87.9s gameplay stop",
+    "87.9s happytime",
+    "110.6s rewarded ad",
+    "117.0s happytime",
+    "149.6s gameplay start",
+    "244.6s gameplay stop",
+    "244.6s happytime",
+    "304.2s midgame ad",
+    "314.8s game loading start",
+    "316.5s game loading stop"
   ],
   "results": [
     {
@@ -58,7 +58,7 @@
     {
       "label": "initial download before first gameplay start <= 20 MB",
       "ok": true,
-      "detail": "2.07 MB game + 0.03 MB SDK in 55 requests, 11.8 s"
+      "detail": "2.07 MB game + 0.03 MB SDK in 55 requests, 11.0 s"
     },
     {
       "label": "in-game tutorial hint in English",
@@ -83,7 +83,7 @@
     {
       "label": "result screen in English with XP",
       "ok": true,
-      "detail": "You win / Games 1 : 0 / Rallies / 15 / Longest rally / 17 shots / Straight / 4 / Cross-court / 10 / Drop / 11 / Lob / 8 / Kill / 2 / Boast / 3 / Reverse boast /"
+      "detail": "You win / Games 1 : 0 / Rallies / 19 / Longest rally / 20 shots / Straight / 11 / Cross-court / 3 / Drop / 10 / Lob / 12 / Kill / 2 / Boast / 3 / Reverse boast "
     },
     {
       "label": "double XP button requests a rewarded ad",
@@ -173,12 +173,12 @@
     {
       "label": "progress kept after reload",
       "ok": true,
-      "detail": "Level 4, ★ 4/36, stage 1 won: true"
+      "detail": "Level 3, ★ 2/36, stage 1 won: true"
     },
     {
       "label": "SDK events seen",
       "ok": true,
-      "detail": "0.4s game loading start > 1.0s game loading stop > 11.8s gameplay start > 79.7s gameplay stop > 79.7s happytime > 91.9s rewarded ad > 98.9s happytime > 121.1s gameplay start > 205.7s gameplay stop > 205.7s happytime > 282.8s midgame ad > 309.2s game loading start > 325.8s game loading stop"
+      "detail": "0.4s game loading start > 0.9s game loading stop > 11.0s gameplay start > 87.9s gameplay stop > 87.9s happytime > 110.6s rewarded ad > 117.0s happytime > 149.6s gameplay start > 244.6s gameplay stop > 244.6s happytime > 304.2s midgame ad > 314.8s game loading start > 316.5s game loading stop"
     },
     {
       "label": "loading stop comes before the first gameplay start",
