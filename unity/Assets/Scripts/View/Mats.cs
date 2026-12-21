@@ -9,6 +9,7 @@ namespace WallRally.View
         public Material textured;
         public Material color;
         public Material transparent;
+        public Material character;
 
         public Material Textured(Texture tex, Vector2 tiling, Color tint)
         {

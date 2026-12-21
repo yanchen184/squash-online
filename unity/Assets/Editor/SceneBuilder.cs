@@ -23,6 +23,7 @@ namespace WallRally.EditorTools
                 textured = MaterialAsset("Textured", "WallRally/Opaque"),
                 color = MaterialAsset("Color", "WallRally/Opaque"),
                 transparent = MaterialAsset("Transparent", "WallRally/Clear"),
+                character = MaterialAsset("Character", "WallRally/Character"),
             };
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

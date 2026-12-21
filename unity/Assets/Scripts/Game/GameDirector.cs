@@ -188,8 +188,8 @@ namespace WallRally.Game
 
         void InitViews(string id0, string id1)
         {
-            players[0].Init(new PlayerSheets(id0), shadowMat, disc);
-            players[1].Init(new PlayerSheets(id1), shadowMat, disc);
+            players[0].Init(id0, mats.character, shadowMat, disc);
+            players[1].Init(id1, mats.character, shadowMat, disc);
             running = false; finished = false; acc = 0; hitStop = 0; shotKey = -1; tracker = null; pulling = false;
             rig.Reset();
             marker.Release();
@@ -290,7 +290,7 @@ namespace WallRally.Game
             if (s == null) return;
             var v = online ? NetView(dt) : s;
             float step = hitStop > 0 ? 0 : dt * speed;
-            for (int i = 0; i < 2; i++) players[i].Show(v.players[i], cam, step);
+            for (int i = 0; i < 2; i++) players[i].Show(v, i, step);
             bool ballShown = v.phase == Phase.Serve || v.phase == Phase.Rally || v.phase == Phase.Point;
             ball.Show(v.ball.p, ballShown);
             aimGuide.Show(pulling ? controls.Preview : null);
