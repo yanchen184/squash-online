@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定義 `unity/` 下的 Unity 6 WebGL 版。比賽模擬是網頁版 `src/sim/` 的 C# 移植（`unity/Assets/Scripts/Sim`，不引用 UnityEngine），以 60 Hz 決定性步進，與網頁版逐 tick 相同。選角、能力比較、倒數、HUD、結算與滑動軌跡由 WebGL 樣板 `unity/Assets/WebGLTemplates/WallRally/` 的 DOM 負責；場地、球員與落點圈由 Unity 繪製。線上 1v1 由 `unity/deploy/worker.ts` 與 Durable Object `RoomDO`（`unity/deploy/room-do.ts`）提供房間，玩家以遊戲大廳 `game.yanchen.app` 的帳號登入，伺服器直接執行網頁版的 `RoomCore` 與模擬，協定與網頁版 `src/net/protocol.ts` 相同。部署在 `squash-unity.yanchen.app`，網頁版 `squash.yanchen.app` 不受影響。
+定義 `unity/` 下的 Unity 6 WebGL 版。比賽模擬是網頁版 `src/sim/` 的 C# 移植（`unity/Assets/Scripts/Sim`，不引用 UnityEngine），以 60 Hz 決定性步進，與網頁版逐 tick 相同。選角、能力比較、倒數、HUD、結算與滑動軌跡由 WebGL 樣板 `unity/Assets/WebGLTemplates/WallRally/` 的 DOM 負責；場地、球員與落點圈由 Unity 繪製；球員是程式建模的 3D 低多邊形模型與骨架動畫（`unity/Assets/Scripts/View/Character*.cs`）。線上 1v1 由 `unity/deploy/worker.ts` 與 Durable Object `RoomDO`（`unity/deploy/room-do.ts`）提供房間，玩家以遊戲大廳 `game.yanchen.app` 的帳號登入，伺服器直接執行網頁版的 `RoomCore` 與模擬，協定與網頁版 `src/net/protocol.ts` 相同。部署在 `squash-unity.yanchen.app`，網頁版 `squash.yanchen.app` 不受影響。
 
 ## Requirements
 
@@ -92,12 +92,21 @@ C# 模擬 SHALL 與網頁版模擬在相同種子與相同輸入下產生相同�
 
 ### Requirement: 前景球員只在擋住時淡化
 
-球員圖 SHALL 預設不透明；只有球或落點圈的畫面位置落在球員身體範圍（扣掉下方 20% 腳邊），且比球員離鏡頭遠 0.4 m 以上時，球員淡化到 40% 不透明度，離開後恢復。
+球員模型 SHALL 預設不透明；只有球或落點圈的畫面位置落在球員身體範圍（扣掉下方 20% 腳邊），且比球員離鏡頭遠 0.4 m 以上時，球員淡化到 40% 不透明度，離開後恢復。
 
 #### Scenario: 對打中多數時間不透明
 
 - **WHEN** 以 `?auto=1&seed=7` 在 390×844 每 250 ms 截一張圖
 - **THEN** 球員只在球或落點圈落在身後時呈半透明
+
+### Requirement: 球員 3D 模型與骨架動畫
+
+四位角色（包柏、達達、吉米、小白）SHALL 各有一個由程式產生的低多邊形 3D 模型（單一 SkinnedMeshRenderer、人形骨架、球拍掛在右手），髮型、髮色、膚色、衣服配色與體型取自 repo 內 `assets/art/players` 的像素圖，不使用外部模型或照片。骨架動畫 SHALL 涵蓋 idle、run、shuffle、swing_fore、swing_back、lunge、dive、serve、celebrate、dejected 十種狀態；擊球瞬間拍面中心 SHALL 位於球心，持拍手固定為右手、不鏡像。
+
+#### Scenario: 擊球對位與跑步晃動
+
+- **WHEN** 執行 `"C:/Program Files/Unity/Hub/Editor/6000.3.4f1/Editor/Unity.exe" -batchmode -quit -projectPath unity -executeMethod WallRally.EditorTools.RigReport.CommandLine -reportDir <資料夾> -logFile <資料夾>/rig.log`
+- **THEN** `rig-report.txt` 中四位角色每種擊球（SwingFore、SwingBack、Lunge、Dive、Serve）拍面中心到球心距離的最大值為 0.0 cm，跑步頭部上下幅度約 3 cm，十種狀態都出現；每位角色輸出一張十種動作截圖 `rig-<id>.png`
 
 ### Requirement: 手機觸控
 
