@@ -5,7 +5,7 @@
 | 欄位 | 內容 |
 |---|---|
 | Game name | WallRally |
-| Upload | `crazygames/wallrally/wallrally-crazygames.zip`（HTML5，index.html 在根目錄；82 個檔、解壓 7.6 MB；第一場比賽開打前下載 1.70 MB，數字見 `test/summary.json`） |
+| Upload | `crazygames/wallrally/wallrally-crazygames.zip`（HTML5，index.html 在根目錄；82 個檔、解壓 7.6 MB；第一場比賽開打前下載約 2.1 MB，數字見 `test/summary.json`） |
 | Category | Sports（備選 Casual） |
 | Tags | `squash`, `sports`, `3d`, `tournament`, `racket`, `1-player`, `mouse`, `mobile` |
 | Orientation | Landscape（直向手機也可玩） |
@@ -48,7 +48,7 @@ WallRally is an original 3D squash game. Read the bounce off the front wall, get
 | 贏特定站解鎖角色（包柏、吉米、小白），初始只有達達 | 收集與解鎖是明確的中期目標 |
 | 經驗值與等級，等級解鎖天氣與場地 | 每場都有進度條往前，輸了也拿經驗 |
 | 每天 3 個每日目標（依日期固定挑選）＋全部完成獎勵、連續天數 | 明天回來的理由 |
-| 遊戲內提示列出操作，可隨時關閉，第一次擊球後自動收起 | 教學在遊戲中、可跳過 |
+| 遊戲內提示列出操作，可隨時關閉，第一次回擊（不含發球）後自動收起 | 教學在遊戲中、可跳過 |
 | rewarded 只放在兩個自然位置：輸一局時重打最後一分、巡迴賽結算經驗加倍；每場各一次、兩支廣告至少隔 60 秒 | 符合「不是每次死亡都問、不連續」 |
 | midgame 只在離開結算畫面時，至少隔 3 分鐘 | 符合自然停頓、最多每 3 分鐘一次 |
 

@@ -1,0 +1,244 @@
+{
+  "slug": "wallrally",
+  "browser": "msedge",
+  "passed": 43,
+  "total": 43,
+  "initialDownload": {
+    "atMs": 38309,
+    "gameBytes": 2044463,
+    "sdkBytes": 30101,
+    "gameRequests": 55
+  },
+  "events": [
+    "4.7s game loading start",
+    "19.7s game loading stop",
+    "38.3s gameplay start",
+    "114.0s gameplay stop",
+    "114.0s happytime",
+    "115.5s rewarded ad",
+    "120.5s happytime",
+    "127.6s gameplay start",
+    "193.3s gameplay stop",
+    "193.3s happytime",
+    "301.9s midgame ad",
+    "310.3s game loading start",
+    "311.7s game loading stop"
+  ],
+  "results": [
+    {
+      "label": "zip has index.html at its root",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "zip within CrazyGames limits (<=1500 files, <=250 MB)",
+      "ok": true,
+      "detail": "82 files, 7.6 MB"
+    },
+    {
+      "label": "SDK runs in local mode",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no online / lobby entry in the menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "menu in English",
+      "ok": true,
+      "detail": "WallRally / Original 3D squash / Level 1 / 0/100 XP / ★ 0/36 / 1-day streak / Play: Club Circuit 1/4 / Tour map / Daily "
+    },
+    {
+      "label": "one click from the menu starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "initial download before first gameplay start <= 20 MB",
+      "ok": true,
+      "detail": "1.95 MB game + 0.03 MB SDK in 55 requests, 38.3 s"
+    },
+    {
+      "label": "in-game tutorial hint in English",
+      "ok": true,
+      "detail": "Arrows/WASD move. J drive, K drop, L lob, I kill / Got it"
+    },
+    {
+      "label": "match HUD in English",
+      "ok": true,
+      "detail": "You 2 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause"
+    },
+    {
+      "label": "stage 1 match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "gameplay stop sent on the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "result screen in English with XP",
+      "ok": true,
+      "detail": "You win / Games 1 : 0 / Rallies / 16 / Longest rally / 12 shots / Straight / 10 / Cross-court / 8 / Drop / 9 / Lob / 12 / Kill / 1 / Boast / 3 / Reverse boast /"
+    },
+    {
+      "label": "double XP button requests a rewarded ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: SDK reported adStarted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: UI blocked during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: game paused during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: audio silent during ad",
+      "ok": true,
+      "detail": "{\"contexts\":[\"suspended\"],\"media\":[]}"
+    },
+    {
+      "label": "rewarded: UI unblocked after ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "double XP confirmed and the offer removed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "next stage starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "second match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "double XP rewarded flow exercised in one of the two matches",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "back to menu 3 minutes after the last ad requests a midgame ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "midgame: SDK reported adStarted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "midgame: UI blocked during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "midgame: game paused during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "midgame: audio silent during ad",
+      "ok": true,
+      "detail": "{\"contexts\":[\"suspended\"],\"media\":[]}"
+    },
+    {
+      "label": "midgame: UI unblocked after ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "progress kept after reload",
+      "ok": true,
+      "detail": "Level 4, ★ 5/36, stage 1 won: true"
+    },
+    {
+      "label": "SDK events seen",
+      "ok": true,
+      "detail": "4.7s game loading start > 19.7s game loading stop > 38.3s gameplay start > 114.0s gameplay stop > 114.0s happytime > 115.5s rewarded ad > 120.5s happytime > 127.6s gameplay start > 193.3s gameplay stop > 193.3s happytime > 301.9s midgame ad > 310.3s game loading start > 311.7s game loading stop"
+    },
+    {
+      "label": "loading stop comes before the first gameplay start",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no 404 or other failed responses",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "SDK muteAudio setting silences the game",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "tutorial hint stays up until skipped and closes on Got it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Play button inside 800x450 without scrolling",
+      "ok": true,
+      "detail": "bottom 255px"
+    },
+    {
+      "label": "menu text >= 11px at 800x450",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "match HUD and hint text >= 11px at 800x450",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "result text >= 11px at 800x450",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "phone: tap on Play starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "phone: full match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "phone: no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

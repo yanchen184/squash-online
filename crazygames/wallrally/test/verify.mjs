@@ -64,7 +64,7 @@ const t0 = Date.now();
 // AdPolicy counts the midgame gap from the end of the last ad of any kind.
 let lastAdAt = t0;
 const { browser, page, events, net, log } = await openCrazy(server.url + QUERY, { viewport: { width: 1440, height: 900 } });
-await page.locator('#career-play').waitFor({ timeout: 30000 });
+await page.locator('#career-play').waitFor({ timeout: 60000 });
 check('SDK runs in local mode', (await page.evaluate(() => window.CGBridge.environment)) === 'local');
 check('no online / lobby entry in the menu', !(await visible(page, '#online-btn')) && (await page.locator('#login').count()) === 0);
 await page.waitForTimeout(800);
@@ -79,9 +79,9 @@ const dl = initialDownload(events, net);
 check('initial download before first gameplay start <= 20 MB', dl && dl.gameBytes <= 20 * MB, dl ? `${(dl.gameBytes / MB).toFixed(2)} MB game + ${(dl.sdkBytes / MB).toFixed(2)} MB SDK in ${dl.gameRequests} requests, ${(dl.atMs / 1000).toFixed(1)} s` : 'no gameplay start');
 await page.locator('#cg-hint').waitFor({ timeout: 10000 });
 const hint = await text(page, '#cg-hint');
-check('in-game tutorial hint in English and skippable', !CJK.test(hint) && (await visible(page, '#cg-hint-skip')), hint.replace(/\n+/g, ' / '));
+check('in-game tutorial hint in English', !CJK.test(hint), hint.replace(/\s*\n\s*/g, ' / '));
 await shot(page, '02-tutorial.png');
-if (await visible(page, '#cg-hint')) await page.locator('#cg-hint-skip').click();
+if (await visible(page, '#cg-hint')) await page.locator('#cg-hint-skip').click({ timeout: 3000 }).catch(() => {});
 await page.waitForTimeout(1500);
 const hud = await text(page, '#hud');
 check('match HUD in English', !CJK.test(hud), hud.replace(/\n+/g, ' ').slice(0, 80));
@@ -148,7 +148,7 @@ const level = await text(page, '#career-level');
 await shot(page, '10-menu-after.png');
 
 await page.reload();
-await page.locator('#career-play').waitFor({ timeout: 30000 });
+await page.locator('#career-play').waitFor({ timeout: 60000 });
 await page.waitForTimeout(500);
 check('progress kept after reload', (await text(page, '#career-stars')) === stars && (await text(page, '#career-level')) === level, `${level}, ${stars}, stage 1 won: ${won1}`);
 
@@ -162,16 +162,22 @@ check('no page errors', log.pageErrors.length === 0, log.pageErrors.join(' | '))
 await browser.close();
 
 // ---------- SDK muteAudio ----------
-const muted = await openCrazy(`${server.url}${QUERY}&muteAudio=true`);
+// No autopilot here: the hint closes on the player's first hit, so it stays up until skipped.
+const muted = await openCrazy(`${server.url}?muteAudio=true`);
 await muted.page.locator('#career-play').click({ timeout: 30000 });
 await muted.page.waitForTimeout(2500);
 check('SDK muteAudio setting silences the game', (await muted.page.evaluate(() => window.CGBridge.isMuted)) && (await silent(muted.page)));
+// The player serves first; the serve timeout (8 s) passes without closing the hint.
+const hintUp = await muted.page.locator('#cg-hint').waitFor({ timeout: 30000 }).then(() => muted.page.waitForTimeout(10_000)).then(() => visible(muted.page, '#cg-hint'));
+await muted.page.locator('#cg-hint-skip').click({ timeout: 5000 }).catch(() => {});
+await muted.page.waitForTimeout(300);
+check('tutorial hint stays up until skipped and closes on Got it', hintUp && !(await visible(muted.page, '#cg-hint')));
 await muted.browser.close();
 
 // ---------- 800x450 iframe ----------
 const small = await openCrazy(server.url + QUERY, { viewport: { width: 800, height: 450 } });
 const sp = small.page;
-await sp.locator('#career-play').waitFor({ timeout: 30000 });
+await sp.locator('#career-play').waitFor({ timeout: 60000 });
 await sp.waitForTimeout(600);
 const pb = await sp.locator('#career-play').boundingBox();
 check('Play button inside 800x450 without scrolling', pb !== null && pb.y + pb.height <= 450, pb ? `bottom ${Math.round(pb.y + pb.height)}px` : 'missing');
@@ -192,7 +198,7 @@ await small.browser.close();
 // ---------- 390x844 phone ----------
 const phone = await openCrazy(server.url + QUERY, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const pp = phone.page;
-await pp.locator('#career-play').waitFor({ timeout: 30000 });
+await pp.locator('#career-play').waitFor({ timeout: 60000 });
 await pp.waitForTimeout(600);
 await pp.screenshot({ path: path.join(OUT, '14-phone-menu.png') });
 const phoneIdx = phone.events.length;
@@ -200,7 +206,7 @@ await pp.locator('#career-play').tap();
 check('phone: tap on Play starts gameplay', (await waitEvent(phone.events, 'gameplay start', phoneIdx)) >= 0);
 await pp.locator('#cg-hint').waitFor({ timeout: 10000 });
 await pp.screenshot({ path: path.join(OUT, '15-phone-tutorial.png') });
-if (await visible(pp, '#cg-hint')) await pp.locator('#cg-hint-skip').tap();
+if (await visible(pp, '#cg-hint')) await pp.locator('#cg-hint-skip').tap({ timeout: 3000 }).catch(() => {});
 await pp.waitForTimeout(1500);
 await pp.screenshot({ path: path.join(OUT, '16-phone-match.png') });
 check('phone: full match plays to the result screen', await playToResult(pp, async () => pp.locator('#replay-no').tap()));

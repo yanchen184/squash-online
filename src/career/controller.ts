@@ -88,7 +88,7 @@ export class Career {
     for (const e of events) {
       if (e.type === 'hit' && e.side === 0) {
         if (timingOf(e.offset, e.window) === 'perfect') this.perfect += 1;
-        if (!$('#cg-hint').hidden) this.hideHint();
+        if (e.shot !== 'serve' && !$('#cg-hint').hidden) this.hideHint();
       }
       if (e.type === 'game' && e.winner === 1) this.offerReplay();
     }

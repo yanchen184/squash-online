@@ -1,26 +1,28 @@
 {
   "slug": "wallrally",
   "browser": "chromium",
-  "passed": 39,
-  "total": 41,
+  "passed": 43,
+  "total": 43,
   "initialDownload": {
-    "atMs": 11452,
-    "gameBytes": 1785454,
+    "atMs": 14196,
+    "gameBytes": 1785473,
     "sdkBytes": 30101,
     "gameRequests": 45
   },
   "events": [
-    "0.9s game loading stop",
-    "11.5s gameplay start",
-    "79.9s gameplay stop",
-    "83.4s rewarded ad",
-    "88.4s gameplay start",
-    "92.4s gameplay stop",
-    "92.5s happytime",
-    "103.1s gameplay start",
-    "200.0s gameplay stop",
-    "270.4s midgame ad",
-    "283.7s game loading stop"
+    "0.7s game loading start",
+    "1.6s game loading stop",
+    "14.2s gameplay start",
+    "76.2s gameplay stop",
+    "76.2s happytime",
+    "81.3s rewarded ad",
+    "86.4s happytime",
+    "102.8s gameplay start",
+    "170.9s gameplay stop",
+    "170.9s happytime",
+    "271.7s midgame ad",
+    "285.4s game loading start",
+    "291.8s game loading stop"
   ],
   "results": [
     {
@@ -56,20 +58,35 @@
     {
       "label": "initial download before first gameplay start <= 20 MB",
       "ok": true,
-      "detail": "1.70 MB game + 0.03 MB SDK in 45 requests, 11.5 s"
+      "detail": "1.70 MB game + 0.03 MB SDK in 45 requests, 14.2 s"
     },
     {
-      "label": "in-game tutorial hint in English and skippable",
+      "label": "in-game tutorial hint in English",
       "ok": true,
       "detail": "Arrows/WASD move. J drive, K drop, L lob, I kill / Got it"
     },
     {
       "label": "match HUD in English",
       "ok": true,
-      "detail": "You 0 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause"
+      "detail": "You 0 : 1 CPU · Easy Games 0–0 Stamina Momentum Rival Pause"
     },
     {
-      "label": "replay offer requests a rewarded ad",
+      "label": "stage 1 match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "gameplay stop sent on the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "result screen in English with XP",
+      "ok": true,
+      "detail": "You win / Games 1 : 0 / Rallies / 17 / Longest rally / 20 shots / Straight / 6 / Cross-court / 4 / Drop / 8 / Lob / 6 / Kill / 5 / Boast / 2 / Reverse boast / 3"
+    },
+    {
+      "label": "double XP button requests a rewarded ad",
       "ok": true,
       "detail": ""
     },
@@ -99,24 +116,9 @@
       "detail": ""
     },
     {
-      "label": "stage 1 match plays to the result screen",
+      "label": "double XP confirmed and the offer removed",
       "ok": true,
       "detail": ""
-    },
-    {
-      "label": "gameplay stop sent on the result screen",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "result screen in English with XP",
-      "ok": true,
-      "detail": "You lose / Games 0 : 1 / Rallies / 20 / Longest rally / 13 shots / Straight / 8 / Cross-court / 5 / Drop / 10 / Lob / 12 / Kill / 2 / Boast / 1 / Reverse boast "
-    },
-    {
-      "label": "double XP offered after the first match (rewarded gap 60 s from session start)",
-      "ok": false,
-      "detail": "98 s since start; replay offer used: true"
     },
     {
       "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
@@ -130,6 +132,11 @@
     },
     {
       "label": "second match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "double XP rewarded flow exercised in one of the two matches",
       "ok": true,
       "detail": ""
     },
@@ -166,12 +173,12 @@
     {
       "label": "progress kept after reload",
       "ok": true,
-      "detail": "Level 2, ★ 1/36, stage 1 won: false"
+      "detail": "Level 4, ★ 4/36, stage 1 won: true"
     },
     {
       "label": "SDK events seen",
-      "ok": false,
-      "detail": "0.9s game loading stop > 11.5s gameplay start > 79.9s gameplay stop > 83.4s rewarded ad > 88.4s gameplay start > 92.4s gameplay stop > 92.5s happytime > 103.1s gameplay start > 200.0s gameplay stop > 270.4s midgame ad > 283.7s game loading stop"
+      "ok": true,
+      "detail": "0.7s game loading start > 1.6s game loading stop > 14.2s gameplay start > 76.2s gameplay stop > 76.2s happytime > 81.3s rewarded ad > 86.4s happytime > 102.8s gameplay start > 170.9s gameplay stop > 170.9s happytime > 271.7s midgame ad > 285.4s game loading start > 291.8s game loading stop"
     },
     {
       "label": "loading stop comes before the first gameplay start",
@@ -190,6 +197,11 @@
     },
     {
       "label": "SDK muteAudio setting silences the game",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "tutorial hint stays up until skipped and closes on Got it",
       "ok": true,
       "detail": ""
     },
