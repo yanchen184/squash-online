@@ -4,25 +4,25 @@
   "passed": 47,
   "total": 47,
   "initialDownload": {
-    "atMs": 30184,
-    "gameBytes": 1886762,
+    "atMs": 9604,
+    "gameBytes": 1793935,
     "sdkBytes": 30101,
-    "gameRequests": 47
+    "gameRequests": 45
   },
   "events": [
-    "0.4s game loading start",
-    "1.6s game loading stop",
-    "30.2s gameplay start",
-    "106.8s gameplay stop",
-    "106.8s happytime",
-    "112.2s rewarded ad",
-    "117.3s happytime",
-    "134.4s gameplay start",
-    "234.4s gameplay stop",
-    "234.4s happytime",
-    "298.8s midgame ad",
-    "334.7s game loading start",
-    "345.0s game loading stop"
+    "0.3s game loading start",
+    "0.7s game loading stop",
+    "9.6s gameplay start",
+    "88.6s gameplay stop",
+    "88.6s happytime",
+    "89.4s rewarded ad",
+    "94.5s happytime",
+    "102.8s gameplay start",
+    "208.6s gameplay stop",
+    "208.6s happytime",
+    "275.6s midgame ad",
+    "315.5s game loading start",
+    "315.7s game loading stop"
   ],
   "results": [
     {
@@ -33,7 +33,7 @@
     {
       "label": "zip within CrazyGames limits (<=1500 files, <=250 MB)",
       "ok": true,
-      "detail": "82 files, 7.6 MB"
+      "detail": "89 files, 7.7 MB"
     },
     {
       "label": "SDK runs in local mode",
@@ -58,7 +58,7 @@
     {
       "label": "initial download before first gameplay start <= 20 MB",
       "ok": true,
-      "detail": "1.80 MB game + 0.03 MB SDK in 47 requests, 30.2 s"
+      "detail": "1.71 MB game + 0.03 MB SDK in 45 requests, 9.6 s"
     },
     {
       "label": "in-game tutorial hint in English",
@@ -83,7 +83,7 @@
     {
       "label": "result screen in English with XP",
       "ok": true,
-      "detail": "You win / Games 1 : 0 / Rallies / 16 / Longest rally / 17 shots / Straight / 10 / Cross-court / 6 / Drop / 10 / Lob / 9 / Kill / 7 / Boast / 5 / Reverse boast /"
+      "detail": "You win / Games 1 : 0 / Rallies / 19 / Longest rally / 21 shots / Straight / 7 / Cross-court / 8 / Drop / 3 / Lob / 9 / Kill / 10 / Boast / 7 / Reverse boast / "
     },
     {
       "label": "result shows total stars and a racket unlock teaser",
@@ -188,12 +188,12 @@
     {
       "label": "progress kept after reload",
       "ok": true,
-      "detail": "Level 4, ★ 3/36, stage 1 won: true"
+      "detail": "Level 3, ★ 2/36, stage 1 won: true"
     },
     {
       "label": "SDK events seen",
       "ok": true,
-      "detail": "0.4s game loading start > 1.6s game loading stop > 30.2s gameplay start > 106.8s gameplay stop > 106.8s happytime > 112.2s rewarded ad > 117.3s happytime > 134.4s gameplay start > 234.4s gameplay stop > 234.4s happytime > 298.8s midgame ad > 334.7s game loading start > 345.0s game loading stop"
+      "detail": "0.3s game loading start > 0.7s game loading stop > 9.6s gameplay start > 88.6s gameplay stop > 88.6s happytime > 89.4s rewarded ad > 94.5s happytime > 102.8s gameplay start > 208.6s gameplay stop > 208.6s happytime > 275.6s midgame ad > 315.5s game loading start > 315.7s game loading stop"
     },
     {
       "label": "loading stop comes before the first gameplay start",

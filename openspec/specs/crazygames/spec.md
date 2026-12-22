@@ -49,7 +49,7 @@ CrazyGames 版主入口 SHALL 為單人巡迴賽：三個巡迴（Club Circuit�
 
 ### Requirement: 球拍皮膚
 
-CrazyGames 版 SHALL 提供 6 款球拍皮膚加標準拍（`src/career/rackets.ts`）：餘燼（贏 club-3）、潮汐（6 星）、霓虹（贏 city-2）、櫻舞（15 星）、霜晶（贏 glass-1）、北極光（27 星）。玩家在選角畫面的球拍列（`#racket-pick`）換上已解鎖的皮膚，未解鎖的不能選；選擇存在進度裡（`racket` 欄位），存檔裡的皮膚未解鎖或不存在時退回標準拍。換上的皮膚改變玩家一側的揮拍殘影色與擊球閃光色盤。結算畫面在巡迴賽站後顯示總星數（★ n／36）與球拍預告卡（`data-testid="racket-teaser"`）：剛解鎖時寫「新球拍」，否則寫下一把球拍與還差幾顆星或要贏哪一站。網頁正式版不載入這些程式。
+CrazyGames 版 SHALL 提供 6 款球拍皮膚加標準拍（`src/career/rackets.ts`）：餘燼（贏 club-3）、潮汐（6 星）、霓虹（贏 city-2）、櫻舞（15 星）、霜晶（贏 glass-1）、北極光（27 星）。玩家在選角畫面的球拍列（`#racket-pick`）換上已解鎖的皮膚，未解鎖的不能選；選擇存在進度裡（`racket` 欄位），存檔裡的皮膚未解鎖或不存在時退回標準拍。換上的皮膚改變玩家一側的揮拍殘影色與擊球閃光色盤。結算畫面在巡迴賽站後顯示總星數（★ n／36）與球拍預告卡（`data-testid="racket-teaser"`）：剛解鎖時寫「新球拍」，否則寫下一把球拍與還差幾顆星或要贏哪一站。球拍列與預告卡的圖是 `assets/rackets/<id>.webp`（`src/career/racketUi.ts` 以 `import.meta.glob` 取得網址，`<img loading="lazy">`），缺圖時顯示該皮膚色的圓點；未解鎖的球拍圖為灰階，預告卡的圖為原色。網頁正式版不載入這些程式。
 
 #### Scenario: 結算顯示下一把球拍
 

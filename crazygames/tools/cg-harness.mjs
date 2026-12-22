@@ -113,7 +113,11 @@ export async function checkAdCycle(page, bridgeLog, { type, isPaused, check, sho
   check(`${type}: UI blocked during ad`, await blockerVisible(page));
   check(`${type}: game paused during ad`, await isPaused(page));
   check(`${type}: audio silent during ad`, await silent(page), JSON.stringify(await audioState(page)));
-  if (shotDuring) await page.screenshot({ path: shotDuring });
+  if (shotDuring) {
+    // page.screenshot waits on document.fonts.ready; awaiting it here gives that wait its own bounded step.
+    await page.evaluate(() => Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 10000))]));
+    await page.screenshot({ path: shotDuring });
+  }
   await page.waitForFunction(() => {
     const b = document.getElementById('cg-ad-blocker');
     return !b || getComputedStyle(b).display === 'none';

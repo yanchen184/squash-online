@@ -344,7 +344,7 @@ span.racket-art { border-radius: 50%; background: radial-gradient(circle, var(--
 .racket-teaser { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 6px 10px; border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--trail) 60%, transparent); background: color-mix(in srgb, var(--trail) 14%, rgba(10, 14, 24, 0.6)); text-align: left; }
 .racket-teaser .racket-art { width: 56px; height: 56px; }
-.racket-teaser[data-state="next"] .racket-art { filter: grayscale(0.6) brightness(0.7); }
+.racket-teaser[data-state="next"] .racket-art { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--trail) 60%, transparent)); }
 .racket-teaser-text { display: flex; flex-direction: column; color: #f2f4f8; }
 .racket-teaser-text small { font-size: 0.75rem; color: #c8d0de; }
 .racket-teaser-text strong { font-size: 1rem; color: var(--trail); }

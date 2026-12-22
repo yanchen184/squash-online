@@ -13,7 +13,7 @@
 | Languages | English, Chinese (Traditional) |
 | Age rating | PEGI 12（運動競技，無暴力、無血腥、無聊天、無外部連結） |
 | Ads | rewarded：輸掉一局時「Watch ad and replay」重打該局最後一分（每場最多一次）；巡迴賽結算「Watch an ad: double XP」（每場最多一次）。兩種之間至少隔 60 秒。midgame：離開結算畫面時，距上一支廣告滿 3 分鐘才播。happytime：贏下巡迴賽一站或解鎖新球拍時 |
-| Covers | `covers/cover-1920x1080.png`、`covers/cover-800x1200.png`、`covers/cover-800x800.png` |
+| Covers | `covers/cover-1920x1080.png`、`covers/cover-800x1200.png`、`covers/cover-800x800.png`（`crazygames/tools/make_key_art.py` 合成：遊戲內實機畫面當玻璃球場背景，加上遊戲內像素角色小白正手殺球、達達飛撲、擊球爆光、速度線與球的拖尾） |
 
 ## Short description
 
@@ -54,6 +54,14 @@ WallRally is an original 3D squash game. Read the bounce off the front wall, get
 | 遊戲內提示列出操作，可隨時關閉，第一次回擊（不含發球）後自動收起 | 教學在遊戲中、可跳過 |
 | rewarded 只放在兩個自然位置：輸一局時重打最後一分、巡迴賽結算經驗加倍；每場各一次、兩支廣告至少隔 60 秒 | 符合「不是每次死亡都問、不連續」 |
 | midgame 只在離開結算畫面時，至少隔 3 分鐘 | 符合自然停頓、最多每 3 分鐘一次 |
+
+## Art sources (internal)
+
+| 素材 | 來源 |
+|---|---|
+| 球拍卡圖 `assets/rackets/*.webp`（256×256，各 17–24 KB，`loading="lazy"`） | Ember、Tidal、Neon Volt、Sakura、Frost：Codex 產圖，`crazygames/tools/make_racket_card.py` 去背轉 webp；Aurora、Classic：同一支工具鏈從 Ember 原圖重新上色 |
+| 封面 | `crazygames/tools/make_key_art.py`，只用遊戲內 sprite 與實機截圖，不含照片 |
+| 場上球拍 | sprite 裡的拍框不換色；皮膚改變揮拍殘影與擊球閃光的色盤 |
 
 ## Test evidence
 
