@@ -54,4 +54,11 @@ export class ShotCallout {
     this.timer = window.setTimeout(() => { el.hidden = true; }, call.heavy ? HEAVY_CALL_MS : CALL_MS);
     return call;
   }
+
+  /** Removes a callout that is still on screen. */
+  clear(): void {
+    window.clearTimeout(this.timer);
+    this.el.classList.remove('pop');
+    this.el.hidden = true;
+  }
 }

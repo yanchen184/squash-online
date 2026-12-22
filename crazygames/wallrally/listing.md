@@ -5,7 +5,7 @@
 | 欄位 | 內容 |
 |---|---|
 | Game name | WallRally |
-| Upload | `crazygames/wallrally/wallrally-crazygames.zip`（HTML5，index.html 在根目錄；82 個檔、解壓 7.6 MB；第一場比賽開打前下載約 2.1 MB，數字見 `test/summary.json`） |
+| Upload | `crazygames/wallrally/wallrally-crazygames.zip`（HTML5，index.html 在根目錄；89 個檔、解壓 7.7 MB；第一場比賽開打前下載約 2.1 MB，數字見 `test/summary.json`） |
 | Category | Sports（備選 Casual） |
 | Tags | `squash`, `sports`, `3d`, `tournament`, `racket`, `1-player`, `mouse`, `mobile` |
 | Orientation | Landscape（直向手機也可玩） |

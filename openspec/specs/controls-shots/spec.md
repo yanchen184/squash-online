@@ -154,6 +154,11 @@
 - **WHEN** 擊出殺球或跳殺
 - **THEN** 字比抽球大、紅色（對手粉紅）、停留 980 ms（其他 760 ms），播放 `killShout`（`e2e/guides.spec.ts`）
 
+#### Scenario: 打開畫面時收掉招式名
+
+- **WHEN** 招式名還在畫面上時打開結算或其他畫面（`show`，`src/main.ts`）
+- **THEN** `#shotcall` 立刻隱藏（`ShotCallout.clear`，`tests/shotcall.test.ts`；CrazyGames 版 `crazygames/wallrally/test/verify.mjs` 在桌機與手機結算畫面檢查）
+
 ### Requirement: 落點圈即時大小
 
 落點圈半徑 SHALL 等於擊中那一刻的落點準度圈半徑（見「落點準度圈」），手指按住不動時每個 tick 依新的模擬狀態重算（`refreshAim`，`src/game/simple.ts`）：跑動中圈變大，停下來圈縮小。

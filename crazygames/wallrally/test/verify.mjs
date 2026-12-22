@@ -101,6 +101,7 @@ const onReplay = async () => {
 };
 const done1 = await playToResult(page, onReplay);
 check('stage 1 match plays to the result screen', done1);
+check('no shot callout over the result sheet', !(await visible(page, '#shotcall')));
 const result1 = await text(page, '#result');
 check('gameplay stop sent on the result screen', (await waitEvent(events, 'gameplay stop', startIdx)) >= 0);
 check('result screen in English with XP', !CJK.test(result1) && /\+\d+ XP/.test(result1), result1.replace(/\n+/g, ' / ').slice(0, 160));
@@ -230,6 +231,7 @@ if (await visible(pp, '#cg-hint')) await pp.locator('#cg-hint-skip').tap({ timeo
 await pp.waitForTimeout(1500);
 await pp.screenshot({ path: path.join(OUT, '16-phone-match.png') });
 check('phone: full match plays to the result screen', await playToResult(pp, async () => pp.locator('#replay-no').tap()));
+check('phone: no shot callout over the result sheet', !(await visible(pp, '#shotcall')));
 await pp.screenshot({ path: path.join(OUT, '17-phone-result.png') });
 check('phone: no page errors', phone.log.pageErrors.length === 0, phone.log.pageErrors.join(' | '));
 await phone.browser.close();

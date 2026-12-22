@@ -1,28 +1,31 @@
 {
   "slug": "wallrally",
   "browser": "chromium",
-  "passed": 47,
-  "total": 47,
+  "passed": 56,
+  "total": 56,
   "initialDownload": {
-    "atMs": 9604,
-    "gameBytes": 1793935,
+    "atMs": 10625,
+    "gameBytes": 2182002,
     "sdkBytes": 30101,
-    "gameRequests": 45
+    "gameRequests": 57
   },
   "events": [
-    "0.3s game loading start",
-    "0.7s game loading stop",
-    "9.6s gameplay start",
-    "88.6s gameplay stop",
-    "88.6s happytime",
-    "89.4s rewarded ad",
-    "94.5s happytime",
-    "102.8s gameplay start",
-    "208.6s gameplay stop",
-    "208.6s happytime",
-    "275.6s midgame ad",
-    "315.5s game loading start",
-    "315.7s game loading stop"
+    "0.5s game loading start",
+    "1.8s game loading stop",
+    "10.6s gameplay start",
+    "101.1s gameplay stop",
+    "102.0s rewarded ad",
+    "107.0s gameplay start",
+    "129.6s gameplay stop",
+    "129.6s happytime",
+    "135.4s gameplay start",
+    "199.1s gameplay stop",
+    "199.1s happytime",
+    "200.0s rewarded ad",
+    "205.0s happytime",
+    "386.1s midgame ad",
+    "392.0s game loading start",
+    "392.6s game loading stop"
   ],
   "results": [
     {
@@ -58,7 +61,7 @@
     {
       "label": "initial download before first gameplay start <= 20 MB",
       "ok": true,
-      "detail": "1.71 MB game + 0.03 MB SDK in 45 requests, 9.6 s"
+      "detail": "2.08 MB game + 0.03 MB SDK in 57 requests, 10.6 s"
     },
     {
       "label": "in-game tutorial hint in English",
@@ -71,7 +74,42 @@
       "detail": "You 0 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause"
     },
     {
+      "label": "replay offer requests a rewarded ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: SDK reported adStarted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: UI blocked during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: game paused during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: audio silent during ad",
+      "ok": true,
+      "detail": "{\"contexts\":[\"suspended\"],\"media\":[]}"
+    },
+    {
+      "label": "rewarded: UI unblocked after ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "label": "stage 1 match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no shot callout over the result sheet",
       "ok": true,
       "detail": ""
     },
@@ -83,12 +121,32 @@
     {
       "label": "result screen in English with XP",
       "ok": true,
-      "detail": "You win / Games 1 : 0 / Rallies / 19 / Longest rally / 21 shots / Straight / 7 / Cross-court / 8 / Drop / 3 / Lob / 9 / Kill / 10 / Boast / 7 / Reverse boast / "
+      "detail": "You win / Games 1 : 0 / Rallies / 29 / Longest rally / 12 shots / Straight / 12 / Cross-court / 8 / Drop / 13 / Lob / 11 / Kill / 11 / Boast / 8 / Reverse boast"
     },
     {
       "label": "result shows total stars and a racket unlock teaser",
       "ok": true,
       "detail": "Next racket / Ember / Win Club Circuit stage 3"
+    },
+    {
+      "label": "double XP withheld only after a loss or within 60 s of the last ad",
+      "ok": true,
+      "detail": "won: true; 23 s since the last ad"
+    },
+    {
+      "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "next stage starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "second match plays to the result screen",
+      "ok": true,
+      "detail": ""
     },
     {
       "label": "double XP button requests a rewarded ad",
@@ -122,21 +180,6 @@
     },
     {
       "label": "double XP confirmed and the offer removed",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "next stage starts gameplay",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "second match plays to the result screen",
       "ok": true,
       "detail": ""
     },
@@ -188,12 +231,12 @@
     {
       "label": "progress kept after reload",
       "ok": true,
-      "detail": "Level 3, ★ 2/36, stage 1 won: true"
+      "detail": "Level 4, ★ 3/36, stage 1 won: true"
     },
     {
       "label": "SDK events seen",
       "ok": true,
-      "detail": "0.3s game loading start > 0.7s game loading stop > 9.6s gameplay start > 88.6s gameplay stop > 88.6s happytime > 89.4s rewarded ad > 94.5s happytime > 102.8s gameplay start > 208.6s gameplay stop > 208.6s happytime > 275.6s midgame ad > 315.5s game loading start > 315.7s game loading stop"
+      "detail": "0.5s game loading start > 1.8s game loading stop > 10.6s gameplay start > 101.1s gameplay stop > 102.0s rewarded ad > 107.0s gameplay start > 129.6s gameplay stop > 129.6s happytime > 135.4s gameplay start > 199.1s gameplay stop > 199.1s happytime > 200.0s rewarded ad > 205.0s happytime > 386.1s midgame ad > 392.0s game loading start > 392.6s game loading stop"
     },
     {
       "label": "loading stop comes before the first gameplay start",
@@ -252,6 +295,11 @@
     },
     {
       "label": "phone: full match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "phone: no shot callout over the result sheet",
       "ok": true,
       "detail": ""
     },

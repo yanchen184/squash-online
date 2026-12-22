@@ -1,7 +1,7 @@
 # wallrally CrazyGames verification (msedge)
 
-Run at: 2026-12-21T23:50:04.096Z
-Result: 47/47 passed
+Run at: 2026-12-22T06:49:31.237Z
+Result: 49/49 passed
 
 - PASS zip has index.html at its root
 - PASS zip within CrazyGames limits (<=1500 files, <=250 MB) — 89 files, 7.7 MB
@@ -9,12 +9,13 @@ Result: 47/47 passed
 - PASS no online / lobby entry in the menu
 - PASS menu in English — WallRally / Original 3D squash / Level 1 / 0/100 XP / ★ 0/36 / 1-day streak / Play: Club Circuit 1/4 / Tour map / Daily 
 - PASS one click from the menu starts gameplay
-- PASS initial download before first gameplay start <= 20 MB — 2.08 MB game + 0.03 MB SDK in 57 requests, 9.6 s
+- PASS initial download before first gameplay start <= 20 MB — 2.08 MB game + 0.03 MB SDK in 57 requests, 10.1 s
 - PASS in-game tutorial hint in English — Arrows/WASD move. J drive, K drop, L lob, I kill / Got it
 - PASS match HUD in English — You 0 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause
 - PASS stage 1 match plays to the result screen
+- PASS no shot callout over the result sheet
 - PASS gameplay stop sent on the result screen
-- PASS result screen in English with XP — You win / Games 1 : 0 / Rallies / 18 / Longest rally / 13 shots / Straight / 9 / Cross-court / 7 / Drop / 11 / Lob / 4 / Kill / 5 / Boast / 0 / Reverse boast / 
+- PASS result screen in English with XP — You win / Games 1 : 0 / Rallies / 30 / Longest rally / 16 shots / Straight / 11 / Cross-court / 12 / Drop / 14 / Lob / 9 / Kill / 9 / Boast / 6 / Reverse boast 
 - PASS result shows total stars and a racket unlock teaser — Next racket / Ember / Win Club Circuit stage 3
 - PASS double XP button requests a rewarded ad
 - PASS rewarded: SDK reported adStarted
@@ -35,8 +36,8 @@ Result: 47/47 passed
 - PASS midgame: UI unblocked after ad
 - PASS player screen has the 7-racket row in English with one equipped — Racket / Classic / Equipped / Ember / Win Club Circuit stage 3 / Tidal / Unlocks at ★ 6 / Neon Volt / Win City Open stage 2 / Sakura / Unlocks at ★ 15 / Frost /
 - PASS a locked racket cannot be equipped
-- PASS progress kept after reload — Level 4, ★ 4/36, stage 1 won: true
-- PASS SDK events seen — 0.4s game loading start > 1.1s game loading stop > 9.6s gameplay start > 76.4s gameplay stop > 76.4s happytime > 77.6s rewarded ad > 82.6s happytime > 89.1s gameplay start > 143.6s gameplay stop > 143.6s happytime > 263.9s midgame ad > 269.7s game loading start > 270.1s game loading stop
+- PASS progress kept after reload — Level 4, ★ 3/36, stage 1 won: true
+- PASS SDK events seen — 0.4s game loading start > 1.2s game loading stop > 10.1s gameplay start > 124.2s gameplay stop > 124.2s happytime > 125.1s rewarded ad > 130.1s happytime > 136.5s gameplay start > 204.9s gameplay stop > 204.9s happytime > 311.4s midgame ad > 317.3s game loading start > 317.8s game loading stop
 - PASS loading stop comes before the first gameplay start
 - PASS no 404 or other failed responses
 - PASS no page errors
@@ -49,6 +50,7 @@ Result: 47/47 passed
 - PASS phone: racket row fits the 390px width — 41-349px
 - PASS phone: tap on Play starts gameplay
 - PASS phone: full match plays to the result screen
+- PASS phone: no shot callout over the result sheet
 - PASS phone: no page errors
 
 Console errors: 0
