@@ -10,7 +10,7 @@ import { ArtCourtLayer } from './artCourt';
 import { backLineOpacity, buildCourt, disposeTree } from './court';
 import { type Palette, paletteById } from './palettes';
 import { type PlayerFactory, type PlayerRenderer } from './player';
-import { SpritePlayer } from './spritePlayer';
+import { DEFAULT_TRAIL, SpritePlayer } from './spritePlayer';
 import type { AimPreview } from '../game/aim';
 import { CourtGuides, type GuideState } from './guides';
 import { AdaptiveResolution } from './resolution';
@@ -31,6 +31,13 @@ const TRAIL = 6;
 /** 美術球場自帶燈光；掛上後把灰盒用的燈調暗，避免過曝 */
 const ART_LIGHT_SCALE = 0.25;
 const GREYBOX_PALETTE: Record<CourtThemeId, Palette['id']> = { club: 'maple', glass: 'glass' };
+
+/** 球拍皮膚在場上的樣子 */
+export interface SwingLook {
+  readonly trail: number;
+  readonly flash: readonly string[];
+  readonly perfect: readonly string[];
+}
 
 export interface ArtLook {
   court: CourtThemeId;
@@ -190,6 +197,7 @@ export class CourtScene {
   private readonly sweat = new SweatLayer();
   private weatherId: WeatherId | null = null;
   private readonly lastHit: [LastHit | null, LastHit | null] = [null, null];
+  private readonly swing: [SwingLook | null, SwingLook | null] = [null, null];
   private readonly fxPoint = new THREE.Vector3();
   private readonly ballVel = new THREE.Vector3();
   private time = 0;
@@ -266,6 +274,13 @@ export class CourtScene {
       if (p instanceof SpritePlayer) p.setCharacter(look.characters[side]);
     });
     this.applyArtCourt();
+  }
+
+  /** 一邊球員的揮拍外觀（殘影色、擊球閃光色盤）；null 回到預設 */
+  setSwingLook(side: Side, look: SwingLook | null): void {
+    this.swing[side] = look;
+    const p = this.players[side];
+    if (p instanceof SpritePlayer) p.setTrail(look?.trail ?? DEFAULT_TRAIL);
   }
 
   /** 美術球場目前是否已顯示 */
@@ -618,7 +633,9 @@ export class CourtScene {
       case 'hit': {
         if (e.shot === 'serve') return;
         const stroke = STROKES[strokeOf(curr.players[e.side].key, e)];
-        this.fx.play(e.quality === 'perfect' ? 'racketPerfect' : 'racket', this.fxPoint.set(bx, by, bz + 0.05));
+        const look = this.swing[e.side];
+        const perfect = e.quality === 'perfect';
+        this.fx.play(perfect ? 'racketPerfect' : 'racket', this.fxPoint.set(bx, by, bz + 0.05), false, perfect ? look?.perfect : look?.flash);
         if (stroke.heavy && e.quality !== 'loose') {
           this.fx.play('kill', this.fxPoint.set(bx, by, bz + 0.05));
           this.fx.speedLines(this.ballVel);

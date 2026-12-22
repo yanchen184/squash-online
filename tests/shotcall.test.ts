@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
-import { shotCall } from '../src/game/shotcall';
+import { describe, expect, test, vi } from 'vitest';
+import { ShotCallout, shotCall } from '../src/game/shotcall';
 
 describe('shot callout', () => {
   test.each([
@@ -18,5 +18,21 @@ describe('shot callout', () => {
 
   test('a serve is not called', () => {
     expect(shotCall('serve', null)).toBeNull();
+  });
+
+  test('clear hides a callout that is still showing', () => {
+    vi.stubGlobal('window', { setTimeout, clearTimeout, innerWidth: 800 });
+    const classes = new Set<string>();
+    const el = {
+      hidden: true, textContent: '', dataset: {}, style: {}, offsetWidth: 80, offsetHeight: 30,
+      classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) },
+    } as unknown as HTMLElement;
+    const callout = new ShotCallout(el);
+    callout.show({ side: 0, shot: 'kill', variant: null }, 0, 400, 300);
+    expect(el.hidden).toBe(false);
+    callout.clear();
+    expect(el.hidden).toBe(true);
+    expect(classes.has('pop')).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

@@ -10,6 +10,8 @@ import { NEUTRAL, swingProgress } from './motion';
 import { snapOnRender } from './pixelSnap';
 import { PlayerModel, type PlayerMotion, type PlayerRenderer } from './player';
 
+export const DEFAULT_TRAIL = 0xbfe3ff;
+
 const TICK_SECONDS = 1 / 60;
 /** 揮拍、發球圖的擊球接觸幀（第 6～7 張之間，0 起算 5.5），對齊 sim 的 SWING_SWEET */
 export const CONTACT_FRAME = 5.5;
@@ -109,7 +111,7 @@ export class SpritePlayer implements PlayerRenderer {
     this.shadow.visible = false;
     this.root.add(this.greybox.root, this.sprite.sprite, this.shadow);
     for (let i = 0; i < GHOSTS; i++) {
-      const ghost = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false, color: 0xbfe3ff }));
+      const ghost = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false, color: DEFAULT_TRAIL }));
       ghost.visible = false;
       ghost.renderOrder = -1;
       this.ghosts.push(ghost);
@@ -187,6 +189,11 @@ export class SpritePlayer implements PlayerRenderer {
     this.shadow.visible = false;
     this.greybox.root.visible = true;
     this.updateGhosts(0, this.root.position.x, NEUTRAL);
+  }
+
+  /** 揮拍殘影的色調 */
+  setTrail(color: number): void {
+    for (const g of this.ghosts) g.material.color.setHex(color);
   }
 
   private updateGhosts(strength: number, x: number, t: { dy: number; tilt: number; sx: number; sy: number; dx: number }): void {

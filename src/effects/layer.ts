@@ -64,8 +64,8 @@ export class EffectLayer {
     return this.modules.size;
   }
 
-  /** 在世界座標 p 播一個特效；flip 讓有方向的特效左右翻 */
-  play(name: EffectName, p: THREE.Vector3, flip = false): boolean {
+  /** 在世界座標 p 播一個特效；flip 讓有方向的特效左右翻；palette 換掉預設色盤 */
+  play(name: EffectName, p: THREE.Vector3, flip = false, palette?: readonly string[]): boolean {
     const resolved = resolveEffect(name, this.lite);
     if (!resolved) return false;
     const mod = this.modules.get(resolved);
@@ -89,7 +89,7 @@ export class EffectLayer {
     sprite.position.copy(p);
     sprite.renderOrder = 5;
     this.root.add(sprite);
-    const fx = createFx(mod, { ...spec.options, x: ox, y: oy, flip });
+    const fx = createFx(mod, { ...spec.options, ...(palette ? { palette } : {}), x: ox, y: oy, flip });
     while (this.live.length >= MAX_LIVE) this.remove(0);
     this.live.push({ fx, frame: createFrame(w, h), ctx, image: ctx.createImageData(w, h), texture, sprite });
     return true;

@@ -23,9 +23,11 @@ const AUDIO_PROBE = `(() => {
 
 /** Opens a page with the real CrazyGames SDK allowed and records SDK events and network bytes. */
 export async function openCrazy(url, { viewport = { width: 1280, height: 720 }, isMobile = false, hasTouch = false } = {}) {
-  // CG_CHANNEL picks an installed browser channel such as msedge; unset uses Playwright's Chromium.
+  // CG_CHANNEL picks a browser channel such as msedge. The default 'chromium' is Playwright's full
+  // Chromium in new headless mode: in chromium-headless-shell, screenshots of this continuously
+  // rendering WebGL page get slower the longer it runs (about 11 s after 90 s).
   const browser = await chromium.launch({
-    channel: process.env.CG_CHANNEL || undefined,
+    channel: process.env.CG_CHANNEL || 'chromium',
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
   });
   // CG_SCALE renders screenshots at a higher pixel density (used for store covers).

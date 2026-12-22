@@ -222,6 +222,7 @@ function applySettings(next: Settings): void {
 
 function show(sheet: Sheet | null): void {
   for (const id of SHEETS) $(`#${id}`).hidden = id !== sheet;
+  if (sheet) shotCallout.clear();
 }
 
 /** The seat the local player occupies: always 0 offline, the assigned seat online. */
@@ -787,5 +788,6 @@ if (IS_CRAZYGAMES) {
       pickPicker.value = character;
     },
     sfxMuted: (on) => sfx.setMuted(on),
+    setSwingLook: (look) => scene.setSwingLook(0, look),
   });
 }

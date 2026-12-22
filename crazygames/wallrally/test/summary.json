@@ -1,28 +1,31 @@
 {
   "slug": "wallrally",
   "browser": "chromium",
-  "passed": 43,
-  "total": 43,
+  "passed": 56,
+  "total": 56,
   "initialDownload": {
-    "atMs": 11011,
-    "gameBytes": 2172421,
+    "atMs": 10625,
+    "gameBytes": 2182002,
     "sdkBytes": 30101,
-    "gameRequests": 55
+    "gameRequests": 57
   },
   "events": [
-    "0.4s game loading start",
-    "0.9s game loading stop",
-    "11.0s gameplay start",
-    "87.9s gameplay stop",
-    "87.9s happytime",
-    "110.6s rewarded ad",
-    "117.0s happytime",
-    "149.6s gameplay start",
-    "244.6s gameplay stop",
-    "244.6s happytime",
-    "304.2s midgame ad",
-    "314.8s game loading start",
-    "316.5s game loading stop"
+    "0.5s game loading start",
+    "1.8s game loading stop",
+    "10.6s gameplay start",
+    "101.1s gameplay stop",
+    "102.0s rewarded ad",
+    "107.0s gameplay start",
+    "129.6s gameplay stop",
+    "129.6s happytime",
+    "135.4s gameplay start",
+    "199.1s gameplay stop",
+    "199.1s happytime",
+    "200.0s rewarded ad",
+    "205.0s happytime",
+    "386.1s midgame ad",
+    "392.0s game loading start",
+    "392.6s game loading stop"
   ],
   "results": [
     {
@@ -33,7 +36,7 @@
     {
       "label": "zip within CrazyGames limits (<=1500 files, <=250 MB)",
       "ok": true,
-      "detail": "82 files, 7.6 MB"
+      "detail": "89 files, 7.7 MB"
     },
     {
       "label": "SDK runs in local mode",
@@ -58,7 +61,7 @@
     {
       "label": "initial download before first gameplay start <= 20 MB",
       "ok": true,
-      "detail": "2.07 MB game + 0.03 MB SDK in 55 requests, 11.0 s"
+      "detail": "2.08 MB game + 0.03 MB SDK in 57 requests, 10.6 s"
     },
     {
       "label": "in-game tutorial hint in English",
@@ -71,7 +74,42 @@
       "detail": "You 0 : 0 CPU · Easy Games 0–0 Stamina Momentum Rival Pause"
     },
     {
+      "label": "replay offer requests a rewarded ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: SDK reported adStarted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: UI blocked during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: game paused during ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "rewarded: audio silent during ad",
+      "ok": true,
+      "detail": "{\"contexts\":[\"suspended\"],\"media\":[]}"
+    },
+    {
+      "label": "rewarded: UI unblocked after ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "label": "stage 1 match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "no shot callout over the result sheet",
       "ok": true,
       "detail": ""
     },
@@ -83,7 +121,32 @@
     {
       "label": "result screen in English with XP",
       "ok": true,
-      "detail": "You win / Games 1 : 0 / Rallies / 19 / Longest rally / 20 shots / Straight / 11 / Cross-court / 3 / Drop / 10 / Lob / 12 / Kill / 2 / Boast / 3 / Reverse boast "
+      "detail": "You win / Games 1 : 0 / Rallies / 29 / Longest rally / 12 shots / Straight / 12 / Cross-court / 8 / Drop / 13 / Lob / 11 / Kill / 11 / Boast / 8 / Reverse boast"
+    },
+    {
+      "label": "result shows total stars and a racket unlock teaser",
+      "ok": true,
+      "detail": "Next racket / Ember / Win Club Circuit stage 3"
+    },
+    {
+      "label": "double XP withheld only after a loss or within 60 s of the last ad",
+      "ok": true,
+      "detail": "won: true; 23 s since the last ad"
+    },
+    {
+      "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "next stage starts gameplay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "second match plays to the result screen",
+      "ok": true,
+      "detail": ""
     },
     {
       "label": "double XP button requests a rewarded ad",
@@ -117,21 +180,6 @@
     },
     {
       "label": "double XP confirmed and the offer removed",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "leaving the result within 3 minutes of the last ad shows no midgame ad",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "next stage starts gameplay",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "label": "second match plays to the result screen",
       "ok": true,
       "detail": ""
     },
@@ -171,14 +219,24 @@
       "detail": ""
     },
     {
+      "label": "player screen has the 7-racket row in English with one equipped",
+      "ok": true,
+      "detail": "Racket / Classic / Equipped / Ember / Win Club Circuit stage 3 / Tidal / Unlocks at ★ 6 / Neon Volt / Win City Open stage 2 / Sakura / Unlocks at ★ 15 / Frost /"
+    },
+    {
+      "label": "a locked racket cannot be equipped",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "label": "progress kept after reload",
       "ok": true,
-      "detail": "Level 3, ★ 2/36, stage 1 won: true"
+      "detail": "Level 4, ★ 3/36, stage 1 won: true"
     },
     {
       "label": "SDK events seen",
       "ok": true,
-      "detail": "0.4s game loading start > 0.9s game loading stop > 11.0s gameplay start > 87.9s gameplay stop > 87.9s happytime > 110.6s rewarded ad > 117.0s happytime > 149.6s gameplay start > 244.6s gameplay stop > 244.6s happytime > 304.2s midgame ad > 314.8s game loading start > 316.5s game loading stop"
+      "detail": "0.5s game loading start > 1.8s game loading stop > 10.6s gameplay start > 101.1s gameplay stop > 102.0s rewarded ad > 107.0s gameplay start > 129.6s gameplay stop > 129.6s happytime > 135.4s gameplay start > 199.1s gameplay stop > 199.1s happytime > 200.0s rewarded ad > 205.0s happytime > 386.1s midgame ad > 392.0s game loading start > 392.6s game loading stop"
     },
     {
       "label": "loading stop comes before the first gameplay start",
@@ -226,12 +284,22 @@
       "detail": ""
     },
     {
+      "label": "phone: racket row fits the 390px width",
+      "ok": true,
+      "detail": "41-349px"
+    },
+    {
       "label": "phone: tap on Play starts gameplay",
       "ok": true,
       "detail": ""
     },
     {
       "label": "phone: full match plays to the result screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "phone: no shot callout over the result sheet",
       "ok": true,
       "detail": ""
     },
